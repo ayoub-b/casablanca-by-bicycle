@@ -362,6 +362,12 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     for(let i=0;i<levels.length;i++) {
       const item=levels[i]
       item.facade=true
+      // The middle rail has 312 triangles, the silhouette just 42.
+      // Switch both at exactly the same projected distance.
+      if(kind==='rail' && levels.length===3){
+        if(i===1){item.lowMax=46;item.lowCast=14}
+        if(i===2)item.lowMin=46
+      }
       item.step=4
       item.nextDetail=levels[i+1]
       item.follows=i>0

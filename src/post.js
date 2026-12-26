@@ -63,10 +63,23 @@ export class Probe {
   constructor(r, scene, pm) { this.r = r; this.scene = scene; this.pm = pm; this.rt = new THREE.WebGLCubeRenderTarget(256, { type: HF, generateMipmaps: false }); this.one = new THREE.WebGLRenderTarget(256, 256, { type: HF, generateMipmaps: false }); this.calm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: this.one.texture } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;uniform sampler2D t;void main(){vec3 c=texture2D(t,v).rgb;gl_FragColor=vec4(c.r+c.g+c.b<1e6?min(c,vec3(9.)):vec3(1.),1.);}' }); this.cam = new THREE.CubeCamera(.6, 1500, this.rt); this.side = -1; this.at = null; this.users = []; this.rest = 0; for (const c of this.cam.children) c.layers.set(1); }
   /** env: what they mirror until the first picture is ready; it has the same size, so no shader changes later. */
   use(env, ...m) { this.users.push(...m); for (const q of m) q.envMap = env; }
+  wetRoads(sky,active) {
+    if(this.reflectRoad!==active) {
+      this.at=null;
+      this.side=-1;
+    }
+    this.reflectRoad=active;
+    for(const m of this.ground){
+      if(!active || this.at===null || !this.env)m.envMap=sky;
+      m.envMapIntensity=active?.87:.5;
+    }
+  }
   update(x, z, hour) {
     if (this.rest-- > 0) return;
     if (this.side < 0) { if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) < 18 && Math.abs(hour - this.at[2]) < .12) return; this.at = [x, z, hour]; this.cam.position.set(x, 1.5, z); this.cam.updateMatrixWorld(true); if (this.cam.coordinateSystem !== this.r.coordinateSystem) { this.cam.coordinateSystem = this.r.coordinateSystem; this.cam.updateCoordinateSystem(); this.cam.updateMatrixWorld(true); } this.side = 0; }
     const r = this.r; this.rest = 2; r.setRenderTarget(this.one); r.render(this.scene, this.cam.children[this.side]); r.setRenderTarget(this.rt, this.side); quad.material = this.calm; r.render(qs, qcam); r.setRenderTarget(null); // one glint thousands of times brighter than white would set every car alight
-    if (++this.side < 6) return; this.side = -1; const old = this.env; this.env = this.pm.fromCubemap(this.rt.texture); for (const m of this.users) m.envMap = this.env.texture; old?.dispose();
+    if (++this.side < 6) return; this.side = -1; const old = this.env; this.env = this.pm.fromCubemap(this.rt.texture); for (const m of this.users) m.envMap = this.env.texture;
+    if(this.reflectRoad)for(const m of this.ground)m.envMap=this.env.texture;
+    old?.dispose();
   }
 }

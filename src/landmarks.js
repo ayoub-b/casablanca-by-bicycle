@@ -81,6 +81,15 @@ export function buildLandmarks(scene, city, time, night) {
     for (const [w, d, x, z] of [[118, 9, 0, 25], [118, 9, 0, -25], [9, 42, -54.5, 0], [9, 42, 54.5, 0]]) { ring(lowAt, 5.62, w, d, x, z); core.box('stone', w - 4.4, 6.4, d - 4.4, x, 3.2, z); const h = new Parts(); greenHip(h, Math.max(w, d) + 1.6, Math.min(w, d) + 1.6, 2.6, 0, 0, 0, .33); const q = new THREE.Group(); q.position.set(x, 6.5, z); q.rotation.y = w < d ? Math.PI / 2 : 0; g.add(q); h.put(q, MK); }
     for (const z of [-26,26]) core.box('stone', 13.95, 10.96, 7.4, 0, 5.48, z);
     low.put(g, MK, lowAt); core.put(g, MK);
+    // Footprints of the produce boxes on both faces of the market.
+    const trays=root.userData.trays=[];
+    for(const z of [-30.02,30.02])for(const side of [-1,1])for(let i=0;i<3;i++){
+      const x=side*(14.05+i*5.62);
+      for(const dx of [-.92,0,.92]){
+        const [u,v]=rel(X,Z,A,x+dx,z);
+        trays.push({x:u,z:v,yaw:A*D});
+      }
+    }
     updateSigns = frontages({site,mesh,tex,painted,clock:mats.clock,market:g});
     const oct = new Shape().cyl(9, 9, 5.5, 12, { at: [0, 2.75, 0], color: '#e6ddca' }).cone(11, 5, 12, { at: [0, 8, 0], color: '#17694c' }).cyl(3, 3, 1.4, 12, { at: [0, 10.4, 0], color: '#f0e8d8' }).cone(3.8, 2, 12, { at: [0, 12, 0], color: '#17694c' }); mesh(g, oct.build(), painted); solid(X, Z, A, 118, 59); for (const z of [-28,28]) solid(...rel(X, Z, A, 0, z), A, 14, 7.7);
     for (const sign of [-1,1]) for (const side of [-1,1]) for(let i=0;i<3;i++)

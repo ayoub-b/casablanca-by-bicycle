@@ -177,4 +177,23 @@ for(const sign of [-1,1]) {
   beginTraffic(c,.5,p);
   assert.equal(c.impactBrake,0,'blocked a clear lane');
 }
+// A bystander looks at the rider after a human reaction delay. No
+// response across walls or outside earshot, and nobody waves at a crash.
+for(const [d,roof,watch] of [[4,0,true],[5,7,false],[15,0,false]]) {
+  const life=Object.assign(Object.create(Life.prototype),{city:{roof:()=>roof},news:[]});
+  const p={x:0,z:0,yaw:0,v:0,impact:{age:.06,fall:{x:1.55,angle:0,mount:0}}};
+  const q={X:d,Z:1,yaw:0,face:2};
+  life.react(q,p,.02,d,false);
+  assert.equal(q.attention,0);
+  for(let i=0;i<35;i++){
+    p.impact.age+=.02;
+    life.react(q,p,.02,d,false);
+  }
+  assert.equal(Math.abs(q.look||0)>.4,watch);
+  assert.equal(q.attention>.5,watch);
+  p.impact=null;
+  for(let i=0;i<90;i++)life.react(q,p,.02,d,false);
+  assert.ok(!q.attention && !q.look && !q.witness);
+  assert.equal(life.news.length,0);
+}
 process.exit(0);

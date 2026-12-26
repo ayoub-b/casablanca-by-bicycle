@@ -1,3 +1,4 @@
+import {WetMirror} from './reflection.js';
 // Everything that lies flat. The city is level, so the layers are painted over each other after everything that stands on them, and leave no depth: they can never flicker, and what a house hides is never shaded.
 import { pools, poolGLSL } from './spray.js';
 import * as THREE from 'three';
@@ -55,6 +56,7 @@ export function groundMat(color, detail, extra = {}) {
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gBump.x,1.,-gBump.y,0.)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.36)*uNight*gGlow*3.;');
   };
+  m.userData.pools=['street','asphalt','paving','line','setts','plaza'].includes(detail);
   m.customProgramCacheKey = () => 'ground' + detail; if (/vS/.test(code)) m.userData.lay = 'along'; return m;
 }
 
@@ -73,12 +75,24 @@ function seaMat(time) {
   return m;
 }
 
+// Retain 200 m tiles close to the camera for depth precision. The far
+// perimeter needs only a few rings out to the horizon. Both the coloured
+// plane and its depth fill use the same snap point and world-space UVs.
+export function horizonGrid() {
+  const ticks=[-12500,-6400,-3200,-1600,-1000,-800,-600,-400,-200,0,200,400,600,800,1000,1600,3200,6400,12500];
+  const n=ticks.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1).rotateX(-Math.PI/2);
+  const a=g.attributes.position;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)a.setXYZ(i*n+j,ticks[j],0,ticks[i]);
+  g.setAttribute('aS',new THREE.BufferAttribute(new Float32Array(a.count*2),2));
+  return g;
+}
+
 export function buildGround(scene, city, time, dark, wet) {
   seconds = time; rain = wet;
   night = dark; const g = new THREE.Group(), L = {}; let order = 50; const next = () => (order += .3); scene.add(g);
   const put = (f, mat, y, reach) => g.add(f.meshes(mat, next(), y, true, reach));
   // the land runs far past the edge of the data and fades into the haze
-  const base = new THREE.PlaneGeometry(14000, 14000, 70, 70).rotateX(-Math.PI / 2).translate((city.bounds[0] + city.bounds[2]) / 2, 0, (city.bounds[1] + city.bounds[3]) / 2); { const n = new Int8Array(71 * 71 * 4); for (let i = 1; i < n.length; i += 4) n[i] = 127; base.setAttribute('normal', new THREE.BufferAttribute(n, 4, true)); } base.setAttribute('aS', new THREE.Float32BufferAttribute(new Float32Array(71 * 71 * 2), 2)); // small tiles: one huge triangle has too coarse a depth and shines through wheels
+  const base=horizonGrid();
   const land = new THREE.Mesh(base, groundMat('#ffffff', 'land')); land.renderOrder = next(); land.receiveShadow = true; g.add(land);
   const sea = new Flat(9e9); for (const p of city.ground.sea) sea.poly(p);
   // beyond the northern edge there is only the Atlantic
@@ -87,7 +101,7 @@ export function buildGround(scene, city, time, dark, wet) {
   const area = (k, color, det) => { const f = new Flat(); for (const p of city.ground[k] || []) f.poly(p); put(f, groundMat(color, det)); };
   area('dirt', '#ffffff', 'dirt'); area('plaza', '#ffffff', 'plaza'); area('green', '#ffffff', 'green'); area('pitch', '#e8ffe8', 'pitch'); area('parking', '#ffffff', 'asphalt'); area('pool', '#3aa9c4', 'plain');
 
-  for (const k of ['side', 'kerb', 'foot', 'ped', 'lane', 'road', 'line', 'zebra', 'rail', 'bed', 'edge', 'slot', 'lawn']) L[k] = new Flat();
+  for (const k of ['side', 'kerb', 'foot', 'ped', 'lane', 'road', 'line', 'zebra', 'rail', 'bed', 'edge', 'slot', 'lawn']) L[k] = new Flat(['side','lane','road','line','zebra'].includes(k)?128:260);
   const deg = city.adj.map(l => l.filter(e => e.kind <= 4).length);
   const rad = new Float32Array(city.adj.length), sid = new Float32Array(city.adj.length), kin = new Uint8Array(city.adj.length).fill(9);
   for (const e of city.edges) {
@@ -117,5 +131,19 @@ export function buildGround(scene, city, time, dark, wet) {
   const hem = new Flat(200);
   for (const b of city.buildings) { const r = b.rings[0]; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], l = Math.hypot(dx, dz); if (l > 1.2) hem.ribbon([r[j], r[j + 1], r[i], r[i + 1]], 1.7, 0); } }
   const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying float v;\n#include <batching_pars_vertex>\nvoid main(){\n#include <batching_vertex>\nv=position.y;gl_Position=projectionMatrix*modelViewMatrix*batchingMatrix*vec4(position.x,0.,position.z,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.05,.04,.05,.42*v*v);}' });
-  hm.userData.lay = 'edge'; g.add(hem.meshes(hm, 1, .03, false, 300)); g.traverse(o => o.layers.enable(1)); return g;
+  hm.userData.lay = 'edge'; g.add(hem.meshes(hm, 1, .03, false, 300)); const surfaces=new Set();
+  g.traverse(o=>{
+    o.layers.enable(1);
+    if(o.material?.userData?.pools)surfaces.add(o.material);
+  });
+  const depth=new THREE.Mesh(base,new THREE.MeshBasicMaterial({
+    colorWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:40
+  }));
+  depth.position.y=-.05;
+  depth.renderOrder=90;
+  scene.add(depth);
+  return {surfaces,mirror:new WetMirror(g,surfaces),focus(x,z){
+    land.position.x=depth.position.x=200*Math.round(x/200);
+    land.position.z=depth.position.z=200*Math.round(z/200);
+  }};
 }

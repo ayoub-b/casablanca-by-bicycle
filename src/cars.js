@@ -277,4 +277,7 @@ function skin(geo, night, fine, extra, see = false) {
 }
 
 /** The soft dark patch a vehicle leaves on the road. */
-export function underShade(w, l) { const g = new THREE.PlaneGeometry(w + 1, l + 1).rotateX(-PI / 2).translate(0, .035, 0), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: new THREE.Vector2(w / 2, l / 2) } }, vertexShader: 'varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform vec2 h;void main(){vec2 d=abs(v)-h+.45;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.45;gl_FragColor=vec4(0.,0.,0.,.72*(1.-smoothstep(-.55,.45,s)));}' }); return [g, m]; }
+export function underShade(w, l) { const g = new THREE.PlaneGeometry(w + 1, l + 1).rotateX(-PI / 2).translate(0, .035, 0), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: new THREE.Vector2(w / 2, l / 2) } }, vertexShader: 'varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform vec2 h;void main(){vec2 d=abs(v)-h+.45;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.45;float body=.73*(1.-smoothstep(-.55,.45,s));
+  vec2 q=(abs(v)-h*vec2(.88,.635))*vec2(4.5,2.95);
+  float tyre=max(0.,1.-dot(q,q));
+  gl_FragColor=vec4(.002,.003,.005,body+(1.-body)*.76*tyre*tyre);}` }); return [g, m]; }

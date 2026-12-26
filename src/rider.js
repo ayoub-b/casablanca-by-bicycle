@@ -1,3 +1,5 @@
+import { PHONE } from './device.js';
+import { riderShadow } from './silhouette.js';
 import { tumble } from './tumble.js';
 // The rider: a skinned body whose hands really hold the grips. Bones are posed directly, in the bicycle's space.
 import * as THREE from 'three';
@@ -15,6 +17,7 @@ export class Rider {
     this.hand = [-1, 1].map(s => { const L = s < 0 ? 'L' : 'R', j = n => this.J[this.ix[n + L]], H = j('hand'), d = new V().subVectors(j('f31'), H), len = d.length(); d.normalize(); const a = new V().subVectors(j('f21'), j('f51')); a.addScaledVector(d, -a.dot(d)).normalize(); const n = new V().crossVectors(a, d), curl = new V().subVectors(j('f33'), j('f31')).normalize().sub(d), sg = Math.sign(n.dot(curl)); n.multiplyScalar(sg); return { L, s, sg, d, a, n, len, m: new Q().setFromRotationMatrix(new M4().makeBasis(a, d, new V().crossVectors(a, d))).invert() }; });
     this.look = 0;
     this.frame = bike.body;
+    if(PHONE)this.shadow=riderShadow(this);
   }
   /** Swaps the painted-on shirt and trousers for the simulated ones. */
   dress(c, body, p) {
@@ -180,6 +183,7 @@ export class Rider {
     }
     }
     if(b.impact?.fall)tumble(this,b);
+    this.shadow?.(first);
     if (first) for (const n of ['spine', 'chest', 'neck', 'head', 'clavL', 'clavR']) { const o = this.bones[this.ix[n]]; o.scale.setScalar(1e-4); this.P[this.ix[n]].set(0, 1.35, .75); } else if (this.was) for (const o of this.bones) o.scale.setScalar(1); this.was = first;
     this.bones.forEach((o, i) => { o.position.copy(this.P[i]); o.quaternion.copy(this.R[i]); });
   }

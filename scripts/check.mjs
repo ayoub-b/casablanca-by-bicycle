@@ -3,7 +3,7 @@ import { createServer } from 'node:http'; import { readFile } from 'node:fs/prom
 const { chromium } = createRequire(import.meta.url)('playwright'), root = fileURLToPath(new URL('..', import.meta.url)), out = process.argv[2], only = process.argv.slice(3), types = { '.mp3': 'audio/mpeg', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const srv = createServer(async (q, r) => { try { const p = normalize(decodeURIComponent(q.url.split('?')[0])); const b = await readFile(join(root, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'content-type': types[extname(p)] || (p.endsWith('/') ? 'text/html' : 'application/octet-stream') }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0); const url = `http://localhost:${srv.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: process.env.NATIVE_GPU ? ['--enable-pinch'] : ['--enable-pinch', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++; };
-const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
+const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); if(only.includes('streetBench'))await p.addInitScript(()=>{Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
 const fast = async (o = {}) => { const p = await page({ viewport: { width: 640, height: 360 }, ...o }); await p.evaluate(() => ride.level(0)); return p; }; // the logic does not need the full picture
 const shot = async (p, n) => { await p.waitForFunction(() => !ride.busy(), null, { timeout: 40000, polling: 50 }); await p.evaluate(() => { ride.G.maps.finish(1e9); ride.level(2); ride.G.renderer.setPixelRatio(1); for (let i = 0; i < 7; i++) ride.step(.003, 500); ride.draw(); }); if (out) await p.screenshot({ path: `${out}/${n}.png`, timeout: 120000 }); };
 const jobs = {
@@ -1713,7 +1713,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         act.release();
         ride.play.spill.length=0;
         act.set('vehicle',mode);
-        act.set('cam','third');
+        act.set('cam',side<0?'first':'third');
         const yaw=Math.atan2(dx,-dz)-(side||1)*Math.PI/2;
         // Front impact into a stationary car, or an approaching bumper from
         // either side. Allow extra room for the animal leading the carrossa.
@@ -1745,7 +1745,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         // Resolve displacement against the rider's original right axis.
         const lateral=(b.x-x)*Math.cos(yaw)+(b.z-z)*Math.sin(yaw);
 
-        let png,render,cabin,landed,ground;
+        let png,render,cabin,landed,ground,framed;
         if(capture && e) {
           const begin=performance.now();
           ride.draw();
@@ -1766,6 +1766,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         }
         for(let i=0;i<Math.round(.42*hz);i++)advance();
         if(b.impact?.fall){
+          framed=!b.first && G.cam.position.toArray().every(Number.isFinite);
           b.body.updateWorldMatrix(true,false);
           const r=b.rider;
           ground=r.P[r.ix.hips].clone().applyMatrix4(b.body.matrixWorld).y;
@@ -1787,7 +1788,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         const moved=Math.hypot(b.x-before.x,b.z-before.z);
         const turned=Math.atan2(Math.sin(b.yaw-before.yaw),Math.cos(b.yaw-before.yaw));
         return {mode,side,speed,hz,count:events.length,event:e && {v:e.v,side:e.side,fore:e.fore,kind:e.kind},
-          hitSpeed,carTravel,valid,visible,reaction,lateral,settled,moved,turned,after:b.v,png,cabin,render,landed,ground};
+          hitSpeed,carTravel,valid,visible,reaction,lateral,settled,moved,turned,after:b.v,png,cabin,render,landed,ground,framed,first:b.first};
       },{mode,side,speed,hz,capture:capture && !!out});
       const {png,cabin,landed,...info}=r;
       if(png) {
@@ -1808,7 +1809,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
       const left=await trial(mode,1,11,60,true);
       const right=await trial(mode,-1,11,30);
       if(mode!=='carrossa')ok(mode+' severe side impacts land on the road',
-        [left,right].every(r=>r.ground>.14 && r.ground<.28));
+        [left,right].every(r=>r.ground>.14 && r.ground<.28 && r.framed) && right.first && !left.first);
       ok(mode+' mirrored taxi contacts reverse lateral recoil',
         left.event?.side>0 && right.event?.side<0 && left.lateral>.025 && right.lateral<-.025 &&
         Math.abs(left.lateral+right.lateral)<.3*left.lateral &&
@@ -1891,6 +1892,118 @@ if(only.includes('travelAudio')) jobs.travelAudio=async()=>{
     await writeFile(out+'/modes.pcm',Buffer.from(await p.evaluate(()=>window.modesPCM),'base64'));
   }
   await p.close();
+};
+if(only.includes('streetBench')) jobs.streetBench=async()=>{
+  const p=await page({viewport:{width:844,height:390},hasTouch:true,isMobile:true},false);
+  try {
+    await p.evaluate(()=>{ride.level(1);ride.level(0)});
+    await p.click('[data-mode=ride]');
+    for (const [label,x,z,yaw,hour] of [['market',742,-32,2.95,8.5],['boulevard',420,-40,1.8,16],['medina',100,-700,2.6,17.5]]) {
+      const result=await p.evaluate(({x,z,yaw,hour})=>{
+        const {act,G,step}=ride, {bike,renderer,post,scene,cam,sky,life}=G;
+        act.set('flow',false); act.set('clearView',true); act.set('cam','first');act.hour(hour);
+        Object.assign(bike,{x,z,yaw,v:0,steer:0,lean:0});
+        for(let i=0;i<100;i++)step(.02,i*20);
+        const groups=new Map();
+        G.scatters.forEach((s,i)=>groups.set(s.mesh,(s.facade?'facade':'scatter')+i));
+        Object.entries(life.fleet).forEach(([name,arr])=>arr.forEach((m,i)=>groups.set(m,name+i)));
+        for(const c of life.cast) c.meshes.forEach((m,i)=>groups.set(m,'people'+i));
+        bike.group.traverse(o=>groups.set(o,'player'));
+        const original=renderer.renderBufferDirect;
+        const counts={};
+        renderer.renderBufferDirect=function(camera,s,g,m,o,...args){
+          const n=renderer.info.render.triangles;
+          const ret=original.call(this,camera,s,g,m,o,...args);
+          const diff=renderer.info.render.triangles-n;
+          const key=(camera===cam?'lit ':'depth ')+(groups.get(o)||o.name||('mesh'+g.id));
+          counts[key]=(counts[key]||0)+diff;
+          return ret;
+        };
+        post.mOut.uniforms.uSeed.value=13;
+        renderer.shadowMap.needsUpdate=true;
+        post.render(scene,cam,sky);
+        renderer.renderBufferDirect=original;
+        const full=ride.info();
+        const png=renderer.domElement.toDataURL('image/png').split(',')[1];
+        post.mOut.uniforms.uSeed.value=13;
+        renderer.shadowMap.needsUpdate=false;
+        post.render(scene,cam,sky);
+        const colour=ride.info();
+        const heavy=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+        return {png,colour,full,heavy,playerDepth:counts["depth player"],shadow:full.triangles-colour.triangles,radius:sky.r};
+      },{x,z,yaw,hour});
+      const {png,...details}=result;
+      const baseline={market:1027173,boulevard:891186,medina:609366}[label];
+      ok(label+' measured both passes',details.shadow>0 && details.colour.triangles>0 &&
+        details.playerDepth>0 && details.playerDepth<2500 && details.radius===60 &&
+        details.full.triangles<baseline*.92,JSON.stringify(details));
+      if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
+    }
+  }finally{await p.close()}
+};
+if(only.includes('streetLight'))jobs.streetLight=async()=>{
+  const p=await page({viewport:{width:960,height:540}},false);
+  try {
+    await p.evaluate(()=>ride.level(0));
+    await p.click('[data-mode=ride]');
+    const test=await p.evaluate(()=>{
+      const {G,act,step}=ride, {life,ground,bike,renderer,post,scene,cam,sky,probe}=G;
+      act.set('flow',false);act.set('cam','first');act.set('clearView',true);act.hour(8.5);
+      Object.assign(bike,{x:742,z:-32,yaw:2.95,v:0,steer:0,lean:0});
+      for(let i=0;i<100;i++)step(.02,i*20);
+      ride.draw();
+      const mesh=life.contacts.mesh;
+      const matrices=mesh.instanceMatrix.array.subarray(0,mesh.count*16);
+      const n=mesh.count, valid=matrices.every(Number.isFinite);
+      const draw=()=>{
+        post.mOut.uniforms.uSeed.value=13;
+        post.mOut.uniforms.uShut.value=0;
+        renderer.shadowMap.needsUpdate=false;
+        post.render(scene,cam,sky);
+        const gl=renderer.getContext(),{width,height}=renderer.domElement;
+        const pixels=new Uint8Array(width*height*4);
+        gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return {image:renderer.domElement.toDataURL('image/png').split(',')[1],pixels,info:ride.info()};
+      };
+      const compare=(a,b)=>{
+        let changed=0,peak=0,total=0;
+        for(let i=0;i<a.pixels.length;i+=4){
+          const d=a.pixels[i+1]-b.pixels[i+1];
+          if(Math.abs(d)>3)changed++;
+          total+=d;peak=Math.max(peak,Math.abs(d));
+        }
+        return {changed,total,peak,calls:b.info.calls-a.info.calls};
+      };
+      mesh.visible=false;const off=draw();mesh.visible=true;const on=draw();
+      ride.level(2);
+      act.set('rain',true);act.hour(17.5);
+      for(let i=0;i<6;i++) {probe.rest=0;step(.02,2020+i*20)}
+      const roads=[...ground.surfaces], reflecting=roads.length>0 && roads.every(m=>m.envMap===probe.env?.texture);
+      ride.draw();
+      const planar=draw();
+      const mirror=ground.mirror;
+      const passes={calls:mirror.calls,triangles:mirror.triangles};
+      mirror.uniforms.uMirror.value=0;
+      for(const m of roads)m.envMap=sky.env.texture;
+      const flat=draw();
+      for(const m of roads)m.envMap=probe.env.texture;
+      const wet=draw();
+      ride.level(0);
+      const low=roads.every(m=>m.envMap===sky.env.texture);
+      act.set('rain',false);
+      const dry=roads.every(m=>m.envMap===sky.env.texture);
+      return {images:{off:off.image,contact:on.image,sky:flat.image,wet:wet.image,planar:planar.image},n,valid,
+        shadows:compare(off,on),reflecting,low,dry,roads:roads.length,reflection:compare(flat,wet),water:compare(wet,planar),passes};
+    });
+    const {images,shadows,reflection,...info}=test;
+    ok('finite local contacts, one draw',info.valid && info.n>3 && shadows.calls===1 &&
+      shadows.changed>10 && shadows.total>0,JSON.stringify({shadows,...info}));
+    ok('wet streets reuse local probe, Low and dry streets return to sky',
+      info.reflecting && info.low && info.dry && reflection.calls===0 && reflection.changed>80,JSON.stringify(reflection));
+    ok('wet ground responds to the reflected camera',info.passes.calls>0 && info.water.changed>100);
+    if(out)for(const [key,png] of Object.entries(images))
+      await(await import('node:fs/promises')).writeFile(join(out,key+'.png'),Buffer.from(png,'base64'));
+  }finally{await p.close()}
 };
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()().catch(e => ok('finished', false, e.message.slice(0, 300))); })); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

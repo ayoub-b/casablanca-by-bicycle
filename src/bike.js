@@ -1,8 +1,10 @@
+import { sunOnly } from './silhouette.js';
 // The bicycle, its rider, and how they move.
 import * as THREE from 'three';
 import { drive as driveVehicle, collideCart } from './drive.js';
 import { beginRide } from './impact.js';
 import { drivetrain } from './air.js';
+import { PHONE } from './device.js';
 import { Shape } from './kit.js';
 import { closest } from './city.js';
 const PI = Math.PI, FRAME = '#123f86';
@@ -12,15 +14,18 @@ const V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(
 /** Points along the grip, in the space of the handlebar: s = -1 left, 1 right; t = 0 inner end, 1 outer end. */
 export const grip = (s, t, out = new THREE.Vector3()) => out.set(s * (.215 + .125 * t), .15 - .012 * t, -.012 + .062 * t);
 
+// Keep the outer profiles and all 32 spokes. Thin bands need fewer
+// subdivisions across their section at phone pixel densities.
 function wheel(hub) {
-  const rub = new Shape(), met = new Shape(), ax = [0, PI / 2, 0]; rub.torus(.33, .0205, { rot: ax, color: '#1b1a19' }, 12, 72); for (const s of [-1, 1]) rub.torus(.329, .0195, { at: [.0035 * s, 0, 0], rot: ax, color: '#8d6c46' }, 6, 72);
-  met.torus(.306, .0125, { rot: ax, color: '#e3e6e7', scale: [1, 1, .9] }, 10, 72).cyl(.02, .02, .085, 18, { rot: [0, 0, PI / 2], color: '#dfe2e3' }).cyl(hub, hub, .05, 20, { rot: [0, 0, PI / 2], color: '#dfe2e3' });
+  const N=PHONE?46:72;
+  const rub = new Shape(), met = new Shape(), ax = [0, PI / 2, 0]; rub.torus(.33, .0205, { rot: ax, color: '#1b1a19' }, PHONE?7:12, N); for (const s of [-1, 1]) rub.torus(.329, .0195, { at: [.0035 * s, 0, 0], rot: ax, color: '#8d6c46' }, PHONE?4:6, N);
+  met.torus(.306, .0125, { rot: ax, color: '#e3e6e7', scale: [1, 1, .9] }, PHONE?5:10, N).cyl(.02, .02, .085, 18, { rot: [0, 0, PI / 2], color: '#dfe2e3' }).cyl(hub, hub, .05, 20, { rot: [0, 0, PI / 2], color: '#dfe2e3' });
   for (let i = 0; i < 32; i++) { const a = i / 32 * 2 * PI, k = i % 2 ? 1 : -1, b = a + (i % 4 < 2 ? .5 : -.5), r = .026; met.tube([[.03 * k, Math.sin(b) * r, Math.cos(b) * r], [0, Math.sin(a) * .3, Math.cos(a) * .3]], .00115, { color: '#f0f2f2' }, 0, 4); }
   met.cyl(.003, .003, .03, 6, { at: [.0, .285, 0], color: '#222' }); return [rub.build(), met.build()];
 }
 /** A curved mudguard: an arc of channel section, R from the axle. */
 function guard(R, from, to, w) {
-  const N = 40, M = 8, p = [], ix = []; for (let i = 0; i <= N; i++) { const a = from + (to - from) * i / N; for (let j = 0; j <= M; j++) { const b = (j / M - .5) * 2, r = R - .013 * b * b; p.push(b * w, Math.sin(a) * r, Math.cos(a) * r); } }
+  const N = PHONE?26:40, M = PHONE?4:8, p = [], ix = []; for (let i = 0; i <= N; i++) { const a = from + (to - from) * i / N; for (let j = 0; j <= M; j++) { const b = (j / M - .5) * 2, r = R - .013 * b * b; p.push(b * w, Math.sin(a) * r, Math.cos(a) * r); } }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Joins meshes that move together into one. */
@@ -32,6 +37,27 @@ function fuse(list) {
 /** Wood grain and woven straw, painted once on a small canvas. */
 function grain() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${60 + i % 50},${35 + i % 30},20,${.05 + (i % 7) * .025})`; const y = (i * 37.7) % 128; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + 4 * Math.sin(i), 90, y - 4 * Math.cos(i), 128, y); g.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
+// The sun map on a phone resolves about a hand's breadth. Give the
+// steering fork and frame their own silhouettes there, keeping the skinned
+// rider as the caster so a fall still articulates every limb.
+function bicycleShadows(b) {
+  b.body.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  const material=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+  const mount=(node,shape)=>{
+    node.add(sunOnly(new THREE.Mesh(shape.build(),material)));
+  };
+  const wheel=at=>new Shape().torus(.32,.036,{at,rot:[0,PI/2,0]},5,26);
+  const pedal=[0,.3,.02], head=[0,.84,-.365], saddle=[0,.84,.17], hub=[0,.335,.50];
+  const frame=wheel(hub);
+  for(const [a,d] of [[saddle,head],[head,pedal],[pedal,saddle],[saddle,hub],[hub,pedal]])
+    frame.tube([a,d],.025,{},1,5);
+  frame.box(.19,.12,.27,{at:[0,.94,.18]}).box(.18,.05,.4,{at:[0,.70,.5]});
+  mount(b.body,frame);
+  const fork=[0,-.585,-.255];
+  mount(b.front,wheel(fork).tube([fork,[0,.15,0]],.04,{},1,6)
+    .box(.69,.049,.063,{at:[0,.15,0]}).box(.37,.23,.27,{at:[0,0,-.27]}));
+}
+
 export class Bike {
   constructor(scene, city) {
     this.vehicle='bicycle'; this.city = city; Object.assign(this, { x: 0, z: 0, yaw: 0, v: 0, steer: 0, lean: 0, spin: 0, rearSpin: 0, crank: 0, bump: 0, h: 0, vh: 0, rough: .1, slide: 0, skid: 0, wob: 0, dist: 0, brake: 0, clock: 0 }); this.group = new THREE.Group(); scene.add(this.group);
@@ -39,14 +65,14 @@ export class Bike {
     finish.onBeforeCompile = s => { s.vertexShader = 'attribute vec3 aFin;varying vec3 vFin;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFin=aFin;'); s.fragmentShader = 'varying vec3 vFin;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vFin.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vFin.y;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=vFin.z;'); }; finish.customProgramCacheKey = () => 'bike';
     const M = (g, m, p) => { const q = new THREE.Mesh(g, m); q.castShadow = true; q.receiveShadow = true; q.renderOrder = 10; p.add(q); return q; };
     this.body = new THREE.Group(); this.group.add(this.body); // leans around the line where the tyres touch the ground
-    const f = new Shape(), m = new Shape(), l = new Shape(), t = (a, b, r = .0155, c = FRAME) => f.tube([a, b], r, { color: c }, 0, 16);
-    t([0, .85, -.365], [0, .84, .165], .0145); t([0, .755, -.392], [0, .3, .02], .0175); t([0, .9, .19], [0, .3, .02]); for (const s of [-1, 1]) { f.tube([[.035 * s, .3, .05], [.05 * s, .305, .2], [.056 * s, .335, .5]], .0095, { color: FRAME }, 12, 10).tube([[.016 * s, .82, .172], [.045 * s, .6, .32], [.056 * s, .335, .5]], .0078, { color: FRAME }, 12, 10); m.tube([[.06 * s, .335, .5], [.058 * s, .7, .5]], .004, { color: '#dfe2e3' }, 0, 8); }
+    const f = new Shape(), m = new Shape(), l = new Shape(), t = (a, b, r = .0155, c = FRAME) => f.tube([a, b], r, { color: c }, 0, PHONE?8:16);
+    t([0, .85, -.365], [0, .84, .165], .0145); t([0, .755, -.392], [0, .3, .02], .0175); t([0, .9, .19], [0, .3, .02]); for (const s of [-1, 1]) { f.tube([[.035 * s, .3, .05], [.05 * s, .305, .2], [.056 * s, .335, .5]], .0095, { color: FRAME }, PHONE?7:12, PHONE?6:10).tube([[.016 * s, .82, .172], [.045 * s, .6, .32], [.056 * s, .335, .5]], .0078, { color: FRAME }, PHONE?7:12, PHONE?6:10); m.tube([[.06 * s, .335, .5], [.058 * s, .7, .5]], .004, { color: '#dfe2e3' }, 0, 8); }
     t([0, .72, -.402], [0, .915, -.337], .0215); for (const [y, z] of [[.905, -.34], [.73, -.399]]) f.cyl(.0255, .0255, .018, 20, { at: [0, y, z], rot: [.33, 0, 0], color: '#e8c25a' }); f.cyl(.026, .026, .075, 20, { at: [0, .3, .02], rot: [0, 0, PI / 2], color: FRAME }); f.add(guard(.366, .35, 3.25, .027), { at: [0, .335, .5], color: FRAME });
     for (const x of [-.06, 0, .06]) m.box(.008, .008, .42, { at: [x, .705, .5], color: '#dfe2e3' }); for (const z of [.31, .5, .69]) m.box(.13, .008, .008, { at: [0, .705, z], color: '#dfe2e3' }); m.cyl(.0125, .0125, .16, 14, { at: [0, .93, .2], rot: [-.13, 0, 0], color: '#eceeee' });
     // chain wheel and chain
     m.torus(.087, .0045, { at: [.052, .3, .02], rot: [0, PI / 2, 0], color: '#e6e9ea' }, 6, 44); this.star = new THREE.Group(); f.box(.012, .1, .36, { at: [.075, .335, .24], rot: [.05, 0, 0], color: FRAME }).cyl(.05, .05, .012, 24, { at: [.075, .335, .43], rot: [0, 0, PI / 2], color: FRAME }).cyl(.1, .1, .012, 32, { at: [.075, .315, .03], rot: [0, 0, PI / 2], color: FRAME });
     // sprung leather saddle
-    const sad = new THREE.SphereGeometry(1, 28, 18), q = sad.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = (z + 1) / 2, w = .022 + .105 * Math.pow(Math.max(0, k), 1.9) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, z), 6))); q.setXYZ(i, x * w, (y > 0 ? y * .03 : y * .045) + .02 * k * k - .012 * x * x, z * .145); } sad.computeVertexNormals(); l.add(sad, { at: [0, 1.0, .2], color: '#7a4524' }); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) m.torus(.018, .0032, { at: [.055 * s, .925 + i * .014, .285], rot: [PI / 2, 0, 0], color: '#dfe2e3' }, 6, 18); m.tube([[.014 * s, .985, .075], [.03 * s, .945, .16], [.05 * s, .945, .28]], .0035, { color: '#dfe2e3' }, 12, 8); m.ball(.006, { at: [.06 * s, 1.012, .32], color: '#d9a441' }, 8); }
+    const sad = new THREE.SphereGeometry(1, PHONE?18:28, PHONE?10:18), q = sad.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = (z + 1) / 2, w = .022 + .105 * Math.pow(Math.max(0, k), 1.9) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, z), 6))); q.setXYZ(i, x * w, (y > 0 ? y * .03 : y * .045) + .02 * k * k - .012 * x * x, z * .145); } sad.computeVertexNormals(); l.add(sad, { at: [0, 1.0, .2], color: '#7a4524' }); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) m.torus(.018, .0032, { at: [.055 * s, .925 + i * .014, .285], rot: [PI / 2, 0, 0], color: '#dfe2e3' }, 6, 18); m.tube([[.014 * s, .985, .075], [.03 * s, .945, .16], [.05 * s, .945, .28]], .0035, { color: '#dfe2e3' }, 12, 8); m.ball(.006, { at: [.06 * s, 1.012, .32], color: '#d9a441' }, 8); }
     l.box(.045, .05, .025, { at: [0, .765, .715], color: '#a31412' }); M(f.build(), lack, this.body); M(m.build(), chrome, this.body); M(l.build(), leather, this.body);
     const W = p => { const g = new THREE.Group(), [r, k] = wheel(.024); M(r, rubber, g); M(k, chrome, g); p.add(g); return g; }; this.rear = W(this.body); this.rear.position.set(0, .335, .5);
     this.cranks = new THREE.Group(); this.cranks.position.set(0, .3, .02); this.body.add(this.cranks); const c = new Shape(); for (const s of [-1, 1]) c.box(.013, .17, .02, { at: [.085 * s, .085 * s, 0], color: '#e6e9ea' }).cyl(.017, .017, .016, 16, { at: [.085 * s, 0, 0], rot: [0, 0, PI / 2], color: '#e6e9ea' }); for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI; c.box(.005, .08, .012, { at: [.052, Math.cos(a) * .045, Math.sin(a) * .045], rot: [a, 0, 0], color: '#e6e9ea' }); } M(c.build(), chrome, this.cranks);
@@ -54,13 +80,13 @@ export class Bike {
     this.front = new THREE.Group(); this.front.position.set(0, .92, -.335); this.front.rotation.order = 'XYZ'; this.body.add(this.front);
     const h = new Shape(), k = new Shape(), g = new Shape(), wire = new Shape();
     for (const s of [-1, 1]) {
-      h.tube([[.038 * s, -.195, -.066], [.047 * s, -.42, -.145], [.052 * s, -.585, -.255]], .0115, { color: FRAME }, 16, 12); const G = [0, .25, .5, .75, 1].map(t => grip(s, t).toArray());
-      k.tube([[0, .118, -.012], [.055 * s, .128, -.03], [.12 * s, .152, -.042], [.18 * s, .153, -.028], G[0], G[2], G[4]], .0112, { color: '#eceeee' }, 40, 16);
-      g.tube([G[0], G[1], G[2], G[3], G[4]], .0162, { color: '#6b3a1c' }, 16, 20); for (let i = 0; i <= 11; i++) { const p = grip(s, i / 11); g.add(new THREE.TorusGeometry(.0158, .0016, 6, 20), { at: p.toArray(), rot: [0, s * (PI / 2 - .46), 0], color: '#542b13' }); } g.ball(.0178, { at: grip(s, 1).toArray(), color: '#542b13', scale: [.7, 1, 1] }, 14);
+      h.tube([[.038 * s, -.195, -.066], [.047 * s, -.42, -.145], [.052 * s, -.585, -.255]], .0115, { color: FRAME }, PHONE?9:16, PHONE?7:12); const G = [0, .25, .5, .75, 1].map(t => grip(s, t).toArray());
+      k.tube([[0, .118, -.012], [.055 * s, .128, -.03], [.12 * s, .152, -.042], [.18 * s, .153, -.028], G[0], G[2], G[4]], .0112, { color: '#eceeee' }, PHONE?22:40, PHONE?10:16);
+      g.tube([G[0], G[1], G[2], G[3], G[4]], .0162, { color: '#6b3a1c' }, PHONE?9:16, PHONE?13:20); for (let i = 0; i <= 11; i++) { const p = grip(s, i / 11); g.add(new THREE.TorusGeometry(.0158, .0016, PHONE?4:6, PHONE?12:20), { at: p.toArray(), rot: [0, s * (PI / 2 - .46), 0], color: '#542b13' }); } g.ball(.0178, { at: grip(s, 1).toArray(), color: '#542b13', scale: [.7, 1, 1] }, 14);
       // brake lever, its clamp and cable
       const F = V.set(s * .444, 0, -.896), P = (t, out, y = 0) => grip(s, t).addScaledVector(F, out).add(V4.set(0, y, 0)).toArray(); k.box(.024, .024, .03, { at: P(-.16, .012), rot: [0, s * -.46, 0], color: '#d9dcdd' });
       const lever = new THREE.Group(); lever.position.set(...P(-.12, .028)); this.front.add(lever); const o = V2.set(...P(-.12, .028)).clone(), L = new Shape(); L.tube([[-.12, .028, 0], [.15, .05, -.004], [.5, .055, -.008], [.88, .05, -.01], [1, .056, -.01]].map(([t, u, y]) => V3.set(...P(t, u, y)).sub(o).toArray()), .0046, { color: '#f2f4f4', scale: [1, 1, 1] }, 24, 10); M(L.build(), chrome, lever); (this.levers ??= []).push(lever);
-      wire.tube([P(-.18, .03), [.15 * s, .2, -.15], [.05 * s, .14, -.19], [.012 * s, -.1, -.1]], .0026, { color: '#1a1a1a' }, 24, 8);
+      wire.tube([P(-.18, .03), [.15 * s, .2, -.15], [.05 * s, .14, -.19], [.012 * s, -.1, -.1]], .0026, { color: '#1a1a1a' }, PHONE?14:24, PHONE?5:8);
     }
     h.box(.1, .032, .045, { at: [0, -.195, -.066], color: FRAME }); k.tube([[0, -.19, -.066], [0, .125, -.006]], .0125, { color: '#e6e9ea' }, 0, 16).cyl(.019, .019, .045, 20, { at: [0, .118, -.012], rot: [0, 0, PI / 2], color: '#e6e9ea' }).cyl(.017, .017, .022, 6, { at: [0, .02, -.027], rot: [.33, 0, 0], color: '#d9dcdd' });
     // bell
@@ -71,7 +97,7 @@ export class Bike {
     // a wooden crate: oranges, mint, a folded newspaper
     const wood = std({ roughness: .8, map: grain() }), box = new THREE.Group(); box.position.set(0, -.055, 0); this.front.add(box); const slat = (w, y, d, x, yy, z, col) => { const b = new THREE.BoxGeometry(w, y, d), n = b.attributes.position.count; b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => new THREE.Color(col).toArray()).flat(), 3)); const e = M(b, wood, box); e.position.set(x, yy, z); return e; };
     for (let j = 0; j < 3; j++) { const y = -.02 + j * .06, col = ['#d1a368', '#c4935a', '#d9ae75'][j]; for (const s of [-1, 1]) { slat(.36, .05, .009, 0, y, -.27 + .125 * s, col); slat(.009, .05, .24, .177 * s, y, -.27, col); } } for (const a of [-1, 1]) for (const b of [-1, 1]) slat(.02, .185, .02, a * .162, .04, -.27 + b * .109, '#a9763f'); slat(.35, .008, .24, 0, -.04, -.27, '#a9763f');
-    const load = new Shape(), or = [[-.12, .03, -.19], [-.045, .03, -.2], [-.12, .03, -.27], [-.04, .03, -.275], [-.115, .03, -.345], [-.08, .088, -.235], [-.04, .035, -.35], [-.095, .086, -.31], [-.02, .08, -.31]]; or.forEach((o, i) => load.ball(.0385, { at: o, color: ['#e8741a', '#ee8420', '#e36c12'][i % 3] }, 22).cyl(.004, .004, .004, 6, { at: [o[0] + .01, o[1] + .037, o[2]], color: '#5d6b2a' }));
+    const load = new Shape(), or = [[-.12, .03, -.19], [-.045, .03, -.2], [-.12, .03, -.27], [-.04, .03, -.275], [-.115, .03, -.345], [-.08, .088, -.235], [-.04, .035, -.35], [-.095, .086, -.31], [-.02, .08, -.31]]; or.forEach((o, i) => load.ball(.0385, { at: o, color: ['#e8741a', '#ee8420', '#e36c12'][i % 3] }, PHONE?14:22).cyl(.004, .004, .004, 6, { at: [o[0] + .01, o[1] + .037, o[2]], color: '#5d6b2a' }));
     for (let i = 0; i < 170; i++) { const a = i * 2.39996, r = .008 + .062 * Math.sqrt(i / 170), y = .13 + (i * 7 % 11) * .008 - r * .5; const leaf = new THREE.CircleGeometry(.015, 6); load.add(leaf, { at: [.095 + Math.cos(a) * r, y, -.24 + Math.sin(a) * r], rot: [-1.1 + Math.sin(i) * .9, a, Math.cos(i * 1.7)], scale: [.62, 1.15, 1], color: ['#4c9440', '#5fae4c', '#3b7d35', '#74bb58'][i % 4] }); } for (let i = 0; i < 14; i++) { const a = i * 2.4, r = .02; load.cyl(.0022, .0022, .13, 5, { at: [.095 + Math.cos(a) * r, .06, -.24 + Math.sin(a) * r], rot: [Math.sin(a) * .2, 0, -Math.cos(a) * .2], color: '#5b8a45' }); }
     load.box(.1, .014, .19, { at: [.1, .07, -.335], rot: [.5, 0, .1], color: '#ece8dc' }); soft.side = THREE.DoubleSide; this.crate = M(load.build(), soft, box);
     this.wheelF = W(this.front); this.wheelF.position.set(0, -.585, -.255);
@@ -79,11 +105,12 @@ export class Bike {
     // one material tells paint, chrome, rubber and leather apart by point; what moves together is one mesh
     const parts = []; this.group.traverse(o => { const f = o.isMesh && FIN.get(o.material); if (!f) return; const c = o.geometry.attributes.position.count, a = new Float32Array(c * 3); for (let i = 0; i < c; i++) a.set(f, i * 3); o.geometry.setAttribute('aFin', new THREE.BufferAttribute(a, 3)); o.material = finish; parts.push(o); });
     for (const g of [this.body, this.rear, this.front, this.wheelF]) fuse(g.children.filter(o => parts.includes(o))); for (const l of [...this.levers, ...this.pedals]) l.traverse(o => { o.castShadow = false; }); fuse(box.children.filter(o => o.material === wood)); this.load = { oranges: this.crate }; this.box = box; this.soft = soft; this.tired = this.sprinting = false; this.hit = this.scrape = 0;
+    if(PHONE)bicycleShadows(this);
   }
   /** Colour of the frame, and what lies in the crate. */
   paint(color, load) {
     const old = new THREE.Color(FRAME), now = new THREE.Color(color); this.group.traverse(o => { if (o.material !== this.lack) return; const c = o.geometry.attributes.color, m = o.userData.mask ||= Uint8Array.from({ length: c.count }, (_, i) => Math.abs(c.getX(i) - old.r) + Math.abs(c.getY(i) - old.g) + Math.abs(c.getZ(i) - old.b) < .004); for (let i = 0; i < c.count; i++) if (m[i]) c.setXYZ(i, now.r, now.g, now.b); c.needsUpdate = true; });
-    if (!this.load[load]) { const s = LOADS[load](), m = new THREE.Mesh(s.build(), this.soft); m.castShadow = m.receiveShadow = true; m.renderOrder = 10; this.box.add(m); this.load[load] = m; } for (const k in this.load) this.load[k].visible = k === load;
+    if (!this.load[load]) { const s = LOADS[load](), m = new THREE.Mesh(s.build(), this.soft); m.castShadow = !PHONE; m.receiveShadow = true; m.renderOrder = 10; this.box.add(m); this.load[load] = m; } for (const k in this.load) this.load[k].visible = k === load;
   }
   /** input: {go: -1..1, turn: -1..1, sprint} */
   update(dt, input) {
