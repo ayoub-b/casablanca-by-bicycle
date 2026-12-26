@@ -1,3 +1,4 @@
+import { coastWords } from './coast-ride.js';
 import { clock, courses } from './run.js';
 // Screens and signs. It draws what it is told and calls back; it knows nothing about the city.
 import { W, F, LANGS, PLACES } from './words.js';
@@ -27,7 +28,7 @@ export class UI {
   fail(m, again, go = () => location.reload()) { const l = $('loadText'); l.textContent = m + ' '; const b = document.createElement('button'); b.className = 'link'; b.textContent = again; b.onclick = go; l.append(b); b.focus(); }
   title(on) { $('title').hidden = !on; $('langs').hidden = !on; if (on) $('hud')?.remove(); else this.hud(); }
   hud() {
-    if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);
+    if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="coastCue" hidden></div><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);
     this.hudMode();
     this.driveLabels();
     $('mini').onclick = () => this.act.map(); $('bMap').onclick = () => this.act.find(true); $('bMenu').onclick = () => this.act.menu(); $('stop').onclick = () => { this.act.stop(); $('view').focus(); }; this.lastPrompt = null; if (this.touch) this.grip(); this.lastName = undefined; this.jobKey = null;
@@ -78,6 +79,14 @@ export class UI {
     v.querySelectorAll('[data-course]').forEach((b,i) => b.onclick = () => pick(courses[i]));
     v.querySelector('.go').onclick = () => this.act.startRun();
     v.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  }
+  coastCue(cue,place,distance) {
+    const box=$('coastCue');
+    if(!box)return;
+    const label=cue?.wrong?'↶ '+this.t.wrong:cue?cue.arrow+' '+cue.distance+' m':
+      place && distance<140?place+' · '+Math.round(distance)+' m':'';
+    if(label!==box.textContent)box.textContent=label;
+    box.hidden=!label;
   }
   race(run, name, metres, cue) {
     const box = $('race');
@@ -174,12 +183,16 @@ export class UI {
   close() { const v = $('veil'); if (!v) return false; v.remove(); this.last?.isConnected ? this.last.focus() : $('view').focus(); return true; }
   veil(html, id = '') { this.act.release(); this.close(); this.last = document.activeElement; const v = el(`<div class="veil" id="veil" role="dialog" aria-modal="true">${html}</div>`); if (id) v.firstElementChild.id = id; v.onkeydown = e => { if (e.key !== 'Tab') return; const f = [...v.querySelectorAll('button,input,summary')].filter(q => q.offsetParent), a = f[0], z = f.at(-1); if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); } }; v.onclick = e => { if (e.target === v || e.target.closest('.x')) this.act.close(); }; v.addEventListener('click', e => { if (e.target.closest('button')) this.act.click(); }); return v; }
   menu(hour, st) {
+    const coast=coastWords[this.set.lang];
     const t = this.t, f = this.f, s = this.set, seg = (k, o) => `<div class="seg" data-k="${k}">${o.map(([v, n]) => `<button data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${n}</button>`).join('')}</div>`, sw = (k, n) => `<label class="sw"><span>${n}</span><input type="checkbox" role="switch" data-sw="${k}" ${s[k] ? 'checked' : ''}><i></i></label>`, hh = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`, tile = (a, g, n, p = '') => `<button class="tile" data-a="${a}">${G(g)}<b>${n}</b>${p ? `<small dir="ltr">${p}</small>` : ''}</button>`, more = this.more;
     const v = this.veil(`<div class="sheet menu"><header><h2>${t.paused}</h2><div class="seg small" role="group" aria-label="${t.lang}">${this.langs()}</div><button class="x round" aria-label="${t.close}">${G('x')}</button></header>
       <button class="go big" data-a="close">${t.resume}</button>
       ${st.racing?'':`<div class="rides" role="group" aria-label="${t.rides[0]}">${['bicycle','motorbike','skateboard'].map((id,i)=>`<button data-ride="${id}" aria-pressed="${s.vehicle===id}">${G(i?id:'bike')}<b>${t.rides[i+1]}</b></button>`).join('')}</div>`}
       ${s.game ? `<div class="row"><button class="ask" data-a="${st.racing ? 'startRun' : 'brief'}">${G('tour')}<b>${st.racing ? t.retryRun : t.cup}</b></button>${st.racing ? `<button class="alt" data-a="quitRun">${t.quitRun}</button>` : ''}</div>` : ''}
       <button class="ask" data-a="search">${G('find')}<span><b>${f.goto}</b>${f.ask}</span></button>
+      ${st.racing?'':st.coastal ?
+        `<div class="row"><button class="ask" data-a="coastFollow">${G('road')}<b>${coast[st.auto?3:2]}</b></button><button class="alt" data-a="coastEnd">${coast[4]}</button></div>` :
+        `<button class="ask coast" data-a="coastRide">${G('road')}<span><b>${coast[0]}</b>${coast[1]}</span></button>`}
       <div class="tiles">${tile('map', 'point', t.map, s.game ? `${st.reached}/${PLACES.length} ★` : '')}${tile('garage', 'bike', t.garage, s.game ? `${st.cats}/30` : '')}${tile('photo', 'photo', t.photo)}${tile('tour', 'tour', t.tour)}${tile('street', 'road', f.stuck, st.racing ? '+3 s' : '')}${tile('home', 'home', t.home)}</div>
       <section><h3>${f.time}<output dir="ltr">${hh(hour)}</output></h3><div class="four">${TIMES.map(([g, h], i) => `<button data-h="${h}" aria-pressed="${Math.abs(h - hour) < .6}">${G(g)}<span>${f.when[i]}</span></button>`).join('')}</div><input id="hour" type="range" min="0" max="23.75" step=".25" value="${hour}" aria-label="${t.hour}">${sw('flow', t.flow)}${st.racing ? '<p>🔒 ' + (s.rain ? t.rain : t.dry) + '</p>' : sw('rain', t.rain)}</section>
       <section><h3>${f.soundS}</h3>${sw('sound', t.sound)}${this.act.feedback.available ? `<h3>${t.vibration[0]}</h3>${seg('haptics', ['off','light','full'].map((k,i) => [k,t.vibration[i+1]]))}` : ''}${seg('radio', STATIONS.map((q, i) => [i, q ? (s.lang === 'ar' ? q.ar : q.fr) : t.silent]))}</section>

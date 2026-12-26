@@ -15,20 +15,22 @@ export const trades = [
     ['Caftans Zineb','قفاطين زينب'], ['Broderie Al Bahia','طرز الباهية'],
     ['Dar Lkhiyat','دار الخياط'], ['Le Fil Doré','الخيط الذهبي'],
     ['Tissus Bahia','أثواب بهية'], ['Chez Touria','عند ثريا'],
-    ['Caftans Meriem','قفاطين مريم']]},
+    ['Caftans Meriem','قفاطين مريم'], ['Atelier Louiza','خياطة لويزة']]},
   {kind:'phone', picture:5, hours:[10,21], names:[
     ['Réparation Jawal','إصلاح الهواتف'], ['Point Mobile','لوازم الهاتف'],
     ['Casa Télécom','كازا تيليكوم'], ['Allô Dar','ألو دار'],
-    ['Amine Mobile','أمين موبايل']]},
+    ['Amine Mobile','أمين موبايل'], ['Dar Phone','دار الهاتف'],
+    ['Téléboutique Younès','هواتف يونس'], ['Jihane Mobile','جيهان موبايل']]},
   {kind:'press', picture:7, hours:[6.5,20], names:[
     ['Kiosque du matin','كشك الصباح'], ['Librairie du coin','مكتبة الحي'],
     ['Presse & Revues','صحف ومجلات'], ['Papeterie Al Qalam','وراقة القلم'],
-    ['Librairie Ibn Rochd','مكتبة ابن رشد'], ['Kiosque Al Massae','كشك المساء']]},
+    ['Librairie Ibn Rochd','مكتبة ابن رشد'], ['Kiosque Al Massae','كشك المساء'],
+    ['Librairie des Écoles','مكتبة المدارس'], ['Le Cahier Bleu','الدفتر الأزرق']]},
   {kind:'coffee', picture:4, hours:[6,23.75], names:[
     ['Café Bab El Marsa','قهوة باب المرسى'], ['Café Les Arcades','مقهى الأقواس'],
     ['Café L’Horloge','قهوة الساعة'], ['Café des Habitués','مقهى العشرة'],
     ['Café Le Patio','مقهى الفناء'], ['Café Nassim','مقهى نسيم'],
-    ['Café Al Mouja','مقهى الموجة']]}
+    ['Café Al Mouja','مقهى الموجة'], ['Café Les Palmiers','مقهى النخيل']]}
 ];
 
 // Coordinates in metres from the Overture place list in data/places.json.
@@ -82,7 +84,7 @@ export function assignSigns(stores) {
     costs.fill(0);
     for(const [j,cost] of links[i]) if(scores[j]<0) costs[shops[j].index%8]+=cost;
     // Keep an existing name if available, then use the original four first.
-    let best=Math.floor(shop.seed/11)%4;
+    let best=Math.floor(shop.seed/11)%(shop.outer?count:4);
     for(let k=0;k<count;k++) if(costs[k]<costs[best]) best=k;
     shop.index=shop.type*8+best;
     shop.name=names[shop.index][0];
@@ -105,35 +107,65 @@ export class ShoppingStreets {
     }
     return false;
   }
+  // Outer displays are the last solid fixtures. A café table, tree or
+  // parked scooter that already owns this patch of pavement gets priority.
+  furnish(city) {
+    for(const shop of this.stores)if(shop.outer && shop.display) {
+      const [x,z]=atShop(shop,-.9,.61), [X,Z]=atShop(shop,.9,.61);
+      shop.display=city.open(x,z,X,Z,.49,.25) &&
+        city.clearance(x,z,.49)>.43 && city.clearance(X,Z,.49)>.43 &&
+        city.clearance((x+X)/2,(z+Z)/2,.59)>.53;
+      if(shop.display)city.addSolid(x,z,X,Z,.36);
+    }
+  }
   occupied = new Set();
   named = new Set();
   // Select a single bay on a frontage, using a local grid to keep clear of
   // neighbours. No changes to the city's seeded stream or to passable streets.
   add(city,b,x1,z1,x2,z2,len,n) {
-    if (b.style>2 || !n || len<5 || x1< -240 || x1>925 || z1< -1200 || z1>235) return;
+    if (b.style>2 || !n || len<5 || x1< -1470 || x1>1290 || z1< -1600 || z1>1090) return;
     const dx=(x2-x1)/len, dz=(z2-z1)/len, bay=Math.floor(n/2), width=len/n;
     const x=x1+dx*(bay+.5)*width, z=z1+dz*(bay+.5)*width;
-    if (z< -300 && x>380 || z< -620 && x>230) return;
+    const outer=x1< -240 || x1>925 || z1< -1200 || z1>235 ||
+      (z< -300 && x>380) || (z< -620 && x>230);
+    // Respect the original survey area and its walking routes across boundaries.
+    if(outer && x1> -270 && x1<955 && z1> -1230 && z1<265 &&
+       (z> -330 || x<410) && (z> -650 || x<260))return;
+    // Keep industrial port sheds and isolated service roads out of the retail mix.
+    if(outer && (x>360 && z< -550 || b.h<5.5 || b.style===0))return;
     const cell=Math.floor(x/22)*4096+Math.floor(z/22);
     if (city.roof(x+dz*1.6,z-dx*1.6)) return;
     const street=city.nearestStreet(x,z,e=>e.kind<=6,30);
     if (!street || street.d>16 || ((street.x-x)*dz-(street.z-z)*dx)<street.d*.68) return;
     const seed=Math.abs(Math.floor(31*x+73*z+b.seed*657));
+    if(outer && (street.edge.kind>4 || street.d<street.edge.w*.5+1.35 || seed%3===0))return;
     const named=venues.findIndex(([, , X,Z],i)=> !this.named.has(i) && Math.hypot(X-x,Z-z)<17);
     if (named<0 && (this.occupied.has(cell) || seed%5===0)) return;
     if (named<0 && this.storesNear(x,z)) return;
     // Cloth, groceries and bread in the medina. More kiosks and cafés along the tram.
-    const mix=z< -195 ? [0,1,2,2,0,1,5,3,4] : [1,5,3,4,0,5,2,4,0];
-    const type=named>=0 ? 5 : mix[seed%mix.length];
+    const mix=outer ? (z< -400 ? [0,4,0,1,3,5,5,2] : [1,4,5,3,0,5,2,4,1]) : z< -195 ? [0,1,2,2,0,1,5,3,4] : [1,5,3,4,0,5,2,4,0];
+    let type=named>=0 ? 5 : mix[seed%mix.length];
+    // In the outer districts, a saturated block favours an underrepresented trade.
+    if(outer) {
+      const occupied=new Uint8Array(6);
+      for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++) {
+        const q=this.points.get(cell+i*4096+j);
+        if(q && (q.x-x)**2+(q.z-z)**2<10000)occupied[q.type]++;
+      }
+      if(occupied[type]>=5)for(let k=1;k<6;k++) {
+        const next=(seed+k)%6;
+        if(occupied[next]<occupied[type])type=next;
+      }
+    }
     const index=named>=0 ? trades.length*8+named : type*8+(Math.floor(seed/11)%4);
     if (named>=0) this.named.add(named);
     this.occupied.add(cell);
-    const shop={x,z,dx,dz,bay,width,type,index,mapped:named>=0,seed,yaw:Math.atan2(dz,dx),name:names[index][0]};
+    const shop={x,z,dx,dz,bay,width,type,index,outer,mapped:named>=0,seed,yaw:Math.atan2(dz,dx),name:names[index][0]};
     const [u,v]=atShop(shop,0,.62);
     const [a,bz]=atShop(shop,-.9,.61), [e,f]=atShop(shop,.9,.61);
-    shop.display=city.clearance(u,v,.52)>.46 && city.clearance(a,bz,.46)>.4 &&
+    shop.display=(!outer || street.d>street.edge.w*.5+2.55 && !city.railed(u,v,2.4)) && city.clearance(u,v,.52)>.46 && city.clearance(a,bz,.46)>.4 &&
       city.clearance(e,f,.46)>.4 && city.open(a,bz,e,f,.45,.9);
-    if (shop.display) city.addSolid(a,bz,e,f,.36);
+    if (shop.display && !outer) city.addSolid(a,bz,e,f,.36);
     this.stores.push(shop);
     this.points.set(cell,shop);
     return shop;

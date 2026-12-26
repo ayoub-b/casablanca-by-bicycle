@@ -358,7 +358,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-recess;reflectedLight.indirectSpecular*=1.-.85*recess;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=facEmit*1.6;');
   };
-  const tiles = new Map(), T = 190, col = new THREE.Color(), bal = [], awn = [], units = [], dishes = [], tanks = [], cafes = [], blind = [], stone = {}; let rnd = seeded(7), fine = null; /* the mouldings being made, or null while the walls go up */ const set = (k, q) => { if (!fine === (k === 'gable')) (stone[k] ||= []).push(q); }; // gables show from afar and are made at once
+  const tiles = new Map(), T = 118, col = new THREE.Color(), bal = [], awn = [], units = [], dishes = [], tanks = [], cafes = [], blind = [], stone = {}; let rnd = seeded(7), fine = null; /* the mouldings being made, or null while the walls go up */ const set = (k, q) => { if (!fine === (k === 'gable')) (stone[k] ||= []).push(q); }; // gables show from afar and are made at once
   /** The colour the shader gives to a wall of colour c, for the stonework on it. */
   const tone = c => { const l = (c.r + c.g + c.b) / 3; return new THREE.Color((c.r * .62 + l * 1.015 * .38) * 1.0, (c.g * .62 + l * .38) * 1.0, (c.b * .62 + l * .97 * .38) * 1.0); };
   const awnCols = ['#9a3a2e', '#3d5f86', '#3f6b4f', '#b98f45', '#cfc6b2', '#6f3038', '#7a6a4e'].map(c => new THREE.Color(c));
@@ -427,9 +427,12 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             if (Math.abs((c + Math.floor(b.seed * 3)) % 3 - 1) < .5) for (let f = 1; f <= top; f++) if (!on(f) && !(arcs && f === top)) b.style === 1 ? set(solid ? 'stone' : 'iron', fine || { x, z, y: g + (f - 1) * 3.2 + .02, yaw, s: (cw - .24) / 2.96, sy: 1, sz: 1, color: tc }) : fine || bal.push({ x, z, y: g + (f - 1) * 3.2, yaw, s: cw - .24, sy: 1, sz: 1, color: solid ? col.clone() : IRON, solid });
             if (b.style === 1) { const door = Math.abs((c + Math.floor(sd * 3)) % 3 - 1) < .5; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             for (let f = 1; f <= top; f++) if (rnd() < .07) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
-            if (counter?.bay === c) continue;
+            if (counter?.bay === c && !counter.outer) continue;
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { cafes.push({ x: px, z: pz, yaw: yaw + (rnd() - .5) * .3, s: 1 }); city.addSolid(px - dx * .6, pz - dz * .6, px + dx * .6, pz + dz * .6, .4); } }
-            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && H > 13)) awn.push({ x, z, y: g - 1.15, yaw, s: cw - .5, sy: 1, sz: 1, color: awnCols[Math.floor(rnd() * awnCols.length)] });
+            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && H > 13)) {
+              const color=awnCols[Math.floor(rnd()*awnCols.length)];
+              if(counter?.bay!==c)awn.push({x,z,y:g-1.15,yaw,s:cw-.5,sy:1,sz:1,color});
+            }
           }
         }
       }
@@ -458,7 +461,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
-  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.userData.reach = reach || 3600; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
+  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
     wrap(); for (const t of lows.values()) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); lows.clear(); wrap(850);
     /** Mouldings and stonework are only there where they can be made out: made square by square as the rider comes near, dropped behind.
      * A few milliseconds a call, or `all` at once. Returns whether there is more to do. */
@@ -519,9 +522,14 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;
-  const stock = displays(scene,streets.stores);
+  let stock;
   const apron=thresholds(scene,aprons,sky.night,more.uOpen);
-  all.push(...stock.list,apron);
+  all.furnish=()=>{
+    streets.furnish(city);
+    stock=displays(scene,streets.stores);
+    all.push(...stock.list,apron);
+    delete all.furnish;
+  };
   city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,sky.night.value,more.uOpen.value);
   city.shops = streets.stores;
   all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;

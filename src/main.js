@@ -1,5 +1,6 @@
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
+import { coastRide, rejoin, coastWords } from './coast-ride.js';
 import { shopView } from './commerce.js';
 import { Spray } from './spray.js';
 import { Directions, raceLine } from './directions.js';
@@ -128,8 +129,8 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; },
-  menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, metrics: stats.read(), scenes: byScene() });
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; },
+  menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, recent: save.recent ||= [] }, type); },
@@ -152,6 +153,9 @@ const act = {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),30000);
   },
+  coastRide() { act.close(); startCoast(); },
+  coastFollow() { act.close(); if(target?.path)auto=!auto; },
+  coastEnd() { act.close(); stopJobs(); target=null; setRoute(null); },
   pause() { open = true; }, click() { audio.click(); }, garage() { open = true; ui.garage({ ...save, wear:play.gear }, by => !set.game || play.has(by), (k, id) => play.wear(k, id)); }, tour() { act.close(); act.start('tour'); },
   bell() { feedback.pulse('bell'); if (!calm) ui.ring();
     if(G.bike.vehicle==='motorbike')audio.horn(0,0);
@@ -226,8 +230,24 @@ const T = () => W[set.lang];
 
 // ---- jobs: finding the way, delivering, being carried ------------------------
 let directions;
-function setRoute(r) { route = r; lost = 0; directions = r && run ? new Directions(r) : null; if (!G) return; guide.visible = !!r; if (r) { guide.geometry.dispose(); const f = new Flat(9e9); f.ribbon(r.pts, .75); guide.geometry = f.geos()[0][0]; } }
+function setRoute(r) { route = r; lost = 0; directions = r && (run || target?.path) ? new Directions(r) : null;
+  if (directions && target?.path) {
+    directions.stops=PLACES.map(place=>({place,...r.project(place.x,place.z)}))
+      .filter(q=>q.d<34).sort((a,b)=>a.s-b.s);
+  }
+  ui.coastCue(null);
+  if (!G) return; guide.visible = !!r; if (r) { guide.geometry.dispose(); const f = new Flat(9e9); f.ribbon(r.pts, .75); guide.geometry = f.geos()[0][0]; } }
 const open2 = (x, z, X, Z) => { const l = Math.hypot(X - x, Z - z); for (let s = 0; s <= l; s += 1) if (G.city.clearance(x + (X - x) * s / l, z + (Z - z) * s / l, 1.2) < 1) return false; return l > 0; };
+function startCoast() {
+  const ride=coastRide(G.city);
+  if(!ride) { ui.toast(T().noWay); return; }
+  stopJobs();
+  target=ride;
+  const a=ride.path.at(0);
+  putBike(a.x,a.z,Math.atan2(a.dx,-a.dz));
+  setRoute(ride.path);
+  ui.toast(coastWords[set.lang][0],coastWords[set.lang][1]);
+}
 function aim(p) {
   if (here && here === p.id) here=null;
   target = p; const b = G.bike; let r = null;
@@ -301,7 +321,11 @@ function arrive(dt) {
     aim(PLACES.find(p => p.id === run.course.gates[run.stage]));
   }
   const q = route && target && route.project(b.x, b.z);
-  const cue = run && q && directions?.update(b, q, dt);
+  const cue = q && directions?.update(b, q, dt);
+  if(q && target.path && slowTick<=0) {
+    const next=directions.stops.find(p=>p.s>q.s+6);
+    ui.coastCue(cue,next && placeName(next.place),next?.s-q.s);
+  }
   if (run && run.displayTick !== Math.floor(run.time / 100)) {
     run.displayTick = Math.floor(run.time / 100);
     const distance = q ? route.length - q.s : Math.hypot(target.x - b.x, target.z - b.z);
@@ -309,7 +333,11 @@ function arrive(dt) {
   }
   if (q) {
     lost = q.d > 32 ? lost + dt : 0;
-    if (lost > 1 || directions?.backwards > 3 && cue?.wrong) aim(target);
+    if (lost > 1 && target.path) {
+      const back=rejoin(G.city,b,target);
+      if(back)setRoute(back);
+      else lost=0;
+    } else if (lost > 1 || run && directions?.backwards > 3 && cue?.wrong) aim(target);
   }
 }
 let laneAt = 0, lane = 1, laneIs = 1, lookAt = 0; const self = { w: 0, k: 1, t: 9, n: 0, next: 0 };
@@ -579,7 +607,8 @@ function step(dt, now, catchUp = false) {
     }
   } sky.update(dt, cam, mode === 'title' ? { x: -1100, z: -1300 } : b);
   if (ghost && run && !open) ghost.update(run.ghost(), b, dt, cam);
-  beacon.visible = !!target && mode !== 'title'; if (target) { beacon.position.set(target.x, 0, target.z);
+  if(target?.path)guide.visible=!ui.clear;
+  beacon.visible = !!target && !target.path && mode !== 'title'; if (target) { beacon.position.set(target.x, 0, target.z);
     G.gate.visible = !!run;
     if (run) G.gate.material.color.setHex(run.stage === 1 ? 0x28daff : 0xffc64a);
      beacon.rotation.y = now * .0012; }
@@ -608,6 +637,7 @@ async function boot() {
   batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); await wait(.88);
   // keep trees off the monuments and off the spots where people arrive
   const props = await buildProps(scene, city, sky.time, sky.night, [[-1100, -1250, 24], [...marks.globe, 11], [...marks.fountain, 15], [-424, 594, 14], [262, -214, 7], ...PLACES.map(p => [p.x, p.z, 4])], detail.cafes); await wait(.95);
+  detail.furnish();
   const signs = buildSigns(scene, city, detail.blind, sky.night); const coastG = new Grid(120); for (const p of city.ground.sea) for (const r of p) for (let i = 0; i < r.length; i += 2) coastG.addSegment(r[i], r[i + 1], r[i], r[i + 1], [r[i], r[i + 1]]);
   const [me, ...cast] = await folk, bike = new Bike(scene, city); bike.rider = new Rider(me, bike, await cloth);
   await rest(); detail.hours(hour); const life = new Life(scene, city, sky.time, sky.night, marks, cast, detail.cafes, props.guards, props.carts, undefined, props.benches); life.hour = hour; await rest();
@@ -667,7 +697,7 @@ async function boot() {
     const id = new URLSearchParams(location.search).get('place');
     if (h || id) {
       G.find = new Finder(city);
-      shared = h ? G.find.point(h[1]) : shopView(city,id) || PLACES.find(p => p.id === id);
+      shared = h ? G.find.point(h[1]) : id==='5km' ? {coast:true} : shopView(city,id) || PLACES.find(p => p.id === id);
       if (shared?.off) shared = null;
     }
   }

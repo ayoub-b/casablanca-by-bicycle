@@ -90,7 +90,7 @@ const jobs = {
       const overlaps=residents.filter(q=>q.pair && q.pair[1].f===q.f && (q.face || q.who===q.pair[1].who) && q.face===q.pair[1].face).length;
       return {shops:shops.length,connected,walked,waited,minClearance,rail,invalid,portraits:portraits.size,overlaps};
     });
-    ok('all staffed shops have an exit',report.shops===220 && report.connected===report.shops,JSON.stringify(report));
+    ok('all staffed shops have an exit',report.shops===614 && report.connected===report.shops,JSON.stringify(report));
     ok('56 faces and distinct conversation partners',report.portraits===56 && !report.overlaps);
     ok('surveyed paths clear walls, avoid rails and wait at kerbs',
       report.walked===94 && report.waited===3 && report.minClearance>.26 && !report.rail && !report.invalid.length);
@@ -105,7 +105,7 @@ const jobs = {
       vals.sort((a,b)=>a-b);
       const crowd=G.life.cast.flatMap(c=>c.meshes);
       const count=()=>crowd.reduce((a,m)=>a+m.count,0);
-      const tris=()=>crowd.reduce((a,m)=>a+m.count*m.geometry.index.count/3,0);
+      const tris=()=>crowd.reduce((a,m)=>a+m.count*Math.min(m.geometry.index.count,m.geometry.drawRange.count)/3,0);
       return {median:vals[210],p95:vals[399],p99:vals[415],people:count(),tris:tris(),draws:crowd.filter(m=>m.visible).length,
         total:performance.getEntriesByType('resource').filter(q=>q.name.includes('/people/')).reduce((n,r)=>n+r.decodedBodySize,0),perf:ride.perf().scenery};
     });
@@ -303,8 +303,8 @@ const jobs = {
         counters:shops.filter(s=>s.display).length,active:shops.filter(s=>s.staff).length,paths:shops.filter(s=>s.staff?.exit).length};
     });
     ok('shop signs match trades and have no namesakes within 100 m',
-      coverage.shops===980 && coverage.named.length===5 && coverage.unique===46 && !coverage.wrongTrade && !coverage.repeats, JSON.stringify(coverage));
-    ok('street shops on the corridor', coverage.links && coverage.shops>100 && coverage.counters>60 && coverage.named.length>=3 && coverage.active===220 && coverage.paths===coverage.active,JSON.stringify(coverage));
+      coverage.shops===3371 && coverage.named.length===5 && coverage.unique===53 && !coverage.wrongTrade && !coverage.repeats, JSON.stringify(coverage));
+    ok('street shops on the corridor', coverage.links && coverage.shops>100 && coverage.counters>60 && coverage.named.length>=3 && coverage.active===614 && coverage.paths===coverage.active,JSON.stringify(coverage));
     const order=await p.evaluate(async()=>{
       const {play,step,G}=ride, street=play.h.audio.street;
       await street.ready;
@@ -2180,6 +2180,61 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
       });
       ok('buyer carries the bag back into foot traffic',route.joined && route.travelled>5,JSON.stringify(route));
     }
+  }finally{await p.close()}
+};
+if(only.includes('coast'))jobs.coast=async()=>{
+  const p=await page({viewport:{width:844,height:390},hasTouch:true,isMobile:true},false,'?place=5km');
+  try{
+    await p.evaluate(()=>{ride.level(1); ride.level(0)});
+    await p.click('[data-mode=ride]');
+    const report=await p.evaluate(()=>{
+      const {G,act,step}=ride, {city,bike}=G;
+      const {route,auto,run}=ride.state();
+      const a=route.at(0), distance=Math.hypot(a.x-bike.x,a.z-bike.z);
+      act.set('flow',false);act.set('cam','first');act.hour(16);
+      const districts=Array.from({length:5},()=>[0,0,0]);
+      const outer=city.shops.filter(s=>s.outer);
+      for(const shop of city.shops){
+        const {d,s}=route.project(shop.x,shop.z);
+        if(d>200)continue;
+        const bucket=districts[Math.min(4,Math.floor(s/1000))];
+        bucket[0]++;if(shop.display)bucket[1]++;if(shop.staff)bucket[2]++;
+      }
+      // Verify the live graph with the actual static collision props installed.
+      let min=3,blocked=0;
+      for(let s=0;s<=5000;s++) {
+        const {x,z}=route.at(s);
+        const d=city.clearance(x,z,3);
+        min=Math.min(min,d);
+        if(d<.6)blocked++;
+      }
+      act.menu();
+      return {distance,length:route.length,auto,game:!!run,districts,outer:outer.length,
+        staff:outer.filter(q=>q.staff).length,min,blocked};
+    });
+    ok('free 5 km route with road clearance',report.distance<1 && !report.auto && !report.game &&
+      Math.abs(report.length-5000)<.01 && !report.blocked,JSON.stringify(report));
+    ok('counter staff on side streets',report.outer>400 && report.staff>50);
+    await p.locator('[data-a=coastFollow]').click({force:true});
+    const result=await p.evaluate(()=>{
+      const {act,G,state,step}=ride, {bike}=G;
+      const before=state().route,auto=state().auto;
+      for(let i=0;i<120;i++)step(.03,30*i);
+      const along=before.project(bike.x,bike.z).s;
+      Object.assign(bike,{x:420,z:-40,v:0});act.menu();act.coastFollow();
+      for(let i=0;i<55;i++)step(.025,i*25);
+      const back=state().route;
+      act.set('clearView',true);
+      Object.assign(bike,before.at(4995),{v:0});step(.02,4000);
+      const arrived=!state().route && !state().target;
+      act.menu();act.coastRide();
+      const restarted=state().route.length;
+      act.menu();act.coastEnd();
+      return {auto,along,returned:back!==before && back.project(-37,-1133).d<5,
+        arrived,restarted,ended:!state().route && !state().open};
+    });
+    ok('touch follow, detour, arrive, restart and release',result.auto && result.along>1 &&
+      result.returned && result.arrived && Math.abs(result.restarted-5000)<.01 && result.ended,JSON.stringify(result));
   }finally{await p.close()}
 };
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }

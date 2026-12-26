@@ -493,7 +493,20 @@ if(shoes>0. && position.y<.85){
           }
         }
         m.customProgramCacheKey = () => 'crowd' + (depth ? 1 : 0) + (wear ? p.wear.steps+'x'+p.wear.rows : '')+(close?'face':''); return m }
-      const m = new THREE.InstancedMesh(g, mk(false), max); m.customDepthMaterial = mk(true); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = l < 2; if(l<2)m.layers.enable(2); m.receiveShadow = l < 3; m.renderOrder = 12; m.count = 0; m.userData = { w, c, act, identity }; return m })
+      const m = new THREE.InstancedMesh(g, mk(false), max); m.customDepthMaterial = mk(true); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = l < 2; if(l<2)m.layers.enable(2); m.receiveShadow = l < 3; m.renderOrder = 12; m.count = 0; m.userData = { w, c, act, identity };
+      // The four LODs share skin weights and vertex IDs. A coarse index
+      // range keeps the same pose in the sun and headlamp shadow passes.
+      if ((PHONE || THRIFT) && l<2 && p.lods[2]) {
+        const original=g.index.array, shadow=p.lods[2].index.array
+        const packed=new original.constructor(original.length+shadow.length)
+        packed.set(original)
+        packed.set(shadow,original.length)
+        g.setIndex(new THREE.BufferAttribute(packed,1))
+        g.setDrawRange(0,original.length)
+        m.onBeforeShadow=()=>g.setDrawRange(original.length,shadow.length)
+        m.onAfterShadow=()=>g.setDrawRange(0,original.length)
+      }
+      return m })
   }
   alternate(actor) { return this.rigOffset && (actor.face||0)%2===1 }
   begin() { for (const m of this.meshes) m.count = 0 }

@@ -57,7 +57,9 @@ function position(phase, span) {
 // Alternate the journal and notebook customers at a newsagent. Trades on
 // narrow pavements keep their display without placing anyone in the street.
 export function staffShops(city,put) {
-  for (const shop of city.shops || []) {
+  // Preserve the cast of the city centre as new neighbourhoods join.
+  for (const outer of [false,true]) for (const shop of city.shops || []) {
+    if(!!shop.outer!==outer)continue;
     if (!shop.display) continue;
     const span = 3.2+shop.seed%8*.12;
     let fits = true;
@@ -67,7 +69,6 @@ export function staffShops(city,put) {
     }
     if (!fits) continue;
     const [x,z]=atShop(shop,0,.26);
-    const seller = put({x,z,shop,who:shop.type===0 && shop.seed%2===0 ? 2 : [0,3,7][shop.seed%3],yaw:shop.yaw});
     // Try both ends, keeping the queue on the side opposite the exit.
     const findExit = sign => {
       const [x,z]=atShop(shop,span*sign,2.48);
@@ -78,6 +79,8 @@ export function staffShops(city,put) {
       exit=findExit(-1);
       if (exit) sign=-1;
     }
+    if(shop.outer && !exit)continue;
+    const seller = put({x,z,shop,who:shop.type===0 && shop.seed%2===0 ? 2 : [0,3,7][shop.seed%3],yaw:shop.yaw});
     const queued = !!exit && shop.seed%3!==0;
     shop.staff = {seller,span,queued,exit,sign,pace:.91+(shop.seed%19)*.01};
     for (let i=0;i<=(queued?1:0);i++) {
