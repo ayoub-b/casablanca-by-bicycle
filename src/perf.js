@@ -43,3 +43,26 @@ export function pressure(times, pace) {
   const mid = times[times.length >> 1], tail = times[Math.ceil(times.length * .95) - 1];
   return { mid, heavy: mid > pace || tail > pace * 1.8, spare: mid < pace * .86 && tail < pace * 1.6 };
 }
+
+// Keep five histograms, never a trace of where the rider went. The
+// previous run remains available after arrival until a new ride starts.
+export class CoastTiming {
+  reset() {
+    this.bands ||= Array.from({length:5},()=>new FrameStats());
+    this.bands.forEach(q=>q.reset());
+    this.active=null;
+    this.band=null;
+  }
+  locate(metres,offset) {
+    this.band=offset<=20 ? Math.min(4,Math.max(0,Math.floor(metres/1000))) : null;
+  }
+  sample(now,moving) {
+    const next=moving && this.band!=null ? this.bands?.[this.band] : null;
+    if(this.active && this.active!==next)this.active.last=null;
+    next?.sample(now,true);
+    this.active=next;
+  }
+  read() {
+    return this.bands?.map((q,i)=>({km:i+1,...q.read()})).filter(q=>q.frames);
+  }
+}

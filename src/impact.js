@@ -128,11 +128,28 @@ export function resolveTraffic(p,c,dt,news) {
   for(const part of bodies[p.vehicle] || bodies.bicycle) {
     const h=sweep(p,c,part,l,w);
     if(h && (!hit || h.enter<hit.enter || h.enter===hit.enter && h.depth>hit.depth))hit=h;
+    const panel=c.fare?.panel;
+    if(panel) {
+      const door=sweep(p,panel,part,panel.half,.05);
+      if(door && (!hit || door.enter<hit.enter || door.enter===hit.enter && door.depth>hit.depth)){
+        hit=door;
+        hit.panel=panel;
+      }
+    }
   }
   if(!hit)return;
   const {nx,nz,enter,depth,offset,length,width}=hit;
   const cx=c.X-c.prevX,cz=c.Z-c.prevZ,px=p.x-p.startX,pz=p.z-p.startZ;
-  const relativeX=(cx-px)/dt,relativeZ=(cz-pz)/dt;
+  let relativeX=(cx-px)/dt,relativeZ=(cz-pz)/dt;
+  if(hit.panel){
+    // Use the velocity at the struck point along the door. The hinge
+    // stays on the cab, while the latch travels twice as far as the centre.
+    const a=hit.panel;
+    const x=p.x+Math.sin(p.yaw)*offset-a.hx,z=p.z-Math.cos(p.yaw)*offset-a.hz;
+    const lever=clamp(z*Math.cos(a.yaw)-x*Math.sin(a.yaw),0,2*a.half);
+    relativeX+=(Math.sin(a.prevYaw)-Math.sin(a.yaw))*lever/dt;
+    relativeZ+=(Math.cos(a.yaw)-Math.cos(a.prevYaw))*lever/dt;
+  }
   const normal=Math.max(0,relativeX*nx+relativeZ*nz);
   const tangent=Math.abs(relativeX*nz-relativeZ*nx);
   const fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw);

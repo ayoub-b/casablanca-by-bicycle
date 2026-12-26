@@ -102,6 +102,35 @@ export function fareSpeed(life,c,bike,dt,want) {
   return Math.min(want,Math.max(0,gap)*1.44,Math.sqrt(Math.max(0,gap)*6.4));
 }
 
+// A passing bicycle or scooter can reach the hinge during the swing.
+export function doorClear(life,c,p) {
+  const x=c.X-c.dz*1.36-c.dx*.62,z=c.Z+c.dx*1.36-c.dz*.62;
+  const crosses=(X,Z,vx,vz,r)=>{
+    const a=X-x,b=Z-z;
+    const t=Math.max(0,Math.min(1.32,-(a*vx+b*vz)/(vx*vx+vz*vz||1)));
+    return (a+vx*t)**2+(b+vz*t)**2<r*r;
+  };
+  if(nearRider(p,x,z,1.27) || crosses(p.x,p.z,p.v*Math.sin(p.yaw),-p.v*Math.cos(p.yaw),
+      p.vehicle==='carrossa'?3.2:1.55))return false;
+  return !life.mopeds.some(m=>!m.off && crosses(m.X,m.Z,m.dx*m.v,m.dz*m.v,1.49));
+}
+
+// One hinge and angle for the visible door and its swept contact box.
+// The short-lived box belongs to the fare, even when the cab is offscreen.
+export function cabPanel(c,car) {
+  const f=c.fare;
+  if(!(f.open>.006)){f.panel=null;return;}
+  const hinge=car.cab[0]+(car.cab[1]-car.cab[0])*car.pil[0];
+  const half=(car.pil[1]-car.pil[0])*(car.cab[1]-car.cab[0])*.5;
+  const cx=Math.cos(c.yaw),sz=Math.sin(c.yaw),side=car.W*.5-.04;
+  const hx=c.X+cx*side-sz*hinge,hz=c.Z+sz*side+cx*hinge;
+  const yaw=c.yaw-1.15*f.open;
+  const X=hx-Math.sin(yaw)*half,Z=hz+Math.cos(yaw)*half;
+  const a=f.panel ||= {};
+  a.prevX=a.X??X;a.prevZ=a.Z??Z;a.prevYaw=a.yaw??yaw;
+  a.X=X;a.Z=Z;a.hx=hx;a.hz=hz;a.yaw=yaw;a.half=half;
+}
+
 // One brief wave, look at the driver, approach the rear seat only at rest.
 // Hold on the pavement for a filtering scooter or an arriving rider.
 export function board(life,q,bike,eye,dt) {
@@ -115,7 +144,9 @@ export function board(life,q,bike,eye,dt) {
     pose=3-(1.4+.33*Math.sin(u*11))*ease(u/.38)*(1-ease((u-1.2)/.54));
   } else if(f.stage==='approach') {
     const x=f.x-q.X,z=f.z-q.Z,d=Math.hypot(x,z);
-    if(d<.04) {f.stage='sit';f.t=0;}
+    if(d<.04) {
+      if(doorClear(life,c,bike)){f.stage='sit';f.t=0;}
+    }
     else {
       const step=Math.min(d,dt*q.pace),X=q.X+x*step/d,Z=q.Z+z*step/d;
       if(!nearRider(bike,X,Z,1.25) && !life.mopeds.some(m=>!m.off &&

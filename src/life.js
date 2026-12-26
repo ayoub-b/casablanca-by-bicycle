@@ -6,7 +6,7 @@ import { rideDelivery, followDelivery, tramBlocked } from './couriers.js';
 import { bagColors, jackets, deliveryBox, bank } from './delivery-box.js';
 import { isTrading, trades } from './commerce.js';
 import { staffShops, errand, followExit } from './errands.js';
-import { hail, fareSpeed, board, cancelFare } from './petit-taxi.js';
+import { hail, fareSpeed, board, cancelFare, cabPanel } from './petit-taxi.js';
 import { converse, giveWay, passShopper, jointAt } from './body-language.js';
 import { contact } from './foley.js';
 import { obstructed } from './soundscape.js';
@@ -577,18 +577,17 @@ export class Life {
       // Limit acceleration on pull-away and hold the brake lights through short stops.
       c.braking = want < c.v - .35 || want < .35 ? .36 : Math.max(0, (c.braking || 0) - dt);
       const accel = c.model === 'bus' ? 1.4 : 2.2 + c.id * .1;
-      c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(accel * dt, want - c.v)); this.step(c, dt, c.v, (c.edge.one ? 0 : Math.min(c.edge.w * .22, 3.2)) + (c.dg = (c.dg || 0) + ((c.dodge || 0) - (c.dg || 0)) * Math.min(1, dt * 1.6))); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.cars--; return; } } resolveTraffic(p,c,dt,this.news);
+      c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(accel * dt, want - c.v)); this.step(c, dt, c.v, (c.edge.one ? 0 : Math.min(c.edge.w * .22, 3.2)) + (c.dg = (c.dg || 0) + ((c.dodge || 0) - (c.dg || 0)) * Math.min(1, dt * 1.6))); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.cars--; return; } }
+      if(c.fare)cabPanel(c,this.fleet[c.model][0].geometry.userData.car);
+      resolveTraffic(p,c,dt,this.news);
       if (insideTraffic(c,eye)) return;
       const D = Math.hypot(c.X - eye.x, c.Z - eye.z), far = D > (this.near || 40) * 2 ? 2 : D > (this.near || 40) ? 1 : 0, m = this.fleet[c.model][far]; if (this.unseen(c.X - eye.x, c.Z - eye.z, D, this.fine<=.6 && c.half<3 ? 14 : 24)) { c.py = c.yaw; return; } const i = m.count++; const oy = c.py ?? c.yaw; c.py = c.yaw; const w = Math.atan2(Math.sin(c.yaw - oy), Math.cos(c.yaw - oy)) / Math.max(dt, .001) * 2.6 / Math.max(2, c.v); c.st = (c.st || 0) + (Math.max(-.5, Math.min(.5, w)) - (c.st || 0)) * Math.min(1, dt * 8); c.spin = (c.spin + c.v * dt / .31) % 6.2832; place(m.instanceMatrix.array, i, c.X, 0, c.Z, c.yaw); m.setColorAt(i, c.color); // Two complete turns carry a door flag without changing wheel phase.
       const ajar=c.fare?.open>.006 && far<2;
       if(ajar){
         const door=this.cabDoors,j=door.count++,car=m.geometry.userData.car;
-        const hinge=car.cab[0]+(car.cab[1]-car.cab[0])*car.pil[0];
-        const width=(car.pil[1]-car.pil[0])*(car.cab[1]-car.cab[0]);
-        const side=car.W*.5-.04;
-        const cx=Math.cos(c.yaw),sz=Math.sin(c.yaw);
-        place(door.instanceMatrix.array,j,c.X+cx*side-sz*hinge,.325+car.lift,
-          c.Z+sz*side+cx*hinge,c.yaw-1.15*c.fare.open,1,car.H-.43-car.lift,width);
+        const panel=c.fare.panel;
+        place(door.instanceMatrix.array,j,panel.hx,.325+car.lift,
+          panel.hz,panel.yaw,1,car.H-.43-car.lift,2*panel.half);
         door.setColorAt(j,c.color);
       }
       m.spin.setXYZW(i, c.spin+(ajar?4*Math.PI:0), c.st, c.braking > 0 ? -c.id : c.id, (c.glance||0)*c.hc); place(this.shade.instanceMatrix.array, this.na, c.X, 0, c.Z, c.yaw, c.half > 3 ? 1.4 : 1, 1, c.half / 2.15); place(this.beam.instanceMatrix.array, this.na++, c.X + Math.sin(c.yaw) * (c.half - 2.1), 0, c.Z - Math.cos(c.yaw) * (c.half - 2.1), c.yaw);
@@ -725,6 +724,9 @@ export class Life {
     }
     q.X+=stepX;
     q.Z+=stepZ;
+    // At crossings the actual step includes slowing, dodging and stopping.
+    q.stepVX=dt>0?stepX/dt:0;
+    q.stepVZ=dt>0?stepZ/dt:0;
     const across=moving && !over ? q.dx*stepZ-q.dz*stepX : 0;
     const forward=q.dx*stepX+q.dz*stepZ;
     const distance=Math.hypot(stepX,stepZ);

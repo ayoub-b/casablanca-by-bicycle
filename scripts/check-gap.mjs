@@ -35,3 +35,21 @@ for(const hz of [20,30,60,120]) {
   life.cars[0].off=false;
 }
 console.log('Detour for walkers, shoppers, trams and vehicles. Wait in a blocked lane, then restart at 20–120 Hz.');
+life.cars=[];
+city.clearance=(x,z,r)=>r;
+const crossing={X:-2,Z:-1.6,stepVX:1.6,stepVZ:0};
+life.people=[crossing];
+assert(heading()>.2,'leave space on the side the pedestrian is walking towards');
+crossing.wait=2;
+assert.equal(heading(),0,'a waiting pedestrian on the pavement leaves the lane open');
+console.log('Distinguished a walker entering the road from one waiting on the pavement.');
+life.people=[];
+for(const [width,vehicle,pass] of [
+  [.50,'skateboard',true],[.57,'bicycle',true],[.57,'motorbike',false],
+  [.76,'motorbike',true],[.76,'carrossa',false],[1.14,'carrossa',true]
+]) {
+  city.clearance=(x,z,r)=>Math.min(r,width-Math.abs(x));
+  bike.vehicle=vehicle;
+  assert.equal(heading()!==null,pass,vehicle);
+}
+console.log('Route recovery respects all four vehicle widths.');

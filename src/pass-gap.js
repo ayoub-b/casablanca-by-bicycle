@@ -8,13 +8,22 @@ const open=new Int16Array(N*N),prev=new Int16Array(N*N);
 const directions=[1,1+N,1-N,N,-N,N-1,-N-1,-1];
 function room(city,life,bike) {
   const close=[];
+  // Leave the same side clearance around the wider motorbike and cart.
+  const radius=bike.vehicle==='carrossa'?.91:bike.vehicle==='motorbike'?.62:bike.vehicle==='skateboard'?.44:.53;
+  const extra=radius-.53;
   for(const list of [life.cars,life.mopeds])for(const c of list) {
     if(c.off || !(Math.hypot(c.X-bike.x,c.Z-bike.z)<12+c.v*1.6))continue;
     close.push({x:c.X,z:c.Z,dx:c.dx,dz:c.dz,v:c.v,h:c.half+.7,w:list===life.mopeds?.86:c.half>3?1.86:1.47});
   }
+  for(const c of life.cars) {
+    const door=c.fare?.panel;
+    if(door)close.push({x:door.X,z:door.Z,dx:Math.sin(door.yaw),dz:-Math.cos(door.yaw),v:0,h:door.half+.53,w:.51});
+  }
   for(const list of [life.people,life.departures])for(const p of list) {
-    if(!p.off && !p.passenger && Math.hypot(p.X-bike.x,p.Z-bike.z)<7)
-      close.push({x:p.X,z:p.Z,dx:1,dz:0,v:0,h:.68,w:.68});
+    if(p.off || p.passenger || Math.hypot(p.X-bike.x,p.Z-bike.z)>11)continue;
+    const speed=p.wait>0 || p.fare || p.order ? 0 : Math.hypot(p.stepVX||0,p.stepVZ||0);
+    const dx=speed?p.stepVX/speed:1,dz=speed?p.stepVZ/speed:0;
+    close.push({x:p.X,z:p.Z,dx,dz,v:Math.min(2.4,speed),h:.68,w:.68});
   }
   for(const t of life.trams) {
     const k=t.path.at(t.s);
@@ -25,9 +34,12 @@ function room(city,life,bike) {
     }
   }
   // Existing close contact may be cleared, never made deeper.
-  for(const o of close)o.d=separation(o,bike.x,bike.z,0);
+  for(const o of close) {
+    o.h+=extra;o.w+=extra;
+    o.d=separation(o,bike.x,bike.z,0);
+  }
   return (x,z,t)=>{
-    if(city.clearance(x,z,.58)<.53)return false;
+    if(city.clearance(x,z,radius+.05)<radius)return false;
     for(const o of close) {
       const d=separation(o,x,z,t);
       if(d<0 && d<=o.d+.001)return false;

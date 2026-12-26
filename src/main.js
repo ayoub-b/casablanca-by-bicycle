@@ -9,7 +9,7 @@ import { showers } from './weather.js';
 import { RoadDetails } from './road.js';
 import { PaceRider } from './ghost.js';
 import { MarketRun, clock, courses, medal, plaza } from './run.js';
-import { FrameStats, pressure } from './perf.js';
+import { FrameStats, CoastTiming, pressure } from './perf.js';
 import { Feedback, advanceReaction } from './feedback.js';
 import { clearImpact } from './impact.js';
 import * as THREE from 'three';
@@ -54,7 +54,7 @@ let mode = 'title', open = false, route = null, target = null, auto = false, pla
 const keep = () => { store.set('casa.settings', { ...set, hour }); store.set('casa.ride', { reached: [...reached], cats: save.cats, recent: save.recent, wear: save.wear, rideWear:save.rideWear, joys: save.joys, told: save.told, ...(G && mode !== 'title' ? { x: G.bike.x, z: G.bike.z, yaw: G.bike.yaw } : { x: save.x, z: save.z, yaw: save.yaw }) }); };
 
 const scenery = { frames:0, overruns:0, peakMs:0, peakBatches:0 };
-const stats = new FrameStats();
+const stats = new FrameStats(), coastTiming = new CoastTiming();
 // Isolate sustained, moving frames from the title, menus and idle time.
 // A moving sample only counts if both ends were in the same scene.
 const sceneStats = Object.fromEntries(['day','night','rain'].map(k => [k,new FrameStats()]));
@@ -64,11 +64,13 @@ function sampleRide(now, live) {
   const scene = live && Math.abs(G.bike.v)>1.5 ? set.rain ? 'rain' : G.sky.night.value>.5 ? 'night' : 'day' : null;
   if (scene !== lastScene && lastScene) sceneStats[lastScene].last = null;
   if (scene) sceneStats[scene].sample(now,true);
+  coastTiming.sample(now,!!scene && !!target?.path);
   lastScene = scene;
 }
 function resetTiming() {
   for (const s of [stats, ...Object.values(sceneStats)]) s.reset();
   lastScene = null;
+  if(coastTiming.bands)coastTiming.reset();
   for (const k in scenery) scenery[k]=0;
 }
 function byScene() {
@@ -244,6 +246,7 @@ function startCoast() {
   if(!ride) { ui.toast(T().noWay); return; }
   stopJobs();
   target=ride;
+  coastTiming.reset();
   const a=ride.path.at(0);
   putBike(a.x,a.z,Math.atan2(a.dx,-a.dz));
   setRoute(ride.path);
@@ -324,6 +327,8 @@ function arrive(dt) {
   const q = route && target && route.project(b.x, b.z);
   const cue = q && directions?.update(b, q, dt);
   if(q && target.path && slowTick<=0) {
+    const pos=route===target.path?q:target.path.project(b.x,b.z);
+    coastTiming.locate(pos.s,pos.d);
     const next=directions.stops.find(p=>p.s>q.s+6);
     ui.coastCue(cue,next && placeName(next.place),next?.s-q.s);
   }
@@ -714,7 +719,7 @@ async function boot() {
   ui.progress(1); ui.ready();
   const startupMs = Math.round(performance.now());
   window.ride = {
-    perf: () => ({ ...stats.read(), scenes: byScene(), scenery:{...scenery}, startupMs, stepAt, level, ratio: renderer.getPixelRatio(), pcmBytes: audio.street?.pcmBytes || 0 }),
+    perf: () => ({ ...stats.read(), scenes: byScene(), parkToOcean:coastTiming.read(), scenery:{...scenery}, startupMs, stepAt, level, ratio: renderer.getPixelRatio(), pcmBytes: audio.street?.pcmBytes || 0 }),
     resetPerf: resetTiming, G, act, step, set, play, stops, gaze, state: () => ({ mode, open, target, route, auto, run, reached: reached.size, name, hour, coast }), aim: id => { aim(PLACES.find(p => p.id === id)); auto = true; }, draw: paintAll, info: () => G.post.calls, level: n => { level = n; ratio = 1; set.quality = 'fixed'; apply(); }, busy: () => { if (loadMore && !loadMore()) loadMore = null; return !!loadMore; } }; last = performance.now(); requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); ui.fail(T().loadFail, T().again); });

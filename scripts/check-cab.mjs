@@ -1,6 +1,7 @@
+import { resolveTraffic } from '../src/impact.js';
 import { strict as assert } from 'node:assert';
 import { Path } from '../src/city.js';
-import { hail, fareSpeed, board, cancelFare } from '../src/petit-taxi.js';
+import { hail, fareSpeed, board, cancelFare, doorClear, cabPanel } from '../src/petit-taxi.js';
 import { jointAt } from '../src/body-language.js';
 import { errand } from '../src/errands.js';
 
@@ -67,3 +68,55 @@ for(let i=0;i<4;i++){
 for(let t=155;t<161;t+=.05)errand(seller,15,t,.05);
 assert.equal(shop.sold,0);
 console.log('Bag interpolation, four distinct purchases and paced replenishment passed.');
+
+// A filtering rider reaches the handle before the door can safely open.
+// A later turn into a door that is already open uses the same impact model
+// as hitting a car. The identical pass beside a closed door clears the cab.
+for(const hz of [20,30,60,120])for(const dir of [1,-1]) {
+  const car={cab:[-1,1.4],pil:[.46,.86],W:1.76};
+  const c={X:0,Z:0,dx:0,dz:-dir,yaw:dir===1?0:Math.PI,v:0,half:2.175,model:'taxi',impactBrake:0};
+  c.prevX=c.prevZ=0;c.prevYaw=c.yaw;
+  const life={mopeds:[]},dt=1/hz;
+  function pass(open,speed) {
+    const p={x:dir*1.56,z:dir*6,yaw:c.yaw,v:speed,vehicle:'bicycle'};
+    assert(!doorClear(life,c,p));
+    assert(doorClear(life,c,{...p,x:-dir*1.6}));
+    life.mopeds=[{X:p.x,Z:p.z,dx:c.dx,dz:c.dz,v:p.v}];
+    assert(!doorClear(life,c,{...p,x:-dir*1.6}));
+    life.mopeds=[];
+    c.fare={open};
+    cabPanel(c,car);
+    const news=[];
+    for(let i=0;i<2*hz && !news.length;i++){
+      p.startX=p.x;p.startZ=p.z;p.startYaw=p.yaw;
+      p.z-=dir*p.v*dt;
+      resolveTraffic(p,c,dt,news);
+    }
+    assert.equal(news.length,open);
+    if(open)assert(news[0].kind==='car' && news[0].v>4);
+  }
+  pass(0,8);
+  pass(1,8);
+}
+console.log('Approaching bicycles and filtering scooters hold the door. Open panel contact and closed clearance passed.');
+
+// When overtaking from the rear, the closing latch travels towards
+// the rider. An opening latch at the same angle travels away from them.
+for(const hz of [20,30,60,120]) {
+  const dt=1/hz;
+  function strike(rate) {
+    const car={cab:[-1,1.4],pil:[.46,.86],W:1.76};
+    const c={X:0,Z:0,yaw:0,v:0,half:2.175,model:'taxi',impactBrake:0,
+      prevX:0,prevZ:0,prevYaw:0,fare:{open:.7-rate*dt}};
+    cabPanel(c,car);
+    c.fare.open=.7;
+    cabPanel(c,car);
+    const p={x:1.76,z:1.6,startX:1.76,startZ:1.6+9*dt,v:9,yaw:0,startYaw:0,vehicle:'bicycle'};
+    const news=[];
+    const h=resolveTraffic(p,c,dt,news);
+    assert(h?.panel);
+    return news[0].v;
+  }
+  assert(strike(-2)>strike(0) && strike(0)>strike(2));
+}
+console.log('Impact speed includes motion at the point of door contact.');
