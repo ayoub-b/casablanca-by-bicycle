@@ -2120,6 +2120,25 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
     });
     ok('arcade furniture, conversations and staff follow the same opening hours',
       evening.join('/')==='001111/000000/111111',evening.join('/'));
+    if(process.env.ARCADE_ONLY) {
+      // Watch one complete gesture after the passage reopens. Sample the
+      // uniform sent to the book mesh rather than the animation's target.
+      const move=await p.evaluate(()=>{
+        const {G,step}=ride, {book,clerk,glasses}=G.city.arcade;
+        let low=Infinity,high=0,delta=0,cupLow=Infinity,cupHigh=0,prev;
+        for(let i=0;i<680;i++){
+          step(.04,i*40);
+          for(const cup of glasses){cupLow=Math.min(cupLow,cup.y);cupHigh=Math.max(cupHigh,cup.y);}
+          low=Math.min(low,book.y);high=Math.max(high,book.y);
+          if(prev)delta=Math.max(delta,Math.hypot(book.x-prev.x,book.y-prev.y,book.z-prev.z));
+          prev=book.clone();
+        }
+        return {low,high,delta,cupLow,cupHigh,staffed:clerk.here};
+      });
+      ok('tea glass rises from its saucer',move.cupLow<.84 && move.cupHigh>1.0,JSON.stringify(move));
+      ok('book moves from the counter to the wrist without a jump',
+        move.staffed && move.low<=.915 && move.high>1.045 && move.delta<.08,JSON.stringify(move));
+    }
     if(process.env.SALE_STUDY==='1'){
       await p.evaluate(()=>{
         const {act,G,gaze,step}=ride;

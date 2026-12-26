@@ -21,7 +21,7 @@ export function passage(scene,city,sky,x,z,X,Z,n) {
     },
     arrival:{x:420,z:-40,yaw:1.8},
     seats:[-1,1].map(side=>({...place(center(3)+side*.70,1.63),yaw:angle-side*Math.PI/2})),
-    seller:{...place(center(4)-.2,2.4),yaw:angle+.08}
+    seller:{...place(center(4)-.2,2.29),yaw:angle-.13}
   };
   const root=new THREE.Group();
   root.name='Covered shopping passage';
@@ -78,16 +78,16 @@ export function passage(scene,city,sky,x,z,X,Z,n) {
   // Both glasses share the furniture draw. Blend from the saucer to the
   // actual wrist on the selected rig, including alternate arm lengths.
   const rest=[-1,1].map(s=>new THREE.Vector4(table+s*.211,.827,v-s*.174,0));
-  const glasses=rest.map(p=>p.clone());
+  const glasses=city.arcade.glasses=rest.map(p=>p.clone());
   for(const move of [1,2]) {
     cafe.cyl(.043,.032,.105,10,{move,color:'#9e4b19'});
     for(const y of [-.049,.021,.049])
       cafe.cyl(y<0?.035:.044,y<0?.035:.044,.009,10,{at:[0,y,0],move,color:y<0?'#ead6ae':'#dcab55'});
     for(const side of [-1,1]) cafe.box(.033,.006,.02,{at:[side*.012,.054,0],move,rot:[0,side*.4,side*.36],color:'#588036'});
   }
-  city.arcade.sip=(q,rig)=>{
+  city.arcade.sip=(q,rig,pose)=>{
     const i=q.seat, side=i?1:-1, start=rest[i], glass=glasses[i];
-    const t=Math.max(0,Math.min(1,(q.hold??6)-6));
+    const t=Math.max(0,Math.min(1,pose-6));
     if(t<.012){glass.copy(start);return;}
     const wrist=rig.alternate(q)?rig.otherWrist:rig.wrist;
     const k=3*(rig.p.frames+6);
@@ -98,6 +98,29 @@ export function passage(scene,city,sky,x,z,X,Z,n) {
     glass.y=Math.max(glass.y,start.y);
   };
   const shop=center(4), seed=seeded(71);
+  const desk=new THREE.Vector4(shop+.046,.91,1.995,0);
+  const volume=city.arcade.book=desk.clone();
+  books.box(.233,.036,.152,{move:3,color:'#fae4ab'});
+  for(const s of [-1,1])books.box(.245,.007,.16,{at:[0,s*.021,0],move:3,color:'#dfa555'});
+  books.box(.011,.05,.16,{at:[-.12,0,0],move:3,color:'#701b14'});
+  books.box(.105,.002,.058,{at:[.022,.025,0],move:3,color:'#ad311c'});
+  city.arcade.browse=(q,rig,pose)=>{
+    // The animation bank interpolates adjacent poses. Use the same time
+    // and wrist on the CPU so the book never snaps between two owners.
+    const f=Math.max(3,Math.min(5,pose));
+    const t=Math.max(0,Math.min(1,(f-3.36)*3));
+    if(!t || q.wave){volume.copy(desk);return;}
+    const wrist=rig.alternate(q)?rig.otherWrist:rig.wrist;
+    const k=3*(rig.p.frames+Math.floor(f)), blend=f%1;
+    const hand=j=>(wrist[k+j]*(1-blend)+wrist[k+3+j]*blend)*q.size;
+    const yaw=q.yaw-angle+(q.chest||0)*.62;
+    const a=hand(0)*(q.build||1), b=hand(2);
+    const height=Math.max(.91,.028+hand(1)-.012);
+    volume.set(shop-.2+a*Math.cos(yaw)-b*Math.sin(yaw),height,
+      Math.max(1.995-(height-.91)*.55,2.26+b*Math.cos(yaw)+a*Math.sin(yaw)),
+      .57*Math.min(1,(height-.91)*4));
+    volume.lerp(desk,1-t*t*(3-2*t));
+  };
   const covers=['#ebcf9c','#b65333','#68867e','#243741','#80412d','#b39859','#e5dec7','#4c5c37'];
   const cover=()=>covers[Math.floor(seed()*covers.length)];
   // Passers can see the pages, cloth covers and spines separately.
@@ -151,30 +174,41 @@ export function passage(scene,city,sky,x,z,X,Z,n) {
           box(s,x,y+.16,2.82,.108,.205,.026,'#b3babc');
           box(s,x,y+.16,2.804,.098,.184,.01,tint);
         }else{
+          const shade=j%3===0, trim=j%2?walnut:iron;
           box(s,x,y+.07,2.83,.166,.079,.161,'#ebdfce');
+          box(s,x,y+.145,2.764,.035,.007,.008,trim);
           for(const d of [-1,1]) {
             const frame=x+d*.04;
-            box(s,frame,y+.13,2.764,.077,.057,.018,j%2?walnut:iron);
-            box(s,frame,y+.13,2.752,.066,.044,.008,j%3?'#3f5056':'#876448');
+            const scale=[1,shade?.92:.76,1],rot=[0,Math.PI,0];
+            s.add(new THREE.RingGeometry(.029,.036,10),{at:[frame,y+.139,2.764],scale,rot,color:trim});
+            s.add(new THREE.CircleGeometry(.03,10),{at:[frame,y+.139,2.766],scale,rot,
+              color:shade?'#434945':'#a6bdc2',tint:.058});
+            box(s,frame+d*.032,y+.144,2.825,.006,.007,.128,trim);
           }
         }
       }
     }
   }
-  // One fixed shell and two small, independently closable furniture batches.
+  // One fixed shell and three independently closable furniture batches.
   // Local coordinates keep the floor pattern fixed while the camera turns.
   const open=new THREE.Vector2();
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72});
   material.onBeforeCompile=s=>{
     s.uniforms.night=sky.night;
     s.uniforms.glasses={value:glasses};
+    s.uniforms.volume={value:volume};
     s.uniforms.trading={value:open};
     s.vertexShader=`attribute float aTint,aMove;
       uniform vec4 glasses[2];
+      uniform vec4 volume;
       varying float lamp;
       varying vec3 local;
       `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      if(aMove>.5){
+      if(aMove>2.5){
+        float c=cos(volume.w),s=sin(volume.w);
+        transformed.yz=mat2(c,s,-s,c)*transformed.yz;
+        transformed+=volume.xyz;
+      }else if(aMove>.5){
         vec4 grip=glasses[int(aMove)-1];
         float c=cos(grip.w),s=sin(grip.w);
         transformed.xy=mat2(c,s,-s,c)*transformed.xy;

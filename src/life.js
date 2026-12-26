@@ -333,7 +333,7 @@ export class Life {
       // Commit to one side throughout the pass, even if the rider steers.
       q.makeRoom=(side<0?-1:1)*((q.dx||0)*Math.sin(p.yaw)-(q.dz||0)*Math.cos(p.yaw));
       if(!q.sits && !(q.talking>0) && !q.mouth && !(q.listener>0) && !q.committed) {
-        if(p.v<2.1 && q.link==null && !q.shop && !q.phone) q.wave=2.6;
+        if(p.v<2.1 && q.link==null && !q.shop && !q.phone && !q.inside) q.wave=2.6;
         this.news.push({k:'greet',person:q,say:q.vendor,X:q.X,Z:q.Z,f:q.f,who:q.who});
       }
     }
@@ -401,12 +401,12 @@ export class Life {
       let pose=q.sits ? 6+q.drink : q.phone ? 8 :
         3+Math.max(0,Math.sin(clock*.36))*(1+.85*Math.sin(clock*2.15));
       if(q.inside===4) {
-        // Check the stack, then turn back to the pavement. Stop turning
-        // while watching someone ringing the bell.
-        const sorting=q.notice>0 || q.wave>0 ? 0 : Math.max(0,Math.sin(clock*.49));
-        q.yaw=this.city.arcade.seller.yaw-.52*sorting;
-        q.chest=.17*sorting;
-        pose=3.12+sorting*(.87+.28*Math.sin(clock*2.7));
+        // A brief look at the cover between long pauses. Ease back to the
+        // counter if a rider gets her attention.
+        const lift=q.notice>0 || q.wave>0 ? 0 : Math.max(0,Math.min(1,1.55*Math.sin(clock*.52)-.32));
+        q.reading=(q.reading||0)+(lift-(q.reading||0))*(1-Math.exp(-dt*5));
+        q.yaw=this.city.arcade.seller.yaw+.18*q.reading;
+        pose=3.24+q.reading*(1.46+.085*Math.sin(clock*3));
       }
       if (q.vendor && d < 8) pose=3.45+.32*Math.sin(clock*2.15);
       if (q.shop) {
@@ -423,8 +423,12 @@ export class Life {
       if(q.sale)pose=fruitPose(q,pose,T);
       if(q.listener>0) q.listener-=dt;
       if(q.talking>0) q.talking-=dt;
-      this.show(q,eye,q.yaw,w>=0?w:pose,q.sits ? .03 : q.inside ? .028 : q.hop ? Math.sin(q.hop/.45*Math.PI)*.16 : 0);
-      if(q.inside===5)this.city.arcade.sip(q,this.cast[q.who] || this.cast[+!!q.f]);
+      // These actors do not use the queue or walking animation cache.
+      // Pass the same pose to both the skinning shader and handheld props.
+      const shown=w>=0?w:pose;
+      this.show(q,eye,q.yaw,shown,q.sits ? .03 : q.inside ? .028 : q.hop ? Math.sin(q.hop/.45*Math.PI)*.16 : 0);
+      if(q.inside===5)this.city.arcade.sip(q,this.cast[q.who] || this.cast[+!!q.f],shown);
+      if(q.inside===4)this.city.arcade.browse(q,this.cast[q.who] || this.cast[+!!q.f],shown);
     }
     const sale=this.oranges;
     if(sale && sale.at<=T) {

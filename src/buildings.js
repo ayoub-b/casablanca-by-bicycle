@@ -275,6 +275,21 @@ void facade(inout vec3 c){
           else if(h.w<1.5)o=pic(tShop,vec2(mix(.05,.95,h.z/setback),h.y/b.w),cell,sc)*.62;
           else if(h.w<2.5){vec2 f=floor(vec2(h.x,h.z)/.33);o=mix(vec3(.42,.38,.32),vec3(.20,.17,.15),mod(f.x+f.y,2.)*(1.-smoothstep(.05,.3,fu)));}
           else o=vec3(.62,.60,.55);
+          if(gallery && co==5. && h.w<1.5){
+            // The optician has fitted oak wall rails, a mirror and pairs
+            // of lenses. A painted fascia above the cases catches the light.
+            vec2 rack=vec2(h.w<.5?h.x:h.z,h.y);
+            vec2 p=fract(rack/vec2(.285,.31))-.5;
+            float rail=1.-smoothstep(.032,.068,abs(p.y+.39));
+            float lens=length(vec2(abs(p.x)-.123,p.y*1.35));
+            vec3 tint=mix(vec3(.25,.32,.32),vec3(.079,.067,.048),step(.58,hh(floor(rack/vec2(.285,.31)))));
+            vec3 frame=mix(vec3(.035,.023,.014),tint,1.-smoothstep(.056,.085,lens));
+            o=mix(vec3(.61,.53,.39),frame,1.-smoothstep(.089,.12,lens));
+            o=mix(o,vec3(.19,.084,.026),rail);
+            o=mix(vec3(.29,.144,.069),o,bx(h.y,.81,2.1,wv));
+            if(h.w<.5 && abs(h.x)<.38 && h.y>.81)
+              o=vec3(.21,.32,.34)*(.86+.32*smoothstep(-.1,.14,h.x+.45*h.y-.73));
+          }
           float day=exp(-h.z*.62)*(.35+.65*(1.-smoothstep(0.,b.w,h.y))),lamp=.16+.30*exp(-abs(h.z-1.7)*.7);
           // a counter with goods, half across the opening
           vec4 cb=vec4(x+rd.x*.55/rd.z,y+rd.y*.55/rd.z,0.,0.);float side=fract(r*91.)>.5?1.:-1.;if(!gallery&&kd!=3.&&h.z>.55&&cb.y<.95&&cb.y>0.&&cb.x*side>-.1*cw&&abs(cb.x)<b.z){vec3 k=cb.y>.62?pic(tShop,vec2(fract(cb.x*.9+r),.18+(cb.y-.62)*.5),kd==0.?vec4(.25,.5,.25,.5):cell,sc):paintOf(fract(r*23.))*.9*(.8+.2*step(.04,fract(cb.x*2.)));o=k;h.z=.55;day=.62;lamp=.2;}
