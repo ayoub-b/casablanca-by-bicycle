@@ -1,3 +1,4 @@
+import { landing, advanceFall, recovery } from './fall.js';
 // Pulses are deliberately sparse. A kerb or a crash can interrupt road texture.
 const cues = {
   drive: [1, 8, .14], touch: [1, 7, .12], sprint: [2, [10, 32, 13], .27],
@@ -6,7 +7,7 @@ const cues = {
   brake: [2, 15, .31], skid: [3, [19, 26, 13], .42],
   kerb: [3, [18, 68, 11], .45], bell: [3, [10, 47, 8], .25],
   reward: [4, [12, 42, 18, 58, 25], .43], hit: [5, [42, 40, 16], .7],
-  crash: [6, [66, 54, 25], .98]
+  landing: [7, [31, 24, 14], .73], crash: [6, [66, 54, 25], .98]
 };
 
 export class Feedback {
@@ -87,7 +88,7 @@ const ease=x=>{ const t=saturate(x); return t*t*(3-2*t); };
 export function startReaction(b,e) {
   const v=Math.max(0,e.v||0);
   const power=saturate(v/9.5)*(e.glancing ? .76 : 1);
-  if(!power || (b.impact?.age<.22 && power<=b.impact.power)) return false;
+  if(!power || b.impact?.fall || (b.impact?.age<.22 && power<=b.impact.power)) return false;
   const side=Math.max(-1,Math.min(1,e.side??-(e.pan||0)));
   const fore=Math.max(-1,Math.min(1,e.fore??-Math.sqrt(1-side*side)));
   // A hard sideways shove tips the frame away from the bumper. Commit
@@ -96,7 +97,8 @@ export function startReaction(b,e) {
   const force=twoWheels ? ease((Math.abs(side)*power-.21)/.47) : 0;
   const from=b.supportFoot||-1;
   const support=force>.48 ? Math.sign(side) : from;
-  b.impact={age:0,power,side,fore,kind:e.kind,vehicle:b.vehicle,force,
+  const fall=landing(b,e,side,fore);
+  b.impact={fall,age:0,power,side,fore,kind:e.kind,vehicle:b.vehicle,force,
     support,from,wasDown:b.plant||0,stagger:0,bank:0,recover:0,
     brace:0,sway:0,pitch:0,catch:0,roll:0,nod:0};
   return true;
@@ -109,7 +111,8 @@ export function advanceReaction(b,dt) {
     return;
   }
   const t=h.age+=dt;
-  if(t>=1.4 || b.vehicle!==h.vehicle) { b.impact=null; return; }
+  if(t>=(h.fall?recovery:1.4) || b.vehicle!==h.vehicle) { b.impact=null; return; }
+  if(h.fall)return advanceFall(b,h,t);
   const board=b.vehicle==='skateboard', cart=b.vehicle==='carrossa', moto=b.vehicle==='motorbike';
   const scale=h.power*(cart?.81:moto?.88:1);
   const load=ease(t/.125)*(1-ease((t-.155)/.265));

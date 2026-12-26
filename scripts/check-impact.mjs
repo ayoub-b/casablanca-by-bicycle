@@ -167,4 +167,14 @@ for(const [model,l] of traffic)for(const hz of rates) {
   assert.ok(c.v>1 && c.impactBrake===0);
 }
 console.log('Production drive and moped loops brake on contact and rejoin traffic at all rates');
+// A following driver brakes for the rider lying alongside the bike.
+for(const sign of [-1,1]) {
+  const p={x:0,z:0,yaw:0,impact:{fall:{sign,reach:1.75,angle:0}}};
+  const c={model:'taxi',X:3*sign,Z:6,yaw:0,v:8};
+  beginTraffic(c,.016,p);
+  assert.ok(c.impactBrake>0);
+  c.X=-3*sign;
+  beginTraffic(c,.5,p);
+  assert.equal(c.impactBrake,0,'blocked a clear lane');
+}
 process.exit(0);

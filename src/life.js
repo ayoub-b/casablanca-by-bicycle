@@ -454,7 +454,7 @@ export class Life {
   slip(c, want) { const l = this.cars; for (let i = 0; i < l.length; i++) { const o = l[i]; if (o.off || o.X === undefined) continue; const x = o.X - c.X, z = o.Z - c.Z; if (x > 13 || x < -13 || z > 13 || z < -13) continue; const f = x * c.dx + z * c.dz; if (f > 0 && f < 6 + o.half && Math.abs(x * -c.dz + z * c.dx) < 1.35) want = Math.min(want, Math.max(0, (f - o.half - 1.4) * 1.5)); } return want; }
   drive(c, dt, p, eye, first, fx, fz) {
       c.car = true; const way = c.model === 'bus' ? line : road; if (!c.off && this.spare(c, this.on.cars, this.want.cars, p, 95)) { c.off = true; this.on.cars--; return; } if (c.off || Math.hypot(c.X - p.x, c.Z - p.z) > 235) { if (!c.off) { c.off = true; this.on.cars--; } if (this.on.cars >= this.want.cars || way === line && (this.hour < 5.5 || this.hour > 23.2)) return; if (!this.spawn(c, p, 95, 215, way, first)) return; this.on.cars++; c.v = 7; }
-      beginTraffic(c,dt);
+      beginTraffic(c,dt,p);
       let want = c.edge.mood === VILLA ? 6.8 : [13, 11, 9, 6.5][c.edge.kind];
       if (this.wet) want *= .84;
       if (c.X !== undefined) { const g = gap(c, p.x, p.z, 1.55), X = p.x - c.X, Z = p.z - c.Z, l = X * c.dx + Z * c.dz, s = X * -c.dz + Z * c.dx, vl = p.v * (fx * c.dx + fz * c.dz), vs = p.v * (fz * c.dx - fx * c.dz);
@@ -482,7 +482,7 @@ export class Life {
   moped(c, dt, p, eye, first) {
       if(c.drop && Math.hypot(c.X-p.x,c.Z-p.z)>90) cancelStop(c);
       c.car = true; if (!c.drop && !c.off && this.spare(c, this.on.mopeds, this.want.mopeds, p, 85)) { c.off = true; this.on.mopeds--; return; } if (c.off || Math.hypot(c.X - p.x, c.Z - p.z) > 240) { if (!c.off) { c.off = true; this.on.mopeds--; } if (this.on.mopeds >= this.want.mopeds || !this.spawn(c, p, 90, 200, main, first)) return; this.on.mopeds++; c.v = 8; c.shirt ||= cloth0[Math.floor(this.r() * cloth0.length)]; }
-      beginTraffic(c,dt);
+      beginTraffic(c,dt,p);
       if(c.delivery) {
         if(c.impactBrake>0) {
           c.v=c.mx=c.mz=0;

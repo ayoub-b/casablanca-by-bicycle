@@ -172,7 +172,9 @@ Run `node scripts/check.mjs screenshots daylight` with an existing output folder
 
 Traffic contact uses the swept outlines of both vehicles. A scrape preserves motion along the side of the car. A direct hit brakes the driver and can turn the rider, who braces and takes a recovery step at low speed. The bicycle and motorbike rigs plant the supporting foot in world space. At close range the driver uses the shared portrait texture, flexes both elbows and turns toward the rider without releasing the wheel. Run `node scripts/check.mjs screenshots cabin` to compare the three poses and verify parked cars stay empty. A map jump or a vehicle change resets the reaction.
 
-Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage thirteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
+A severe, direct collision throws the rider clear of a bicycle, motorbike or skateboard. Normal impact speed sets the threshold (7.25, 9.1 and 5.5 m/s respectively). Gravity controls the fall, then the rider slides, pushes up and remounts. Traffic brakes for the landing area. The camera briefly pulls out of first person and drive resumes after 2.86 seconds. The carrossa driver remains seated. Use `node scripts/check-tumble.mjs screenshots` for the three pose sheets, or set `MOVIE=1` for a 24 fps bicycle sequence.
+
+Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage fifteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
 
 ## People and performance
 

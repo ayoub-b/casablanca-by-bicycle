@@ -112,9 +112,7 @@ function* motorbike() {
     helmet.visible=!first;
     const r=b.rider;
     if(r) {
-      helmet.position.copy(r.P[r.ix.head]);
-      helmet.position.y+=.092;
-      helmet.position.z-=.016;
+      helmet.position.set(0,.092,-.016).applyQuaternion(r.R[r.ix.head]).add(r.P[r.ix.head]);
       helmet.quaternion.copy(r.R[r.ix.head]);
     }
   }};

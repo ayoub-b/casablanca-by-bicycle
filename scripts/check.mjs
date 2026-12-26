@@ -1745,7 +1745,7 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         // Resolve displacement against the rider's original right axis.
         const lateral=(b.x-x)*Math.cos(yaw)+(b.z-z)*Math.sin(yaw);
 
-        let png,render,cabin;
+        let png,render,cabin,landed,ground;
         if(capture && e) {
           const begin=performance.now();
           ride.draw();
@@ -1765,11 +1765,20 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
           }
         }
         for(let i=0;i<Math.round(.42*hz);i++)advance();
+        if(b.impact?.fall){
+          b.body.updateWorldMatrix(true,false);
+          const r=b.rider;
+          ground=r.P[r.ix.hips].clone().applyMatrix4(b.body.matrixWorld).y;
+          if(capture){
+            ride.draw();
+            landed=G.renderer.domElement.toDataURL('image/png').split(',')[1];
+          }
+        }
         // Clear only the obstacle for an unobstructed steering check. Keep all
         // velocities and impact state from the collision through the recovery.
         c.off=true;
         life.on.cars=life.want.cars=0;
-        for(let i=0;i<Math.ceil(1.6*hz);i++)advance();
+        for(let i=0;i<Math.ceil(2.5*hz);i++)advance();
         const settled=!b.impact && !b.impactMotion;
         const before={x:b.x,z:b.z,yaw:b.yaw};
         key('ArrowUp',true); key('ArrowRight',true);
@@ -1778,12 +1787,13 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
         const moved=Math.hypot(b.x-before.x,b.z-before.z);
         const turned=Math.atan2(Math.sin(b.yaw-before.yaw),Math.cos(b.yaw-before.yaw));
         return {mode,side,speed,hz,count:events.length,event:e && {v:e.v,side:e.side,fore:e.fore,kind:e.kind},
-          hitSpeed,carTravel,valid,visible,reaction,lateral,settled,moved,turned,after:b.v,png,cabin,render};
+          hitSpeed,carTravel,valid,visible,reaction,lateral,settled,moved,turned,after:b.v,png,cabin,render,landed,ground};
       },{mode,side,speed,hz,capture:capture && !!out});
-      const {png,cabin,...info}=r;
+      const {png,cabin,landed,...info}=r;
       if(png) {
         const {writeFile}=await import('node:fs/promises');
         await writeFile(join(out,'impact-'+mode+'.png'),Buffer.from(png,'base64'));
+        if(landed)await writeFile(join(out,'fall-'+mode+'.png'),Buffer.from(landed,'base64'));
         if(cabin)await writeFile(join(out,'driver.png'),Buffer.from(cabin,'base64'));
       }
       ok(mode+' taxi contact '+(side>0?'from left':side<0?'from right':'front')+' '+speed+' m/s',
@@ -1797,19 +1807,23 @@ if(only.includes('impacts')) jobs.impacts=async()=>{
       const fast=await trial(mode,0,mode==='carrossa'?4.6:mode==='motorbike'?12:8,60);
       const left=await trial(mode,1,11,60,true);
       const right=await trial(mode,-1,11,30);
+      if(mode!=='carrossa')ok(mode+' severe side impacts land on the road',
+        [left,right].every(r=>r.ground>.14 && r.ground<.28));
       ok(mode+' mirrored taxi contacts reverse lateral recoil',
         left.event?.side>0 && right.event?.side<0 && left.lateral>.025 && right.lateral<-.025 &&
         Math.abs(left.lateral+right.lateral)<.3*left.lateral &&
         left.reaction?.side>0 && right.reaction?.side<0 && fast.event?.fore<0);
       if(mode==='bicycle'||mode==='motorbike') {
-        ok(mode+' catches the fall on the correct side',
+        const moderate=await trial(mode,1,6.8,60);
+        ok(mode+' moderate contact keeps rider seated',moderate.ground===undefined);
+        ok(mode+' falls to the correct side',
           left.reaction?.bank>.06 && right.reaction?.bank<-.06 &&
           left.reaction?.support===1 && right.reaction?.support===-1);
       }
       if(mode==='bicycle'){
         const slow=await trial(mode,0,3.8,60);
         ok('a faster bicycle impact produces a stronger reaction',
-          slow.event?.v<fast.event?.v && slow.reaction?.power<fast.reaction?.power);
+          slow.ground===undefined && slow.event?.v<fast.event?.v && slow.reaction?.power<fast.reaction?.power);
       }
     }
   } finally { await p.close(); }

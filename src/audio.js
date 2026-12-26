@@ -75,6 +75,15 @@ export class Audio {
   /** A locked back wheel: rubber singing on the road, falling as it slows. */
   skid(x) { const t = this.c?.currentTime; if (!t || t < (this.skd || 0)) return; this.skd = t + .07; this.hiss(620 + x * 520 + R() * 160, 0, .13, .13 * x + .02, 7); this.hiss(2300, 0, .1, .05 * x, 1.2); }
   scrape(x) { const t = this.c?.currentTime; if (!t || t < (this.scr || 0)) return; this.scr = t + .09; this.hiss(1700 + R() * 1300, 0, .14, .10 * x, 1.6); }
+  landing(speed,side,wet) {
+    if(!this.c)return;
+    const channel=this.chain(1,.52*side,.03);
+    const level=.44+.21*speed;
+    this.hiss(106,0,.17,level,.82,channel);
+    this.tone(59,0,.18,.27,'sine',channel,.5);
+    this.hiss(wet?1630:810,.012,wet?.54:.38,.174,1.15,channel);
+    this.hiss(420,.094,.17,.126,.83,channel);
+  }
   crash(v, pan, vehicle='bicycle', kind='car', glancing=false) {
     if(!this.c) return;
     const to=this.chain(1,pan,.05), k=Math.min(1,v/9);

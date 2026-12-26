@@ -1,3 +1,4 @@
+import { tumble } from './tumble.js';
 // The rider: a skinned body whose hands really hold the grips. Bones are posed directly, in the bicycle's space.
 import * as THREE from 'three';
 import { grip } from './bike.js';
@@ -32,7 +33,7 @@ export class Rider {
   // Left foot stays over the front truck. The pushing leg sweeps back along
   // the ground, lifts at the heel and recovers above the trailing truck.
   skate(b,r) {
-    const hit=b.impact, brace=hit?.brace||0, catchFoot=hit?.catch||0;
+    const hit=b.impact?.fall?null:b.impact, brace=hit?.brace||0, catchFoot=hit?.catch||0;
     const sway=hit?.sway||0, pitch=hit?.pitch||0;
     // Keep a foot over the front truck. The free leg checks a stumble
     // while the arms swing out to rebalance the upper body.
@@ -112,10 +113,10 @@ export class Rider {
     // Rise out of the saddle on hard efforts, then settle back while braking.
     this.attack = (this.attack || 0) + ((b.sprinting ? 1 : 0) - (this.attack || 0)) * (1 - Math.exp(-dt * 6));
     const effort = this.attack, push = effort * Math.sin(b.crank);
-    const hit=b.impact, brace=hit?.brace||0, shift=hit?.sway||0;
+    const hit=b.impact?.fall?null:b.impact, brace=hit?.brace||0, shift=hit?.sway||0;
     // The heels and bars limit backward travel more than a forward fold.
     const pitch=hit?.pitch>0 ? hit.pitch*.54*(1-.75*Math.abs(b.steer)) : hit?.pitch||0;
-    const first = b.first, sway = Math.sin(b.crank) * .02 * (b.effort || 0) + push * .026, breath = Math.sin(b.clock * 1.7) * .4, sit = b.brake * 5 + breath - effort * 9, st = -b.steer * 1.15, r = (x, y = 0, z = 0) => new Q().setFromEuler(e1.set(x * rad, y * rad, z * rad, 'YXZ'));
+    const first = b.first && !b.impact?.fall, sway = Math.sin(b.crank) * .02 * (b.effort || 0) + push * .026, breath = Math.sin(b.clock * 1.7) * .4, sit = b.brake * 5 + breath - effort * 9, st = -b.steer * 1.15, r = (x, y = 0, z = 0) => new Q().setFromEuler(e1.set(x * rad, y * rad, z * rad, 'YXZ'));
     if(b.vehicle==='skateboard')this.skate(b,r);
     else {
     const moto=b.vehicle==='motorbike';
@@ -178,6 +179,7 @@ export class Rider {
       const t0 = v1.subVectors(this.J[this.ix['f13' + L]], this.J[this.ix['f11' + L]]).applyQuaternion(Rh).normalize(), want = [[.35, .62, .7], [.2, .95, .55], [-.35, .95, .35]]; for (let j = 1; j < 4; j++) { const w = want[j - 1], dir = v2.set(0, 0, 0).addScaledVector(ac, w[0]).addScaledVector(d, w[1]).addScaledVector(pn, w[2]).normalize(); this.set(`f1${j}${L}`, q3.setFromUnitVectors(t0, dir).multiply(Rh)); }
     }
     }
+    if(b.impact?.fall)tumble(this,b);
     if (first) for (const n of ['spine', 'chest', 'neck', 'head', 'clavL', 'clavR']) { const o = this.bones[this.ix[n]]; o.scale.setScalar(1e-4); this.P[this.ix[n]].set(0, 1.35, .75); } else if (this.was) for (const o of this.bones) o.scale.setScalar(1); this.was = first;
     this.bones.forEach((o, i) => { o.position.copy(this.P[i]); o.quaternion.copy(this.R[i]); });
   }

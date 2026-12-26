@@ -155,7 +155,7 @@ const act = {
     if(G.bike.vehicle==='motorbike')audio.horn(0,0);
     else if(G.bike.vehicle==='carrossa')audio.ting();
     else audio.bell();
-    rung = .4; }, stop() { if (G && !open && !run && mode !== 'title') { if (!stops.at) auto = false; stops.go(); } }, lang(l) { ui.lang(l); slowTick = 0; if (G) keep(); },
+    rung = .4; }, stop() { if (G && !G.bike.impact?.fall && !open && !run && mode !== 'title') { if (!stops.at) auto = false; stops.go(); } }, lang(l) { ui.lang(l); slowTick = 0; if (G) keep(); },
   set(k, v) {
     if (k === 'rain' && run) return;
     if(k==='vehicle') {
@@ -440,7 +440,14 @@ function camera(dt, now) {
     gaze.arrival = false;
     gaze.hold = 0;
   }
-  if (gaze.id === null) { if (gaze.hold > 0) gaze.hold -= dt * (Math.abs(b.v) > 1 ? 1 : .25); else { const k = Math.exp(-dt * 3); gaze.yaw *= k; gaze.up *= k; } } { const z = calm ? 0 : (b.sprinting ? 6 : moto ? Math.min(7,b.v*.38) : 0) - b.brake * 1.6; if (Math.abs(z - zoom) > .02) zoom += (z - zoom) * (1 - Math.exp(-dt * 3)); lens(zoom); } b.group.visible = true; if (stops.seated) { b.first = false; stops.view(cam, look, gaze); snap = true; return; } const first = set.cam === 'first'; b.first = first; const rest = Math.abs(b.v) < .4 && mode !== 'tour' ? Math.min(1, idle += dt * .5) : (idle = 0), shake = calm ? 0 : Math.min(1, Math.abs(b.v) / 9), bob = Math.sin(b.crank * 2) * .008 * shake * (b.effort || 0) + Math.sin(b.dist * 5.1) * .003 * shake;
+  if (b.impact?.fall && !b.impact.fall.framed) {
+    b.impact.fall.framed=true;
+    if(set.cam==='first') {
+      snap=true;
+      b.pose(0);
+    }
+  }
+  if (gaze.id === null) { if (gaze.hold > 0) gaze.hold -= dt * (Math.abs(b.v) > 1 ? 1 : .25); else { const k = Math.exp(-dt * 3); gaze.yaw *= k; gaze.up *= k; } } { const z = calm ? 0 : (b.sprinting ? 6 : moto ? Math.min(7,b.v*.38) : 0) - b.brake * 1.6; if (Math.abs(z - zoom) > .02) zoom += (z - zoom) * (1 - Math.exp(-dt * 3)); lens(zoom); } b.group.visible = true; if (stops.seated) { b.first = false; stops.view(cam, look, gaze); snap = true; return; } const first = set.cam === 'first' && !b.impact?.fall; b.first = first; const rest = Math.abs(b.v) < .4 && mode !== 'tour' ? Math.min(1, idle += dt * .5) : (idle = 0), shake = calm ? 0 : Math.min(1, Math.abs(b.v) / 9), bob = Math.sin(b.crank * 2) * .008 * shake * (b.effort || 0) + Math.sin(b.dist * 5.1) * .003 * shake;
   if (first) { let d = b.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw = snap ? b.yaw : camYaw + d * (1 - Math.exp(-dt * 14)); const s = Math.sin(camYaw), c = Math.cos(camYaw), port = cam.aspect < 1 ? .16 : 0;
     const dive = calm ? 0 : b.dive || 0;
     const sway = calm ? 0 : Math.sin(b.crank) * (b.effort || 0) * (b.sprinting ? .034 : .017);
@@ -459,6 +466,14 @@ function camera(dt, now) {
   // Local offsets are re-applied to the clean view each frame, never
   // added to the camera springs. Keep the horizon steady on reduced motion.
   const h=b.impact;
+  if(h?.fall) {
+    const f=h.fall;
+    const k=calm?1:f.camera||0;
+    const drift=f.sign*k*(cam.aspect<1?.96:.61);
+    const target=cp.set(b.x+Math.cos(b.yaw)*drift,.93-.59*k,b.z+Math.sin(b.yaw)*drift);
+    cam.position.y+=k*.36;
+    cam.lookAt(target);
+  }
   if(h && !calm) {
     if(first) {
       cam.translateX(h.sway*.085);
@@ -493,7 +508,15 @@ function step(dt, now, catchUp = false) {
     if (open) return;
     if (run && !run.started && i.go <= 0) i.go = 0;
     stops.look(dt, mode === 'ride' && !auto && !run); if (stops.at) { stops.update(dt, i); i = { go: 0, turn: 0 }; b.v = 0; } else { stops.update(dt, i); if (auto) { if (i.go || i.turn) { if (mode !== 'tour') auto = false; else if (i.go < 0) i = { go: -1, turn: 0 }; else i = steerSelf(b, dt); } else i = steerSelf(b, dt); } } b.first=set.cam==='first' && !stops.seated;
+    const wasDown=b.impact?.fall;
     advanceReaction(b,dt);
+    if(wasDown && !b.impact) snap=true;
+    const fall=b.impact?.fall;
+    if(fall && !fall.sounded && b.impact.age>=fall.land) {
+      fall.sounded=true;
+      audio.landing(fall.speed,fall.sign,b.wet);
+      feedback.pulse('landing',.63+.37*fall.speed,fall.sign);
+    }
     b.update(dt, i); G.road.update(b, audio, auto ? null : feedback, calm); if (!open && !auto) feedback.ride(b); if (run && !open) { run.update(i.go > 0, dt); run.track(b); } if (set.flow) hour = (hour + dt / (hour > 17 && hour < 19 ? 150 : hour > 20 || hour < 5.5 ? 28 : 75)) % 24; } // slow while the light is golden, quick through the night
   b.starting = !!run && !run.started;
   if (!open || mode === 'title') life.sees(gazeAt(), G.half || 1), life.update(dt, mode === 'title' ? { x: -900, z: -1000, yaw: 0, v: 0 } : b, coast, rung > 0, cam.position);

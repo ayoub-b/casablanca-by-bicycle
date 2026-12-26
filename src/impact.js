@@ -58,11 +58,26 @@ export function beginRide(p,dt,input) {
   return input;
 }
 
-export function beginTraffic(c,dt) {
+export function beginTraffic(c,dt,p) {
   c.prevX=c.X; c.prevZ=c.Z; c.prevYaw=c.yaw;
   c.prevS=c.s; c.prevEdge=c.edge;
   c.impactBrake=Math.max(0,(c.impactBrake||0)-dt);
   c.hc=Math.max(0,(c.hc||0)-dt);
+  // Brake for the body on the ground, which can be a lane away from the
+  // axle. Include a short stopping distance and the width of the shoulders.
+  const f=p?.impact?.fall;
+  if(f) {
+    const reach=f.sign*(f.reach+.33)*(1-(f.stand||0));
+    const x=p.x+reach*Math.cos(p.yaw-f.angle)-c.X;
+    const z=p.z+reach*Math.sin(p.yaw-f.angle)-c.Z;
+    const [l,w]=shape(c), dx=Math.sin(c.yaw),dz=-Math.cos(c.yaw);
+    const along=x*dx+z*dz;
+    if(along>=-l-1 && along<l+1.6+c.v*c.v/13 && Math.abs(z*dx-x*dz)<w+1.22){
+      c.impactBrake=Math.max(c.impactBrake,.38);
+      c.tooted=Math.max(c.tooted||0,.6);
+      c.wait=0;
+    }
+  }
 }
 
 // Swept separating axes. Clip the common time interval against both faces of
@@ -122,7 +137,7 @@ export function resolveTraffic(p,c,dt,news) {
   const tangent=Math.abs(relativeX*nz-relativeZ*nx);
   const fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw);
   const fore=nx*fx+nz*fz,side=nz*fx-nx*fz;
-  const fresh=normal>=2.3 && !c.hc && !p.impactMotion?.cool;
+  const fresh=!p.impact?.fall && normal>=2.3 && !c.hc && !p.impactMotion?.cool;
   const kind=c.model==='bus'?'bus':c.half<1.2?'moped':'car';
   // Rewind only the part of traffic movement that caused penetration.
   // Stop a driver pushing into a rider. A car struck from behind can roll on.
@@ -182,6 +197,7 @@ export function resolveTraffic(p,c,dt,news) {
     c.glance=acrossCab>=0?1:-1;
     c.hc=1.1;
   }
+  if(p.impact?.fall) c.impactBrake=Math.max(c.impactBrake,.45);
   // Keep the lockout alive until bodies separate, even under held throttle.
   if(c.hc>0)c.hc=Math.max(c.hc,.34);
   p.pose?.(0);

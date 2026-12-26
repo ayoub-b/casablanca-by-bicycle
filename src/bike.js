@@ -88,6 +88,12 @@ export class Bike {
   /** input: {go: -1..1, turn: -1..1, sprint} */
   update(dt, input) {
     input=beginRide(this,dt,input);
+    if(this.impact?.fall) {
+      // Preserve the displacement from the collision. No powered wheels
+      // or acceleration until both feet have returned to the vehicle.
+      input={turn:0,go:0};
+      this.v*=Math.exp(-dt*(this.wet?7:10));
+    }
     const other=!!this.vehicle && this.vehicle!=='bicycle', cart=this.vehicle==='carrossa', board=this.vehicle==='skateboard';
     this.sprinting = !other && input.sprint && !this.tired && input.go > 0 && this.v > 2; const top = this.sprinting ? 12.5 : 8, go = input.go; let v = this.v;
     const grip = (this.wet ? .76 : 1) * (this.surface === 'dirt' ? .61 : this.surface === 'setts' ? .78 : this.surface === 'paving' ? .9 : 1);
@@ -150,18 +156,23 @@ export class Bike {
   }
   pose(dt = 0) {
     this.group.position.set(this.x + Math.sin(this.yaw) * .5 - Math.sin(this.yaw + this.slide) * .5, this.h, this.z - Math.cos(this.yaw) * .5 + Math.cos(this.yaw + this.slide) * .5); this.group.rotation.y = -this.yaw - this.slide; this.beam.position.copy(this.group.position); this.beam.rotation.y = -this.yaw - this.steer * 1.15; this.pitch = (this.pitch || 0) * Math.exp(-dt * 19);
+    const down=this.impact?.fall;
+    const bank=down?Math.abs(this.impact.bank):0;
+    // Pivot from the tyre contact onto the pedal/engine case as it tips.
+    const width=this.vehicle==='motorbike'?.25:this.vehicle==='skateboard'?.04:.17;
+    this.body.position.y=down?Math.max(0,width*Math.sin(bank)-.28*Math.cos(bank)):0;
     if(this.model) {
       this.body.rotation.x=this.pitch-(this.vehicle==='motorbike'?this.dive*.044:0);
       this.body.rotation.z=-this.lean-(this.impact?.bank||0);
       if(this.vehicle!=='carrossa')this.rider.pose(this,dt);
-      this.model.pose(this,dt,this.first);
+      this.model.pose(this,dt,this.first && !down);
       return;
     }
     this.body.rotation.x = this.pitch;
     const rock = Math.sin(this.crank) * (this.effort || 0) * (this.sprinting ? .035 : .014);
     const support=this.supportFoot||-1, h=this.impact;
     // Transfer the normal stationary lean to the leg that caught the bike.
-    const side=h?.force ? support+(h.from-support)*(1-h.recover) : support;
+    const side=down ? support*h.recover : h?.force ? support+(h.from-support)*(1-h.recover) : support;
     this.body.rotation.z = rock - this.lean - this.wob * .7 - (h?.bank||0) - side*(this.plant || 0)*.055; this.front.rotation.y = -(this.steer - this.slide * .7 + this.wob) * 1.15; this.rear.rotation.x = this.rearSpin; this.wheelF.rotation.x = this.spin; this.cranks.rotation.x = this.crank; for (const p of this.pedals) p.rotation.x = -this.crank;
     this.levers.forEach((l, i) => { l.rotation.y = (i ? 1 : -1) * -.3 * this.brake; }); this.rider?.pose(this, dt);
   }
