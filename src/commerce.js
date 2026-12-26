@@ -143,6 +143,10 @@ export class ShoppingStreets {
 // A street-level arrival for a shared ride, without adding a mission or a marker.
 // Face an open stretch of pavement from the edge of the road.
 export function shopView(city,id) {
+  if(id==='arcade' && city.arcade) {
+    return {arrival:city.arcade.arrival,elevation:.05,
+      en:'The shopping arcade',fr:'Les arcades',ar:'الرواق التجاري'};
+  }
   const target=id==='bakery' ? [512,181,1] : id==='shops' ? [515,31,5] : null;
   if (!target) return;
   const [X,Z,type]=target;

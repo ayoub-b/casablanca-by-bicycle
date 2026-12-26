@@ -7,6 +7,7 @@ import { Shape, Scatter, paint, Pack, Store, due, rest, models, batch, release }
 import { picture } from './surface.js';
 import { PHONE } from './device.js';
 import { ShoppingStreets, names, trades, assignSigns } from './commerce.js';
+import { arcadeFront, passage } from './arcade.js';
 import { displays } from './wares.js';
 import { open } from './mood.js';
 import { villa, tone as limeOf } from './villas.js';
@@ -72,6 +73,9 @@ void facade(inout vec3 c){
   // High bits of the wall style select a specific counter on the centre bay.
   float business=floor(max(0.,st)/16.)-1.;
   st-=16.*(business+1.);
+  // Style 11 is the actual back wall of the covered shopping passage.
+  bool gallery=st==11.;
+  if(gallery)st=1.;
   float far=length(vP-cameraPosition);vec4 pl=texture2D(tPlaster,vF/4.+sd*7.);vec3 pn=texture2D(tPn,vF/4.+sd*7.).xyz*2.-1.;float near=exp(-far*.02);
   if(st>8.5&&st<9.5){ // round tiles in rows, from the eaves to the ridge
     float fu=fwidth(u),a=fract(u/.21),k=1.-smoothstep(.05,.16,fu),row=fract(v/.36),id=hh(floor(vec2(u/.21,v/.36))+sd*9.);c*=(.74+.42*id*k)*(.9+.2*hn(vF*.5));c*=mix(.80,mix(.42,1.12,sin(a*3.1416)),k);c*=1.-.45*k*(1.-smoothstep(0.,.14,row));c=mix(c,c*vec3(.62,.60,.52),.5*smoothstep(.5,.8,hn(vF*.7+sd*20.)));if(c.g>c.r)c*=.72;facRough=c.g>c.r?.55:.8;facEmit=vec3(0.);return;}
@@ -107,7 +111,7 @@ void facade(inout vec3 c){
   if(st>3.5&&st<4.5){float cor=sin(u*14.)*(1.-smoothstep(.1,.5,fu));c*=.86+.12*cor;facN.x+=.5*cos(u*14.)*(1.-smoothstep(.1,.5,fu));float n=max(1.,floor(L/6.)),cw=L/n,x=fract(u/cw)*cw-cw*.5;float d=bx(x,-1.8,1.8,w)*bx(v,-1.,4.,wv)*step(.6,hh(vec2(floor(u/cw),sd*99.)));c=mix(c,vec3(.17,.23,.26)*(.85+.2*step(.5,fract(v*4.))),d);return;}
   bool villa=st>4.5&&st<5.5;float vk=fract(sd*37.3);
   bool medina=st<.5,deco=st>.5&&st<1.5,flats=st>1.5&&st<2.5,glass=st>2.5&&st<3.5;
-  float bw=medina?3.9:deco?3.2:flats?3.4:glass?1.6:vk<.40?4.3:vk<.56?2.7:vk<.68?4.0:vk<.87?3.1:3.7,g=deco?4.4:flats?3.9:glass?4.5:3.2;
+  float bw=medina?3.9:deco?3.2:flats?3.4:glass?1.6:vk<.40?4.3:vk<.56?2.7:vk<.68?4.0:vk<.87?3.1:3.7,g=gallery?3.9:deco?4.4:flats?3.9:glass?4.5:3.2;
   float n=floor(L/bw);float top=floor((H-g)/3.2+.1);
   float fl=v<g?0.:1.+floor((v-g)/3.2),y=v<g?v:mod(v-g,3.2),fh=v<g?g:3.2;
   if(!villa){float cor=bx(v,H-.55,H-.2,wv);c*=1.+.05*cor;c*=1.-.40*bx(v,H-1.1,H-.55,wv);}
@@ -145,7 +149,7 @@ void facade(inout vec3 c){
       else{float fin=bx(abs(fract(u/.8)-.5)*.8,-1.,.09,w);mu=max(fin,mu);sp=bx(y,0.,.4,wv);fa=wh*mix(.75,1.,fin);}} // upright blades
     q=mix(gl,fa,max(mu,sp));ro=mix(.05,.6,max(mu,sp));in0=1.-max(mu,sp);em=night*lit*in0*.45;}
   else if(fl<.5){
-    bool shop=(medina?fract(sd*7.)>.5&&L>4.5:(deco||flats)&&fract(sd*7.)>.35&&L>6.),walk=shop&&deco&&H>13.5;
+    bool shop=(medina?fract(sd*7.)>.5&&L>4.5:(deco||flats)&&fract(sd*7.)>.35&&L>6.),walk=shop&&deco&&H>13.5&&!gallery;
     bool counter=business>=0. && co==floor(n*.5);
     if(counter){shop=true;walk=false;}
     if(walk && far>62.){
@@ -249,6 +253,13 @@ void facade(inout vec3 c){
     }
     else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
       float row=kd;
+      if(gallery){
+        // No repeated signs along the row. The café and bookshop use the
+        // same hours as their staff, chairs, counter and displays.
+        va=mod(co*3.+floor(co*.125)+3.,4.);
+        shut=kd==7.||co==5.?uTrading[4]<.5:kd==4.?uTrading[5]<.5:
+          co==6.?uTrading[3]<.5:r>uOpen+.06;
+      }
       if(counter){
         float kind=min(5.,floor(business*.125));
         kd=kind<.5?0.:kind<1.5?1.:kind<2.5?3.:kind<3.5?5.:kind<4.5?7.:4.;
@@ -266,7 +277,7 @@ void facade(inout vec3 c){
           else o=vec3(.62,.60,.55);
           float day=exp(-h.z*.62)*(.35+.65*(1.-smoothstep(0.,b.w,h.y))),lamp=.16+.30*exp(-abs(h.z-1.7)*.7);
           // a counter with goods, half across the opening
-          vec4 cb=vec4(x+rd.x*.55/rd.z,y+rd.y*.55/rd.z,0.,0.);float side=fract(r*91.)>.5?1.:-1.;if(kd!=3.&&h.z>.55&&cb.y<.95&&cb.y>0.&&cb.x*side>-.1*cw&&abs(cb.x)<b.z){vec3 k=cb.y>.62?pic(tShop,vec2(fract(cb.x*.9+r),.18+(cb.y-.62)*.5),kd==0.?vec4(.25,.5,.25,.5):cell,sc):paintOf(fract(r*23.))*.9*(.8+.2*step(.04,fract(cb.x*2.)));o=k;h.z=.55;day=.62;lamp=.2;}
+          vec4 cb=vec4(x+rd.x*.55/rd.z,y+rd.y*.55/rd.z,0.,0.);float side=fract(r*91.)>.5?1.:-1.;if(!gallery&&kd!=3.&&h.z>.55&&cb.y<.95&&cb.y>0.&&cb.x*side>-.1*cw&&abs(cb.x)<b.z){vec3 k=cb.y>.62?pic(tShop,vec2(fract(cb.x*.9+r),.18+(cb.y-.62)*.5),kd==0.?vec4(.25,.5,.25,.5):cell,sc):paintOf(fract(r*23.))*.9*(.8+.2*step(.04,fract(cb.x*2.)));o=k;h.z=.55;day=.62;lamp=.2;}
           o*=interior(r)*(day*sunAt(vec2(x,y),min(h.z,.6),b)*1.15+lamp*.55);em=o*shopLight(r)*(.46+uNight*1.87)*(.51+lamp*1.8);
           if(kd==2.||kd==5.||kd==3.){float fr=max(bx(abs(abs(x)-b.z*.36),-1.,.03,w),max(bx(abs(x),b.z-.07,b.z,w),bx(y,b.w-.45,b.w-.38,wv)));o=mix(o*.82,vec3(.30,.31,.32),fr);em*=1.-fr;ro=mix(.125,.35,fr);in0=1.-fr;recess=0.;}else ro=.85;}
         q=mix(q,o,op);}
@@ -279,7 +290,7 @@ void facade(inout vec3 c){
       }
       if(sg>0.){vec2 s=vec2((b.z-x)/(b.z-b.x),(y-g+1.12)/.70);vec3 sc=pic(tSign,s,vec4(va*.25,1.-(row+1.)*signHeight,.25,signHeight),vec2(1./(b.z-b.x),1.4));float rim=max(bx(abs(x),b.z-.045,b.z,w),bx(abs(y-g+.77),.307,.35,wv));
         sc=mix(sc,vec3(.84,.71,.46),rim*.78);
-        q=mix(q,sc*.85,sg);if(sg>.5){facN=vec3(0.,0.,1.);ro=.4;}em+=sc*sg*uNight*(shut?.05:.75);}
+        q=mix(q,sc*.85,sg);if(sg>.5){facN=vec3(0.,0.,1.);ro=.4;}em+=sc*sg*(uNight*(shut?.05:.75)+(gallery?.18:0.));}
       q*=1.-.5*bx(x,b.x,b.z,w)*bx(y,g-1.25-.1,g-1.12,wv);q*=1.-.35*bx(x,b.x,b.z,w)*bx(y,g-.42,g-.2,wv);}
     else{bool dr=mod(co,3.)<.5;float hw=dr?.62:.48,s=dr?0.:1.1,t=dr?2.45:2.35;vec4 b=vec4(-hw,s,hw,t);
       float ar=medina&&dr?t-hw+sqrt(max(0.,hw*hw-x*x)):t;float d=bx(x,-hw,hw,w)*bx(y,s-(dr?1.:0.),ar,wv),fr=bx(x,-hw-.16,hw+.16,w)*bx(y,s-.1,ar+.18,wv);
@@ -374,7 +385,12 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (low > 2.5) { wall(t, x1, z1, x2, z2, low, H + par, H + .5, b.seed, 6, col); if (!fine && H - low > 6 && len > 7) blind.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, dx: (x2 - x1) / len, dz: (z2 - z1) / len, len, low, H }); continue; } // a party wall: blind
         const n = b.style >= 0 && b.style < 4 && b.style !== 3 ? bays(b.style, len) : 0;
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
-        wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
+        if(!fine && !counter && !ri && b.style===1 && arcadeFront(x1,z1,x2,z2,n)){
+          const {top,depth}=passage(scene,city,sky,x1,z1,x2,z2,n);
+          const ax=(z1-z2)*depth/len, az=(x2-x1)*depth/len;
+          wall(t,x1,z1,x2,z2,top,H+par,H+.5,b.seed,b.style,col);
+          wall(t,x1+ax,z1+az,x2+ax,z2+az,0,top,H+.5,b.seed,11,col);
+        } else wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
         if (n < 1 || ri) continue;
         if(!fine)aprons.push(threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter));
         if (counter) {
@@ -493,6 +509,6 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   all.push(...stock.list,apron);
   city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,sky.night.value,more.uOpen.value);
   city.shops = streets.stores;
-  all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
+  all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }
 const IRON = new THREE.Color('#1d2224'), WOOD = [[.05, .14, .30], [.05, .20, .14], [.22, .12, .06], [.30, .36, .36], [.27, .085, .06]].map(c => new THREE.Color(...c));

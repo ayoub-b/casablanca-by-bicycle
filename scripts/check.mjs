@@ -2015,17 +2015,26 @@ if(only.includes('streetLight'))jobs.streetLight=async()=>{
 if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
   const high=process.env.STUDY_HIGH==='1';
   const options=high ? {viewport:{width:1280,height:720}} : {viewport:{width:1080,height:608},isMobile:true,hasTouch:true};
-  const p=await page(options,false);
+  const p=await page(options,false,process.env.ARCADE_ONLY?'?place=arcade':'');
   try{
     await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:60000,polling:50});
     await p.evaluate(n=>ride.level(n),high?2:0);
     await p.click('[data-mode=ride]');
+    if(process.env.ARCADE_ONLY)ok('arcade arrival faces the passage',await p.evaluate(()=>{
+      const {city,bike}=ride.G,{arrival}=city.arcade;
+      return Math.hypot(bike.x-arrival.x,bike.z-arrival.z)<.05 &&
+        Math.abs(bike.yaw-arrival.yaw)<.02 && city.clearance(bike.x,bike.z,1.5)>1;
+    }));
     for(const [label,x,z,yaw,hour,tilt] of [
-      ['arcade',420,-40,1.8,16,.035],['market',742,-32,2.95,8.5,.072],
+      ['arcade',420,-40,1.8,16,.035],
+      ['books',424.6,-40.3,1.32,16,.015],['tea',424.7,-36.8,1.76,16,-.02],
+      ['shelves',424.4,-45.6,1.5,16,.036],
+      ['market',742,-32,2.95,8.5,.072],
       ['medina',100,-700,2.6,17.5,0],['stone',420,-40,1.43,15,-.25],
       ['evening',420,-40,1.8,19.74,.04]
     ]){
-      if(high && !['market','evening','stone'].includes(label))continue;
+      if(process.env.ARCADE_ONLY && !['arcade','books','tea','shelves','evening'].includes(label))continue;
+      if(high && !['arcade','books','tea','market','evening','stone'].includes(label))continue;
       const r=await p.evaluate(async({x,z,yaw,hour,tilt})=>{
         const {act,G,gaze,step}=ride, {bike,sky,renderer,post,scene,cam}=G;
         act.set('flow',false);act.set('cam','first');act.set('clearView',true);
@@ -2084,9 +2093,33 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
       const {png,...info}=r;
       ok(label+' streamed street view',r.triangles>5000 && r.camera.every(Number.isFinite),JSON.stringify(info));
       ok(label+' stable at ten micrometres',r.shift.mean<.5 && r.shift.large<.002);
+      if(label==='arcade'){
+        const life=await p.evaluate(()=>{
+          const {city,life}=ride.G,{patrons,clerk}=city.arcade;
+          return {seated:patrons.filter(q=>q.here).length,clerk:clerk.here,chat:life.pairs.includes(patrons)};
+        });
+        ok('open passage has a clerk and an audible café pair',life.clerk && life.seated===2 && life.chat,JSON.stringify(life));
+      }
       if(label==='evening')ok('people receive shop light and interrupt the headlamp',r.windows>0 && r.blocked.lit>20 && r.blocked.peak>8);
       if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
     }
+
+    const evening=await p.evaluate(()=>{
+      const {act,G,step}=ride, {city,life,scene,bike}=G;
+      const {patrons,clerk}=city.arcade;
+      const table=scene.getObjectByName('Coffee table and chairs');
+      const books=scene.getObjectByName('Books and sales counter');
+      Object.assign(bike,city.arcade.arrival);
+      const at=h=>{
+        act.hour(h);
+        for(let i=0;i<20;i++)step(.02,i*20);
+        return [+books.visible,+clerk.here,+table.visible,+patrons[0].here,
+          +patrons[1].here,+life.pairs.includes(patrons)].join('');
+      };
+      return [at(20.3),at(2),at(16)];
+    });
+    ok('arcade furniture, conversations and staff follow the same opening hours',
+      evening.join('/')==='001111/000000/111111',evening.join('/'));
     if(process.env.SALE_STUDY==='1'){
       await p.evaluate(()=>{
         const {act,G,gaze,step}=ride;

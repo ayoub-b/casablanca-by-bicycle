@@ -22,7 +22,10 @@ export function giveWay(q,rider,dt,d,city) {
     if(q.ox || q.oz) {
       // Let the bicycle clear the original spot before stepping back.
       if(d>3 && (along<0 || d>7 || rider.v<.35)) startStep(q,0,0,true);
-    } else if(rider.v>.35 && along>0 && along<Math.min(8,rider.v*1.35+.3) && Math.abs(side)<1) {
+    } else if((rider.v>.35 && along>0 && along<Math.min(8,rider.v*1.35+.3) && Math.abs(side)<1) ||
+              (along>-.32 && along<1.46 && Math.abs(side)<.78)) {
+      // Even at rest the front wheel and basket occupy the space ahead.
+      // Keep using the two planted steps and the same wall and companion tests.
       const sign=side<0?-1:1;
       let distance=Math.min(.57,1.08-Math.abs(side));
       const safe=k=>{

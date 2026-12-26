@@ -4,6 +4,7 @@ import { beginTraffic, resolveTraffic, insideTraffic, closePass, clearImpact } f
 import { customerStep, cancelStop } from './curbside.js';
 import { rideDelivery, followDelivery, tramBlocked } from './couriers.js';
 import { bagColors, jackets, deliveryBox, bank } from './delivery-box.js';
+import { isTrading, trades } from './commerce.js';
 import { staffShops, errand, followExit } from './errands.js';
 import { converse, giveWay, passShopper } from './body-language.js';
 import { contact } from './foley.js';
@@ -210,6 +211,13 @@ export class Life {
       q.companion.companion=q;
     }
     staffShops(c,put);
+    if(c.arcade) {
+      const pair=c.arcade.seats.map((seat,i)=>put({...seat,inside:5,seat:i,sits:true,who:i?3:0}));
+      pair[0].pair=pair;
+      pair[0].companion=pair[1];pair[1].companion=pair[0];
+      c.arcade.patrons=pair;
+      c.arcade.clerk=put({...c.arcade.seller,inside:4,stall:true,who:2});
+    }
     let spot = null; for (let i = 0; i < 1500 && !spot; i++) { const x = -424 + (r() - .5) * 260, z = 640 + (r() - .5) * 300; if (c.clearance(x, z, 10) >= 10 && !c.nearestStreet(x, z, e => e.kind <= 4, 14)) spot = { x, z }; }
     if (spot) { this.pitch = { ...spot, b: { x: spot.x, z: spot.z, vx: 2, vz: 1, h: .11, vy: 0 }, team: Array.from({ length: 8 }, (_, i) => ({ X: spot.x + Math.cos(i * .785) * 6, Z: spot.z + Math.sin(i * .785) * 6, yaw: 0, who: [0, 3, 0, 7, 3, 0, 7, 3][i] % N, color: cloth[i % 2 ? 2 : 1], size: .84, ph: r(), v: 0, a: i })) }; const g = new Shape().ball(.11, { color: '#f4f2ec' }, 14); for (let i = 0; i < 8; i++) g.ball(.045, { at: [Math.sin(i * 2.4) * .078, .078 * Math.cos(i * 1.1), Math.cos(i * 2.4) * .078 * Math.sin(i * 1.1 + 1)], color: '#1b1b1b' }, 6); this.ball = new THREE.Mesh(g.build(), paint()); this.ball.castShadow = true; this.ball.renderOrder = 10; this.scene.add(this.ball); }
   }
@@ -268,9 +276,18 @@ export class Life {
       this.cover.setColorAt(i,q.umbrella);
     }
     q.windowLight=de<21 && this.night.value>.01 ? this.city.windowLight?.(q.X,q.Z) : 0;
+    if(q.inside) {
+      // The pendant is over the table. The clerk looks towards daylight.
+      const light=q.inside===4 ? this.city.arcade.seller.yaw : yaw;
+      q.windowLight=64*Math.round((q.inside===4?33:15)+22*this.night.value)
+        +(Math.round((light-Math.PI/2)*32/Math.PI)&63);
+    }
     place(ONE, 0, q.X, y, q.Z, yaw, sx, q.size, sz);
     if(pose===9 && q.delivery) bank(ONE,0,q.lean);
-    w.add(de < (k < 1 ? 5 : 11) * k ? 0 : de < 26 * k ? 1 : de < 50 * k ? 2 : 3, ONEM, q.ph, pose < 0 ? 0 : 1, q.color, Math.max(0, pose), covered, q, this.time.value); this.contacts.person(q,w,yaw,pose,sx,sz,de); }
+    // Keep facial detail close. Under the arcade roof, distant patrons
+    // can use the smaller rig without casting a second outdoor sun shadow.
+    const mid=q.inside && k<1 ? 6 : 26*k;
+    w.add(de < (k < 1 ? 5 : 11) * k ? 0 : de < mid ? 1 : de < 50 * k ? 2 : 3, ONEM, q.ph, pose < 0 ? 0 : 1, q.color, Math.max(0, pose), covered, q, this.time.value); this.contacts.person(q,w,yaw,pose,sx,sz,de); }
   // One decision at the leading edge of a bell. Give priority to a walker
   // actually in the bike's path, then the nearest visible neighbour.
   ring(p) {
@@ -351,10 +368,12 @@ export class Life {
     if (threat && !q.step && !q.hop) { q.hop = .45; if (!(this.scared > 0)) { this.scared = 3.5; this.news.push({ k: 'scare', person: q, X: q.X, Z: q.Z, f: q.f, who: q.who }); } } if (q.hop > 0) q.hop = Math.max(0, q.hop - dt); if (q.wave > 0) { q.wave = Math.max(0, q.wave - dt); const u = Math.min(1, (2.6 - q.wave) * 4, q.wave * 4); return u < 1 ? u : 1.5 + .5 * Math.sin(this.time.value * 11); } return -1;
   }
   stay(p, dt, bell, eye) {
+    const arcadeVisible=this.city.arcade?.update(eye);
     this.pairs.length = 0;
     const T = this.time.value, I = Math.floor(eye.x / 60), J = Math.floor(eye.z / 60); this.waved = Math.max(0, (this.waved || 0) - dt); this.scared = (this.scared || 0) - dt; this.cafe=null; this.around = 0; this.groupX = this.groupZ = 0;
     for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) for (const q of this.cell.get(i * 4096 + j) || NONE) {
       if (q.shop) errand(q,this.hour ?? 16,T,dt,this);
+      else if(q.inside) q.here=arcadeVisible && isTrading(trades[q.inside],this.hour ?? 16);
       else if(q.market) q.here=this.hour>6 && this.hour<20 && !(q.sale?.walker && q===q.sale.buyer);
       else if (q.here === undefined || Math.hypot(q.x - eye.x, q.z - eye.z) > 34) { if (q.mood === undefined) { const s = this.city.nearestStreet(q.x, q.z, () => true, 40); q.mood = s ? s.edge.mood : 1; } q.here = q.terrace ? this.hour > 10 && this.hour < 23 : q.cinema ? this.hour > 11 && this.hour < 23 : q.vendor ? true : q.guard ? this.hour > 6.5 && this.hour < 23.5 : q.wake < awake(q.mood, this.hour ?? 16) * (q.sits ? q.mood ? 1.25 : .5 : q.mood ? .95 : .16); } if (!q.here) { q.X = 1e6; continue; }
       const dx = q.X - p.x, dz = q.Z - p.z, d = Math.hypot(dx, dz); if (d < 20) {
@@ -381,6 +400,14 @@ export class Life {
       if(q.sits) q.drink=(q.drink||0)+Math.max(-dt*1.95,Math.min(dt*1.95,sip-(q.drink||0)));
       let pose=q.sits ? 6+q.drink : q.phone ? 8 :
         3+Math.max(0,Math.sin(clock*.36))*(1+.85*Math.sin(clock*2.15));
+      if(q.inside===4) {
+        // Check the stack, then turn back to the pavement. Stop turning
+        // while watching someone ringing the bell.
+        const sorting=q.notice>0 || q.wave>0 ? 0 : Math.max(0,Math.sin(clock*.49));
+        q.yaw=this.city.arcade.seller.yaw-.52*sorting;
+        q.chest=.17*sorting;
+        pose=3.12+sorting*(.87+.28*Math.sin(clock*2.7));
+      }
       if (q.vendor && d < 8) pose=3.45+.32*Math.sin(clock*2.15);
       if (q.shop) {
         if (q.walking) pose = -1;
@@ -396,7 +423,8 @@ export class Life {
       if(q.sale)pose=fruitPose(q,pose,T);
       if(q.listener>0) q.listener-=dt;
       if(q.talking>0) q.talking-=dt;
-      this.show(q,eye,q.yaw,w>=0?w:pose,q.sits ? .03 : q.hop ? Math.sin(q.hop/.45*Math.PI)*.16 : 0);
+      this.show(q,eye,q.yaw,w>=0?w:pose,q.sits ? .03 : q.inside ? .028 : q.hop ? Math.sin(q.hop/.45*Math.PI)*.16 : 0);
+      if(q.inside===5)this.city.arcade.sip(q,this.cast[q.who] || this.cast[+!!q.f]);
     }
     const sale=this.oranges;
     if(sale && sale.at<=T) {

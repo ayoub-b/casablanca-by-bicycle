@@ -34,6 +34,16 @@ console.log('Planted shoe drift below 8 mm during 24, 30, 60 and 120 Hz pavement
 const groups={x:.1,z:0,yaw:0,ox:0,oz:0,companion:{X:.74,Z:0,here:true}};
 giveWay(groups,{x:0,z:5,yaw:0,v:5},1/60,5,{clearance:()=>1});
 assert.ok(!groups.step);
+for(const v of [0,.16,.39]) {
+  const bike={x:0,z:0,yaw:0,v};
+  const q={x:.22,z:-.84,yaw:0,size:1,ox:0,oz:0};
+  for(let i=0;i<60;i++)giveWay(q,bike,1/60,1,{clearance:()=>1});
+  assert.ok(q.x+q.ox>.75 && !q.step);
+  const seated={...q,sits:true,ox:0,oz:0};
+  giveWay(seated,bike,1/60,1,{clearance:()=>1});
+  assert.ok(!seated.step);
+}
+console.log('Pavement groups leave space for the basket at a stop and a crawl');
 const rider={x:2,z:0};
 for(const hz of [30,60]) {
   const q={X:0,Z:0,wake:.6,partner:{X:1,Z:-2,here:true},yaw:0};

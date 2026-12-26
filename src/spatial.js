@@ -90,7 +90,8 @@ export function obstructed(city, rider, dx, dz) {
   if (!city || !rider) return false;
   const n = Math.ceil(Math.hypot(dx, dz) / 1.5);
   for (let i = 1; i < n; i++) {
-    if (city.roof(rider.x + dx * i / n, rider.z + dz * i / n) > 1.6) return true;
+    const x=rider.x+dx*i/n, z=rider.z+dz*i/n;
+    if (city.roof(x,z)>1.6 && !city.arcade?.contains(x,z)) return true;
   }
   return false;
 }
