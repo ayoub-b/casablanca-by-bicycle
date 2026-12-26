@@ -37,6 +37,7 @@ import { UI } from './ui.js';
 import { PLACES, W } from './words.js';
 import { streetHorizon, Flat, Scatter, release, rest, near, grab, batch, early } from './kit.js';
 import { waiting, stream, later, bitmap, fill } from './surface.js';
+import { rgbe } from './radiance.js';
 import { Post, Probe } from './post.js';
 import { buildSigns } from './signs.js';
 import { Play } from './play.js';
@@ -433,8 +434,8 @@ const auto0 = () => THRIFT ? 2 - THRIFT : PHONE ? 2 : 4;
 function quality() { const q = set.quality; stepAt = q === 'low' ? 1 : q === 'high' ? 6 : auto0(); useStep(); }
 function useStep() { [level, ratio] = STEPS[stepAt]; apply(); }
 function apply() {
-  G.probe.wetRoads(G.sky.env.texture,level>1 && set.rain);
-  G.drops.density(level); const { renderer, sky, post, scatters, life } = G; renderer.setPixelRatio(pixelRatio(ratio)); const px = [1024, 1024, 2048, 4096][level]; const radius = [60,85,85,120][level]; if (px !== G.px || sky.r!==radius) { G.px = px; sky.shadowSize(px,radius); renderer.shadowMap.needsUpdate = true; } post.samples([0, 2, 4, 4][level]); post.full = level > 1; { const O = post.mOut, on = level > 1 && !calm; const key = (on ? 2 : 0) + (level ? 1 : 0); if (O.key !== key) { O.key = key; O.defines = { ...(on ? { BLUR: '' } : {}), ...(level ? { SHARP: '' } : {}) }; O.needsUpdate = true; } } post.glow = level > 0; for (const [o, need] of G.casts) o.castShadow = level >= need;
+  G.probe.wetRoads(G.sky.env.texture,level>0 && set.rain);
+  G.drops.density(level); const { renderer, sky, post, scatters, life } = G; renderer.setPixelRatio(pixelRatio(ratio)); const px = [1024, 1024, 2048, 4096][level]; const radius = [60,85,85,120][level]; if (px !== G.px || sky.r!==radius) { G.px = px; sky.shadowSize(px,radius); renderer.shadowMap.needsUpdate = true; } post.quality(level,THRIFT); { const O = post.mOut, on = level > 0 && !calm; const key = (on ? 2 : 0) + (level ? 1 : 0); if (O.key !== key) { O.key = key; O.defines = { ...(on ? { BLUR: '' } : {}), ...(level ? { SHARP: '' } : {}) }; O.needsUpdate = true; } } post.glow = level > 0; for (const [o, need] of G.casts) o.castShadow = level >= need;
   const k = level === 1 && ratio > 1.4 ? .8 : [.4, .6, 1, 1.25][level]; life.near = (PHONE ? 28 : 33) * k; life.fine = k; if (k !== Scatter.reach) { Scatter.reach = k; tidy[0] = 1e9; // Initial warm-up is off the clock. In play, keep the old meshes until
     // the regular rolling update reaches them, even on a stationary camera.
     if (!window.ride) {
@@ -477,8 +478,8 @@ function fit() { const { renderer, cam } = G; renderer.setSize(innerWidth, inner
 function lens(z) { const { cam } = G, tall = cam.aspect < 1, own = mode === 'title' || (set.cam === 'first' && !G.bike.impact?.fall) || stops?.seated; cam.fov = (own ? tall ? 82 : 66 : tall ? 62 : 42) + z; cam.updateProjectionMatrix(); G.half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect); G.lens = own + '' + z; }
 /** The sun's shadows are redrawn every other frame, every third on small machines. */
 const paintAll = () => { const { renderer, scene, cam, post, sky } = G; if (--shadowTick < 0) { shadowTick = level ? 1 : 2; renderer.shadowMap.needsUpdate = true; } { const o = post.mOut.uniforms, own = set.cam === 'first' || stops?.seated; o.uShut.value = snap ? 0 : .5; o.uMe.value.set(G.bike.x, own ? 1 : .95, G.bike.z); }
-  G.ground.mirror.render(renderer,scene,cam,level>1 && set.rain && mode!=='title');
-  post.render(scene, cam, sky); };
+  G.ground.mirror.render(renderer,scene,cam,level>0 && set.rain && mode!=='title');
+  post.render(scene, cam, sky, G.life); };
 const lights = () => { G.props.light(); G.marks.update(); };
 
 const eye = new THREE.Vector3(), look = new THREE.Vector3(), cp = new THREE.Vector3(), cl = new THREE.Vector3(); let swing = 0, pull = 0, camYaw = 0, orbit = 0, idle = 0, up = 0, zoom = 0;
@@ -581,7 +582,7 @@ function step(dt, now, catchUp = false) {
   if (open && mode !== 'title' && !still) return;
   if ((slowTick -= dt) <= 0) { slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const q = G.city.nearestStreet(b.x, b.z, e => e.kind <= 6, 30); const u0 = under; under = !q || q.d > q.edge.w / 2 + (q.edge.side || 0) + .4 ? (Math.hypot(b.x + 1150, b.z + 1300) < 260 || Math.hypot(b.x - 95, b.z - 385) < 90 ? 'paving' : 'dirt') : q.d > q.edge.w / 2 || q.edge.kind === 6 ? 'paving' : q.edge.kind === 5 || q.edge.w < 4.6 ? 'setts' : 'asphalt'; if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; G.coast.near(b.x, b.z, 400, p => { coast = Math.min(coast, Math.hypot(p[0] - b.x, p[1] - b.z)); }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
   G.ground.focus(b.x,b.z);
-  camera(dt, now); if (!open && mode !== 'title' && level > 1) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
+  camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
     beamBlockers(b,life.cast);
     // A single deadline covers façade construction, culling and instance uploads.
     // Always advance at least one group to avoid starving a slow device.
@@ -645,10 +646,12 @@ async function b0(wait) {
 let broken = 0; // the graphics card gave up on us
 async function boot() {
   if (falls > 2) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; } addEventListener('pagehide', () => broken || left()); mark('0%');
-  const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0); const ways = grab('data/walks.json').then(r => r.json()); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 4094863)); }
+  const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
+  const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
+  const ways = grab('data/walks.json').then(r => r.json()); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
   const wait = f => { ui.progress(f); mark(Math.round(f * 1000) / 10 + '%'); return new Promise(r => setTimeout(r, 20)); }; await wait(.45); const city = new City(JSON.parse(await new Blob(parts).text())); city.walks = new Walks(await ways); await wait(.55);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.enabled = THRIFT < 2; renderer.shadowMap.autoUpdate = false; const anew = () => { if (!broken) return; broken = 2; if (G) keep(); location.reload(); }; canvas.addEventListener('webglcontextlost', () => { broken = 1; setTimeout(anew, 4000); }); canvas.addEventListener('webglcontextrestored', anew);
-  await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer);
+  await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer, await panorama);
   for (const m of PLACES) { const s = city.nearestStreet(m.x, m.z, e => e.kind <= 5 || e.kind === 6); if (s && (city.clearance(m.x, m.z, 1) < 1 || city.inSea(m.x, m.z))) { m.x = s.x; m.z = s.z; } }
   await Promise.all(['700 40px Alexandria', '52px Lalezar'].map(f => document.fonts.load(f, 'Aé مخ'))).catch(() => {});
   batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); malls(scene,city); await wait(.88);
@@ -671,21 +674,21 @@ async function boot() {
   sky.setHour(hour, true);
   if (set.rain) { cam.far = scene.fog.far; cam.updateProjectionMatrix(); }
   play = new Play({ G, save, set, ui, cup, audio, feedback, impact: () => run?.hit(), reached, T, keep, coast: () => coast }); play.setup(); stops = play.stops = new Stops({ G, save, set, ui, audio, T, play, gaze, keep, calm, cafes: detail.cafes });
-  if (sky.lite) { G.probe.rt.setSize(128,128); G.probe.one.setSize(128,128); }
+  if (sky.lite) { G.probe.pause=8; for(const face of G.probe.cam.children){face.far=185;face.updateProjectionMatrix();} G.probe.rt.setSize(128,128); G.probe.one.setSize(128,128); }
   // Let wet asphalt and polished stone share the vehicle probe. Keep the
   // sky lighting on dry roads and on devices that skip local reflections.
   G.probe.ground=ground.surfaces;
   // The planar rain pass also sees traffic. Keep these out of the slowly
   // refreshed cubemap so a passing taxi never leaves a frozen reflection.
-  if(!PHONE) {
+  {
     for(const fleet of Object.values(life.fleet))
       for(const m of fleet.slice(0,2))m.layers.enable(2);
     for(const s of props.scatters)if(s.min<70 && s.mesh.material.userData?.u)s.mesh.layers.enable(2);
   }
   sky.onEnvironment = env => {
     const probe = G.probe;
-    probe.wetRoads(env,level>1 && set.rain);
-    if (level<2 || !probe.env || probe.rain !== set.rain) {
+    probe.wetRoads(env,level>0 && set.rain);
+    if (level<1 || !probe.env || probe.rain !== set.rain) {
       for (const m of probe.users) m.envMap = env;
       probe.side = -1;
       probe.at = null;

@@ -11,9 +11,11 @@ const reflected=`
     float mask=(1.-smoothstep(.425,.5,edge))*(1.-smoothstep(38.,80.,clip.w));
     if(mask>0.){
       float slope=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-      float fresnel=.025+.92*pow(1.-slope,5.);
-      float film=mix(.43,1.,waterDepth);
-      float lod=mix(2.42,.34,waterDepth)+.15*log2(1.+max(0.,clip.w));
+      // Air/water Fresnel, accounting for the steeper grazing angle
+      // at a rippled surface through its perturbed normal.
+      float fresnel=.0204+.9796*pow(1.-slope,5.);
+      float film=mix(.68,1.,waterDepth);
+      float lod=mix(1.65,.18,waterDepth)+.15*log2(1.+max(0.,clip.w));
       vec2 distortion=gBump*vec2(.055,.108);
       vec3 reflection=textureLod(tWet,uv+distortion,lod).rgb;
       float amount=mask*film*fresnel;
@@ -27,7 +29,7 @@ export class WetMirror {
     this.dir=new THREE.Vector3();
     this.view=new THREE.Matrix4();
     this.uniforms={uMirror:{value:0},tWet:{value:null},uWetVP:{value:this.view}};
-    if(PHONE)return;
+    this.lastEye=new THREE.Vector3();this.forward=new THREE.Vector3();
     for(const m of surfaces){
       const compile=m.onBeforeCompile, key=m.customProgramCacheKey();
       m.customProgramCacheKey=()=>key+'-wet';
@@ -44,12 +46,19 @@ export class WetMirror {
   render(renderer,scene,camera,enabled) {
     const u=this.uniforms;
     u.uMirror.value=0;
-    if(PHONE || !enabled || camera.position.y>5) {
+    if(!enabled || camera.position.y>5) {
       if(this.rt){this.rt.dispose();this.rt=null;u.tWet.value=null;}
       return;
     }
-    const w=Math.min(640,Math.ceil(renderer.domElement.width*.5));
-    const h=Math.min(640,Math.ceil(renderer.domElement.height*.5));
+    const scale=Math.min(.5,(PHONE?360:640)/Math.max(renderer.domElement.width,renderer.domElement.height));
+    const w=Math.ceil(renderer.domElement.width*scale),h=Math.ceil(renderer.domElement.height*scale);
+    camera.getWorldDirection(this.dir);
+    if(PHONE && this.rt?.width===w && this.rt.height===h && this.hold-->0 &&
+       this.lastEye.distanceToSquared(camera.position)<.64 && this.forward.dot(this.dir)>.995) {
+      u.uMirror.value=1;
+      return;
+    }
+    this.hold=2;this.lastEye.copy(camera.position);this.forward.copy(this.dir);
     if(!this.rt){
       this.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,
         generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});

@@ -1,3 +1,4 @@
+import { finishes } from './finish.js';
 import { headlamp } from './headlamp.js';
 // The sky visibility and two diffuse bounces from façades and ground are independent.
 // Both are sampled in world space, including on passing traffic and people.
@@ -19,6 +20,7 @@ function field(image,red=false) {
 
 export async function skyLight() {
   headlamp(THREE);
+  finishes(THREE);
   const [sky,walls]=await Promise.all([
     bitmap('sky.webp',false),
     THRIFT ? null : bitmap('daylight.webp',false).catch(()=>null)
@@ -49,13 +51,13 @@ export async function skyLight() {
       // A wall that receives sun faces away from the solar azimuth.
       // Let the reflected field reach the shaded side of passing objects.
       float facing=1.-.56*dot(sun.xz,n.xz)-.13*n.y;
-      return .22*mix(a*a,b*b,time)*facing;
+      return .198*mix(a*a,b*b,time)*facing;
     }`;
   const ambient='vec3(.34,.295,.245)*(1.-v)*(.35+.65*v)*(.75-.25*nw.y)';
   C.lights_fragment_end = `
     #if defined(RE_IndirectDiffuse)
       {vec3 pw=-vViewPosition*mat3(viewMatrix)+cameraPosition,nw=geometryNormal*mat3(viewMatrix);float v=skySeen(pw,nw);
-      irradiance*=v;
+      irradiance*=mix(.14,1.,v*mix(1.,v,.75));
       #if NUM_DIR_LIGHTS>0
         vec3 fill=${ambient};
         ${bounce?`

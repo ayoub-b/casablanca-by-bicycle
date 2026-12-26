@@ -278,3 +278,27 @@ convert scratch/sky.pgm -define webp:lossless=true assets/sky.webp
 node scripts/daylight.mjs
 node scripts/check-south.mjs
 ```
+
+### Lighting and motion
+
+The local Radiance environment is [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)
+by Poly Haven (CC0, 1K). This is a lighting reference, photographed outside Morocco.
+The sky shader aligns it with the moving sun and feeds a prefiltered environment shared by the ride.
+The procedural sky also works if the HDR file cannot be loaded.
+
+PBR surfaces use authored normals and roughness where available, with a shared detail texture
+for untextured finishes. Local reflection probes update one face at a time. Wet ground also
+uses a mirrored view, updated less often on phones. These are real-time approximations.
+The film curve follows AgX. The temporal pass reprojects the camera per pixel, estimates
+independent object motion from actor positions, rejects disocclusions and resets on camera cuts.
+Shutter blur respects reduced motion. Low quality keeps sky lighting, materials, atmospheric
+depth, ground contact decals and the colour transform, with expensive passes switched off.
+
+Run `node scripts/check-optics.mjs` for the HDR, texture and motion checks.
+For the same views on two revisions, make a clean worktree for the older version, then run
+these from the new version with Playwright available. CHROMIUM_PATH may point to a local Chromium.
+
+```sh
+RIDE_ROOT=/path/to/old node scripts/check-light.mjs /tmp/old market rialto ocean bread wet night
+POSES=/tmp/old SAMPLES=3 CHECK=1 node scripts/check-light.mjs /tmp/current market rialto ocean bread wet night
+```

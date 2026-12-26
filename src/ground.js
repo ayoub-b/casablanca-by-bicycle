@@ -19,11 +19,18 @@ const LOOK = {
     float edge=smoothstep(.76,1.,across);
     float wear=gn(w*.21);
     float nearRoad=1.-smoothstep(25.,105.,length(cameraPosition-vW));
-    c=mix(vec3(.05),c,.72)*2.1*(.78+.38*gn(w*.07));
+    float roughPatch=gn(w*1.14)*.45+wear*.55;
+    c=mix(vec3(.042),c,.82)*1.76*(.72+.50*gn(w*.07));
+    c*=mix(vec3(.70,.76,.83),vec3(1.11,1.08,1.02),roughPatch);
+    gBump*=1.24;
+    gRough+=.16*(roughPatch-.55);
     c*=1.-.24*smoothstep(.62,.68,wear);
     c*=1.-.16*track*(.6+wear)*nearRoad;
     c=mix(c,c*vec3(1.34,1.16,.94),edge*nearRoad);
-    gRough-=track*.14*nearRoad;
+    gRough-=track*.22*nearRoad;
+    // Ground-in rubber, dusty gutter and fine aggregate.
+    c*=1.-edge*.14*nearRoad;
+    c+=vec3(.039,.032,.019)*smoothstep(.72,.90,roughPatch)*nearRoad;
     `],
   // Continuous aggregate has no painted highlights. Form the pavers,
   // rounded edges, occasional spalls and dirty joints in physical units.
@@ -59,9 +66,9 @@ const LOOK = {
   kerb: ['plaster', 3, 'c*=vec3(.62,.59,.54)*(.85+.3*gn(w*.8));c*=1.-.35*smoothstep(.95,.98,fract(vS.x));'], line: ['asphalt', 4, 'float wear=smoothstep(.30,.62,gn(w*2.3)*.55+gn(w*9.)*.35+gn(w*.3)*.2);c=mix(c*2.,vec3(.62,.60,.55)*(.8+c*2.4),wear);'], plain: ['asphalt', 4, ''] };
 const water = `if(uRain>.5){
   float pool=depthAt(w);
-  c*=.53-.22*pool;
+  c*=.66-.30*pool;
   gRough=mix(.41*gRough+.085,.2,pool);
-  gBump*=.81-.72*pool;
+  gBump*=.67-.56*pool;
   if(pool>.02 && distance(cameraPosition,vW)<16.){
     vec2 cell=w*1.6;
     float seed=gh(floor(cell));
