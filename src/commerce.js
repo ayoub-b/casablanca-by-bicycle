@@ -1,24 +1,34 @@
 // The same trade and opening times drive the façade, lights, wares and cast.
-// Rows 0–5 are neighbourhood shop names. The last two rows are mapped venues.
+// Eight slots per trade in the sign texture, followed by the mapped venues.
 export const trades = [
   {kind:'grocer', picture:0, hours:[7,23], names:[
     ['Moulat Lhanout','مولات الحانوت'], ['Al Amal','مواد غذائية الأمل'],
-    ['Chez Driss','عند ادريس'], ['Laiterie Al Wifaq','محلبة الوفاق']]},
+    ['Chez Driss','عند ادريس'], ['Laiterie Al Wifaq','محلبة الوفاق'],
+    ['Épicerie Al Manar','بقالة المنار'], ['Chez Khadija','عند خديجة'],
+    ['Al Yousr','مواد غذائية اليسر'], ['Épicerie Rachid','بقالة رشيد']]},
   {kind:'bread', picture:1, hours:[5.5,20.5], names:[
     ['Four du quartier','فران الحومة'], ['Msemen & Harcha','مسمن وحرشة'],
-    ['Pâtisserie Nada','حلويات ندى'], ['Boulangerie Al Fajr','مخبزة الفجر']]},
+    ['Pâtisserie Nada','حلويات ندى'], ['Boulangerie Al Fajr','مخبزة الفجر'],
+    ['Four Saâda','فران السعادة'], ['Délices de Naïma','شهيوات نعيمة'],
+    ['Boulangerie Annour','مخبزة النور'], ['Four El Baraka','فران البركة']]},
   {kind:'cloth', picture:3, hours:[10,20], names:[
     ['Caftans Zineb','قفاطين زينب'], ['Broderie Al Bahia','طرز الباهية'],
-    ['Dar Lkhiyat','دار الخياط'], ['Le Fil Doré','الخيط الذهبي']]},
+    ['Dar Lkhiyat','دار الخياط'], ['Le Fil Doré','الخيط الذهبي'],
+    ['Tissus Bahia','أثواب بهية'], ['Chez Touria','عند ثريا'],
+    ['Caftans Meriem','قفاطين مريم']]},
   {kind:'phone', picture:5, hours:[10,21], names:[
     ['Réparation Jawal','إصلاح الهواتف'], ['Point Mobile','لوازم الهاتف'],
-    ['Casa Télécom','كازا تيليكوم'], ['Allô Dar','ألو دار']]},
+    ['Casa Télécom','كازا تيليكوم'], ['Allô Dar','ألو دار'],
+    ['Amine Mobile','أمين موبايل']]},
   {kind:'press', picture:7, hours:[6.5,20], names:[
     ['Kiosque du matin','كشك الصباح'], ['Librairie du coin','مكتبة الحي'],
-    ['Presse & Revues','صحف ومجلات'], ['Papeterie Al Qalam','وراقة القلم']]},
+    ['Presse & Revues','صحف ومجلات'], ['Papeterie Al Qalam','وراقة القلم'],
+    ['Librairie Ibn Rochd','مكتبة ابن رشد'], ['Kiosque Al Massae','كشك المساء']]},
   {kind:'coffee', picture:4, hours:[6,23.75], names:[
     ['Café Bab El Marsa','قهوة باب المرسى'], ['Café Les Arcades','مقهى الأقواس'],
-    ['Café L’Horloge','قهوة الساعة'], ['Café des Habitués','مقهى العشرة']]}
+    ['Café L’Horloge','قهوة الساعة'], ['Café des Habitués','مقهى العشرة'],
+    ['Café Le Patio','مقهى الفناء'], ['Café Nassim','مقهى نسيم'],
+    ['Café Al Mouja','مقهى الموجة']]}
 ];
 
 // Coordinates in metres from the Overture place list in data/places.json.
@@ -33,14 +43,56 @@ const palette = [
   ['#236348','#efe2ad'],['#984524','#ffe4b9'],['#632743','#f5d399'],
   ['#264e78','#dbf3f4'],['#135557','#fcf1d2'],['#793626','#f4e3ba']
 ];
-export const names = [...trades.flatMap(t=>t.names), ...venues].map(([fr,ar],i)=>{
-  const [ink,paper] = palette[Math.min(5,i>>2)];
+export const names = [...trades.flatMap(t=>Array.from({length:8},(_,i)=>t.names[i])), ...venues].map((entry,i)=>{
+  if(!entry) return null;
+  const [fr,ar]=entry;
+  const [ink,paper] = palette[Math.min(5,i>>3)];
   return [fr,ar,...(i%4===2 ? [paper,ink] : [ink,paper])];
 });
 export const isTrading = (trade,h) => h>=trade.hours[0] && h<trade.hours[1];
 export const atShop = (shop,side,out) => [
   shop.x+shop.dx*side+shop.dz*out, shop.z+shop.dz*side-shop.dx*out
 ];
+
+// Allocate sign variants before the wall buffers go to the GPU. Among shops of
+// the same trade, choose the most constrained location first. Ties follow map
+// order. Streaming, time of day and draw distance never affect the result.
+export function assignSigns(stores) {
+  const shops = stores.filter(s=>!s.mapped);
+  const links = shops.map(()=>[]);
+  for(let i=0;i<shops.length;i++) {
+    const a=shops[i];
+    for(let j=0;j<i;j++) {
+      const b=shops[j];
+      if(a.type!==b.type || Math.abs(a.x-b.x)>=100) continue;
+      const d2=(a.x-b.x)**2+(a.z-b.z)**2;
+      if(d2>=10000) continue;
+      // In a denser future block, prefer repeating the most distant name.
+      const cost=1+10000/Math.max(.01,d2);
+      links[i].push([j,cost]);
+      links[j].push([i,cost]);
+    }
+  }
+  const scores=Int32Array.from(links,row=>row.length);
+  const seen=new Uint8Array(shops.length), costs=new Float64Array(8);
+  for(let left=shops.length;left;left--) {
+    let i=-1;
+    for(let j=0;j<shops.length;j++) if(scores[j]>=0 && (i<0 || scores[j]>scores[i])) i=j;
+    const shop=shops[i], count=trades[shop.type].names.length;
+    costs.fill(0);
+    for(const [j,cost] of links[i]) if(scores[j]<0) costs[shops[j].index%8]+=cost;
+    // Keep an existing name if available, then use the original four first.
+    let best=Math.floor(shop.seed/11)%4;
+    for(let k=0;k<count;k++) if(costs[k]<costs[best]) best=k;
+    shop.index=shop.type*8+best;
+    shop.name=names[shop.index][0];
+    scores[i]=-1;
+    for(const [j] of links[i]) if(scores[j]>=0 && !(seen[j] & (1<<best))) {
+      seen[j]|=1<<best;
+      scores[j]+=shops.length;
+    }
+  }
+}
 
 export class ShoppingStreets {
   stores = [];
@@ -73,10 +125,10 @@ export class ShoppingStreets {
     // Cloth, groceries and bread in the medina. More kiosks and cafés along the tram.
     const mix=z< -195 ? [0,1,2,2,0,1,5,3,4] : [1,5,3,4,0,5,2,4,0];
     const type=named>=0 ? 5 : mix[seed%mix.length];
-    const index=named>=0 ? 24+named : type*4+(Math.floor(seed/11)%4);
+    const index=named>=0 ? trades.length*8+named : type*8+(Math.floor(seed/11)%4);
     if (named>=0) this.named.add(named);
     this.occupied.add(cell);
-    const shop={x,z,dx,dz,bay,width,type,index,seed,yaw:Math.atan2(dz,dx),name:names[index][0]};
+    const shop={x,z,dx,dz,bay,width,type,index,mapped:named>=0,seed,yaw:Math.atan2(dz,dx),name:names[index][0]};
     const [u,v]=atShop(shop,0,.62);
     const [a,bz]=atShop(shop,-.9,.61), [e,f]=atShop(shop,.9,.61);
     shop.display=city.clearance(u,v,.52)>.46 && city.clearance(a,bz,.46)>.4 &&

@@ -6,7 +6,7 @@ import { seeded } from './city.js';
 import { Shape, Scatter, paint, Pack, Store, due, rest, models, batch, release } from './kit.js';
 import { picture } from './surface.js';
 import { PHONE } from './device.js';
-import { ShoppingStreets, names, trades } from './commerce.js';
+import { ShoppingStreets, names, trades, assignSigns } from './commerce.js';
 import { displays } from './wares.js';
 import { open } from './mood.js';
 import { villa, tone as limeOf } from './villas.js';
@@ -25,15 +25,17 @@ const SIGNS = [['Épicerie Al Baraka', 'بقالة البركة', '#1f6b3a', '#f
   ['Téléboutique', 'مخدع هاتفي', '#1d62b5', '#fff'], ['Info Phone', 'هواتف وإكسسوار', '#f2f2f0', '#c42a1c'], ['Réparation GSM', 'إصلاح الهواتف', '#262a30', '#7fd0ff'], ['Cyber Espace', 'سيبر', '#3b2a7a', '#fff'],
   ['Droguerie Hassan', 'عقاقير حسن', '#d9b13a', '#2a2210'], ['Quincaillerie', 'خردوات', '#8c2a1c', '#fff'], ['Droguerie Moderne', 'عقاقير', '#e9e2d0', '#8c2a1c'], ['Électricité', 'كهرباء', '#24508a', '#ffe27a'],
   ['Librairie Al Oumma', 'مكتبة الأمة', '#1f4d3a', '#f2e6c4'], ['Papeterie', 'وراقة', '#f0ead9', '#23426b'], ['Presse et Tabac', 'صحف وتبغ', '#7a1f1f', '#fff'], ['Librairie des Écoles', 'مكتبة المدارس', '#28527a', '#fff']];
+const signRows = (SIGNS.length+names.length)/4;
 function signs() {
-  const c = document.createElement('canvas'); const k = PHONE ? .375 : .75; c.width = c.height = 2048 * k; const g = c.getContext('2d'); g.scale(k, k); g.textAlign = 'center'; g.textBaseline = 'middle';
-  SIGNS.concat(names).forEach(([fr, ar, bg, fg], i) => { const x = i % 4 * 512, y = (i >> 2) * 128, kind = i >> 2; g.save(); g.beginPath(); g.rect(x, y, 512, 128); g.clip(); g.fillStyle = bg; g.fillRect(x, y, 512, 128); const q = g.createLinearGradient(0, y, 0, y + 128); q.addColorStop(0, 'rgba(255,255,255,.14)'); q.addColorStop(1, 'rgba(0,0,0,.20)'); g.fillStyle = q; g.fillRect(x, y, 512, 128); g.strokeStyle = fg; g.globalAlpha = .5; g.lineWidth = 3; g.strokeRect(x + 9, y + 9, 494, 110); g.globalAlpha = 1; g.fillStyle = fg;
+  const c = document.createElement('canvas'); const k = PHONE ? .375 : .75; c.width = 2048 * k; c.height = signRows*128*k; const g = c.getContext('2d'); g.scale(k, k); g.textAlign = 'center'; g.textBaseline = 'middle';
+  SIGNS.concat(names).forEach((entry, i) => { if (!entry) return; const [fr, ar, bg, fg]=entry; const x = i % 4 * 512, y = (i >> 2) * 128, kind = i >> 2; g.save(); g.beginPath(); g.rect(x, y, 512, 128); g.clip(); g.fillStyle = bg; g.fillRect(x, y, 512, 128); const q = g.createLinearGradient(0, y, 0, y + 128); q.addColorStop(0, 'rgba(255,255,255,.14)'); q.addColorStop(1, 'rgba(0,0,0,.20)'); g.fillStyle = q; g.fillRect(x, y, 512, 128); g.strokeStyle = fg; g.globalAlpha = .5; g.lineWidth = 3; g.strokeRect(x + 9, y + 9, 494, 110); g.globalAlpha = 1; g.fillStyle = fg;
     const cross = kind === 2 && i % 4 !== 2, w = cross ? 390 : 470, cx = x + (cross ? 296 : 256); if (cross) { g.fillRect(x + 48, y + 34, 22, 62); g.fillRect(x + 28, y + 54, 62, 22); } g.font = (i % 3 ? '700' : '800') + ' 42px Alexandria,Arial'; g.fillText(fr, cx, y + 90, w); g.font = (i % 2 ? '700 46px Alexandria' : '52px Lalezar') + ',Arial'; g.direction = 'rtl'; g.fillText(ar, cx, y + 42, w);
     g.globalAlpha = .10; g.fillStyle = '#3a2c1c'; for (let k = 0; k < 26; k++) g.fillRect(x + (k * 197 + i * 61) % 512, y, 2 + k % 7, 20 + (k * 53) % 108); g.restore(); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 const FRAG = `
+const float signHeight=1./${signRows.toFixed(1)};
 varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;uniform float uNight,uDay,uOpen,uLate,uTrading[6];uniform vec3 uSun;uniform sampler2D tPeel,tPlaster,tPn,tShop,tSign;
 float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 // Each run of eight adjacent bays gets eight different trades, in a facade-specific order.
@@ -221,7 +223,7 @@ void facade(inout vec3 c){
             ro=.74;
           }else{
             vec2 signUV=vec2((cw*.5-.16-ex)/(cw-.32),(e.y-2.62)/.63);
-            vec3 signInk=pic(tSign,signUV,vec4(va*.25,1.-(kd+1.)*.0625,.25,.0625),vec2(1./cw,1.6));
+            vec3 signInk=pic(tSign,signUV,vec4(va*.25,1.-(kd+1.)*signHeight,.25,signHeight),vec2(1./cw,1.6));
             float board=bx(e.y,2.61,3.26,wv)*in1;
             o=mix(base*.44,signInk,board);
             em+=o*board*(.20+uNight*(r2>uOpen+.06?.05:.70));
@@ -248,7 +250,7 @@ void facade(inout vec3 c){
     else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
       float row=kd;
       if(counter){
-        float kind=min(5.,floor(business*.25));
+        float kind=min(5.,floor(business*.125));
         kd=kind<.5?0.:kind<1.5?1.:kind<2.5?3.:kind<3.5?5.:kind<4.5?7.:4.;
         row=8.+floor(business*.25);
         va=mod(business,4.);
@@ -275,7 +277,7 @@ void facade(inout vec3 c){
         q=mix(q,mix(tile,paintOf(fract(sd*8.)),smoothstep(.88,.9,y)),trim*.88);
         q=mix(q,vec3(.74,.58,.29),trim*bx(y,.86,.89,wv));
       }
-      if(sg>0.){vec2 s=vec2((b.z-x)/(b.z-b.x),(y-g+1.12)/.70);vec3 sc=pic(tSign,s,vec4(va*.25,1.-(row+1.)*.0625,.25,.0625),vec2(1./(b.z-b.x),1.4));float rim=max(bx(abs(x),b.z-.045,b.z,w),bx(abs(y-g+.77),.307,.35,wv));
+      if(sg>0.){vec2 s=vec2((b.z-x)/(b.z-b.x),(y-g+1.12)/.70);vec3 sc=pic(tSign,s,vec4(va*.25,1.-(row+1.)*signHeight,.25,signHeight),vec2(1./(b.z-b.x),1.4));float rim=max(bx(abs(x),b.z-.045,b.z,w),bx(abs(y-g+.77),.307,.35,wv));
         sc=mix(sc,vec3(.84,.71,.46),rim*.78);
         q=mix(q,sc*.85,sg);if(sg>.5){facN=vec3(0.,0.,1.);ro=.4;}em+=sc*sg*uNight*(shut?.05:.75);}
       q*=1.-.5*bx(x,b.x,b.z,w)*bx(y,g-1.25-.1,g-1.12,wv);q*=1.-.35*bx(x,b.x,b.z,w)*bx(y,g-.42,g-.2,wv);}
@@ -317,7 +319,7 @@ void facade(inout vec3 c){
 }`;
 
 export async function buildBuildings(scene, city, sky, told = () => 0) {
-  const aprons=[];
+  const aprons=[], signWalls=[];
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
   mat.onBeforeCompile = s => {
@@ -372,13 +374,15 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (low > 2.5) { wall(t, x1, z1, x2, z2, low, H + par, H + .5, b.seed, 6, col); if (!fine && H - low > 6 && len > 7) blind.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, dx: (x2 - x1) / len, dz: (z2 - z1) / len, len, low, H }); continue; } // a party wall: blind
         const n = b.style >= 0 && b.style < 4 && b.style !== 3 ? bays(b.style, len) : 0;
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
-        wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style+(counter ? 16*(counter.index+1) : 0), col);
+        wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
         if (n < 1 || ri) continue;
         if(!fine)aprons.push(threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter));
         if (counter) {
-          const color = names[counter.index][counter.index%4===2 ? 3 : 2];
-          awn.push({x:counter.x,z:counter.z,y:GROUND[b.style]-1.13,yaw:counter.yaw,
-            s:counter.width-.36,sy:b.style===0?.68:1,sz:.82,color:new THREE.Color(color)});
+          // Store the tile and offset. Its vertex array can grow during the build.
+          const canopy={x:counter.x,z:counter.z,y:GROUND[b.style]-1.13,yaw:counter.yaw,
+            s:counter.width-.36,sy:b.style===0?.68:1,sz:.82};
+          awn.push(canopy);
+          signWalls.push({counter,canopy,t,start:t.n-4});
         }
         if (H > 7 && (b.style === 1 || b.style === 2) && len > 2) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len, ox = uz, oz = -ux; ledge(t, x1, z1, x2, z2, ox, oz, H + .05, .30, b.style === 1 ? .32 : .42, b.seed, col); if (b.style === 1) { const k = Math.max(1, Math.round(len / 2)), tc = tone(col), yaw = Math.atan2(ox, -oz); for (let i = 0; i < k; i++) { const f = (i + .5) / k, q = { x: x1 + (x2 - x1) * f, z: z1 + (z2 - z1) * f, yaw, s: len / k / 2, sy: 1, sz: 1, color: tc }; set('cornice', { ...q, y: H - .36 }); set('frieze', { ...q, y: GROUND[1] - .46 }); } ledge(t, x1, z1, x2, z2, ox, oz, GROUND[1] - .16, .18, .12, b.seed, col); if (H > 14) ledge(t, x1, z1, x2, z2, ox, oz, H - 3.3, .14, .16, b.seed, col); } }
         const cw = len / n, dx = (x2 - x1) / len, dz = (z2 - z1) / len, nx = dz, nz = -dx, yaw = Math.atan2(nx, -nz);
@@ -414,6 +418,13 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const fence = (t, w) => { const h = w.tall, p = w.pts, c = TOOLS.colour(limeOf(w.seed)); let u = 0; for (let i = 2; i < p.length; i += 2) { const x = p[i - 2], z = p[i - 1], X = p[i], Z = p[i + 1], l = Math.hypot(X - x, Z - z); if (l < .05) continue; const nx = (Z - z) / l * .11, nz = -(X - x) / l * .11; if (fine) { for (const s of [1, -1]) { const a = [x + nx * s * 1.5, z + nz * s * 1.5], b = [X + nx * s * 1.5, Z + nz * s * 1.5]; flat4(fine, s > 0 ? [a[0], h, a[1], b[0], h, b[1], b[0], h + .09, b[1], a[0], h + .09, a[1]] : [b[0], h, b[1], a[0], h, a[1], a[0], h + .09, a[1], b[0], h + .09, b[1]], [nx * 9 * s, 0, nz * 9 * s], 0, w.seed, c); } flat4(fine, [x + nx * 1.5, h + .09, z + nz * 1.5, X + nx * 1.5, h + .09, Z + nz * 1.5, X - nx * 1.5, h + .09, Z - nz * 1.5, x - nx * 1.5, h + .09, z - nz * 1.5], [0, 1, 0], 0, w.seed, c); } else { wall(t, x + nx, z + nz, X + nx, Z + nz, 0, h, h, w.seed, 10, c, u, l); wall(t, X - nx, Z - nz, x - nx, z - nz, 0, h, h, w.seed, 10, c, u, l); t.room(4, 6); for (const [a, b] of [[x + nx, z + nz], [X + nx, Z + nz], [X - nx, Z - nz], [x - nx, z - nz]]) put(t, a, h, b, 0, 1, 0, c, 0, h, h, w.seed, 8, 1); t.quad(); } u += l; } };
   for (const w of city.walls) if (w.seed !== undefined && !w.gate) { tileAt(w.pts[0], w.pts[1]).homes.push(w); fence(lowAt(w.pts[0], w.pts[1]), w); }
   let done = 0; for (const b of city.buildings) { done++; if (due()) { told(done / city.buildings.length); await rest(); } if (!b.skip && !b.bare) house(b); }
+  assignSigns(streets.stores);
+  for(const {counter,canopy,t,start} of signWalls) {
+    const index=counter.index;
+    canopy.color=new THREE.Color(names[index][index%4===2 ? 3 : 2]);
+    for(let i=start;i<start+4;i++) t.more[1].a[i*4+2]+=16*(index+1);
+  }
+  signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
   const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.userData.reach = reach || 3600; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }

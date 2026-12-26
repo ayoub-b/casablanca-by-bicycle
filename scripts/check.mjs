@@ -296,9 +296,14 @@ const jobs = {
       const {city,bike}=ride.G, shops=city.shops;
       const cafe=shopView(city,'shops')?.arrival, bakery=shopView(city,'bakery')?.arrival;
       const links=!!(bakery && cafe && Math.hypot(bike.x-cafe.x,bike.z-cafe.z)<.1);
-      return {links,shops:shops.length, named:shops.filter(s=>s.index>=24).map(s=>s.name),
+      return {links,shops:shops.length, named:shops.filter(s=>s.mapped).map(s=>s.name),
+        unique:new Set(shops.map(s=>s.name)).size,
+        repeats:shops.filter(a=>shops.some(b=>a!==b && a.name===b.name && Math.hypot(a.x-b.x,a.z-b.z)<100)).length,
+        wrongTrade:shops.filter(s=>Math.min(5,s.index>>3)!==s.type).length,
         counters:shops.filter(s=>s.display).length,active:shops.filter(s=>s.staff).length,paths:shops.filter(s=>s.staff?.exit).length};
     });
+    ok('shop signs match trades and have no namesakes within 100 m',
+      coverage.shops===980 && coverage.named.length===5 && coverage.unique===46 && !coverage.wrongTrade && !coverage.repeats, JSON.stringify(coverage));
     ok('street shops on the corridor', coverage.links && coverage.shops>100 && coverage.counters>60 && coverage.named.length>=3 && coverage.active===220 && coverage.paths===coverage.active,JSON.stringify(coverage));
     const order=await p.evaluate(async()=>{
       const {play,step,G}=ride, street=play.h.audio.street;
