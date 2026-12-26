@@ -189,21 +189,39 @@ function marketGate(g,mesh,painted,clock,name,lit) {
   shape.cyl(.72,.72,.24,32,{at:[0,11.02,-32.41],rot:[pi/2,0,0],color:'#32484b'});
   mesh(g,new THREE.CircleGeometry(.6,32),clock,0,11.02,-32.55,pi);
   // Produce in sloping wooden trays between the tiled piers.
+  const fruit=new THREE.IcosahedronGeometry(1,0);
   for(const s of [-1,1]) for(let i=0;i<3;i++) {
-    const x=s*(14.05+i*5.62), color=['#486963','#95613b','#416277'][i];
-    shape.box(3.76,.1,1.54,{at:[x,3.34,-30.1],rot:[-.21,0,0],color});
-    box(color,3.76,.28,.09,x,3.07,-30.85);
+    const x=s*(14.05+i*5.62);
+    // Individually striped fabric and a weighted hem over each opening.
+    const canvas=['#2f695e','#983e22','#275477'][i];
+    for(let n=0;n<18;n++) {
+      const strip=n%2?'#e1cba5':canvas, u=x+(n-8.5)*.212;
+      shape.box(.212,.029,1.66,{at:[u,3.33,-30.12],rot:[-.21,0,0],color:strip});
+      box(strip,.212,.172,.037,u,3.085,-30.934);
+    }
     for(const side of [-1,1]) {
       const u=x+side*1.77;
-      shape.tube([[u,2.28,-29.47],[u,3.11,-30.78],[u,3.48,-29.44]],.038,{color:iron});
+      shape.tube([[u,2.28,-29.47],[u,3.11,-30.78],[u,3.48,-29.44]],.038,{color:iron},5,5);
     }
     for(let j=0;j<3;j++) {
-      const X=x+(j-1)*.92;
-      box(wood,.79,.78,.89,X,.44,-30.02);
-      for(const y of [.21,.51,.78]) box('#b38a58',.88,.11,.08,X,y,-30.49);
-      for(let k=0;k<12;k++) shape.ball(.127,{at:[X+(k%4-1.5)*.198,.86+(k%3)*.033,-30.24+Math.floor(k/4)*.21],
-        color:['#ac3321','#8fa43c','#ed9024'][(i+j)%3]},5);
+      const X=x+(j-1)*.92,kind=(i+j+(s<0?1:0))%3;
+      const tones=[['#b22517','#dc4824','#9d1c11'],['#638132','#a5b84b','#496221'],['#fb8819','#ea6512','#ffc038']][kind];
+      box('#392516',.838,.66,.80,X,.39,-30.04);
+      for(const y of [.19,.4,.61])box('#97613b',.855,.17,.052,X,y,-30.469);
+      for(const xSide of [-.38,.38])box('#b48554',.066,.79,.05,X+xSide,.43,-30.503);
+      shape.box(.85,.09,.76,{at:[X,.81,-30.07],rot:[-.41,0,0],color:tones[0]});
+      box('#b48a52',.86,.13,.06,X,.71,-30.475);
+      // The rear rows sit higher in the sloped trays. Keep produce 9–13 cm across.
+      for(let row=0;row<4;row++)for(let col=0;col<6;col++){
+        const a=row*6+col+13*i+47*j;
+        const x=X+(col-2.5)*.133+.018*Math.sin(a*21);
+        const z=-30.37+.157*row+.03*Math.cos(a*11);
+        const y=.795+.071*row+.021*Math.sin(a*7);
+        const color=tones[(col+2*row+i)%3];
+        shape.add(fruit,{at:[x,y,z],rot:[.1*a,.35*a,.14*a],scale:[.066,.061+.009*Math.sin(a),.074],color});
+      }
     }
+
   }
   mesh(g,shape.build(),painted);
 }

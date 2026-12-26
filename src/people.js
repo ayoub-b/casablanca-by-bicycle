@@ -462,7 +462,7 @@ if(shoes>0. && position.y<.85){
           }
         }
         m.customProgramCacheKey = () => 'crowd' + (depth ? 1 : 0) + (wear ? p.wear.steps+'x'+p.wear.rows : '')+(close?'face':''); return m }
-      const m = new THREE.InstancedMesh(g, mk(false), max); m.customDepthMaterial = mk(true); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = l < 2; if(l<2)m.layers.enable(2); m.receiveShadow = l === 0; m.renderOrder = 12; m.count = 0; m.userData = { w, c, act, identity }; return m })
+      const m = new THREE.InstancedMesh(g, mk(false), max); m.customDepthMaterial = mk(true); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = l < 2; if(l<2)m.layers.enable(2); m.receiveShadow = l < 3; m.renderOrder = 12; m.count = 0; m.userData = { w, c, act, identity }; return m })
   }
   alternate(actor) { return this.rigOffset && (actor.face||0)%2===1 }
   begin() { for (const m of this.meshes) m.count = 0 }

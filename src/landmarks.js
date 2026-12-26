@@ -82,15 +82,34 @@ export function buildLandmarks(scene, city, time, night) {
       color:'#c7bca9',emissive:'#ffe2c1',emissiveIntensity:.21,roughness:.89});
     stall.emissiveMap=stall.map;
     stall.onBeforeCompile=s=>{
-      s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+      // The top third of a four-metre arch is a partially rolled shutter,
+      // with a dark pelmet shading the counter.
+      s.vertexShader='varying vec2 stallUV;\n'+s.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
+        stallUV=uv;
         #ifdef USE_INSTANCING
           float i=mod(float(gl_InstanceID),4.);
           vec2 offset=vec2(mod(i,2.),floor(i*.5));
-          vMapUv=(offset+.014+.972*uv)*.5;
+          // Coordinates above .58 are completely covered by the shutter.
+          vec2 p=vec2(uv.x,uv.y/.58);
+          vMapUv=(offset+.016+.968*p)*.5;
           vEmissiveMapUv=vMapUv;
         #endif
       `);
+      s.fragmentShader='varying vec2 stallUV;\n'+s.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          float y=stallUV.y, outside=abs(stallUV.x-.5);
+          float panel=smoothstep(.57,.576,y);
+          float shade=1.-.73*smoothstep(.44,.576,y)-.25*smoothstep(.28,.44,outside);
+          float rib=sin(y*366.)*(1.-smoothstep(.004,.012,fwidth(y)));
+          vec3 enamel=vec3(.039,.071,.061)*(.89+.21*rib+.14*sin(y*13.));
+          diffuseColor.rgb=mix(diffuseColor.rgb*shade,enamel,panel);
+        `)
+        .replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          totalEmissiveRadiance*=(1.-panel)*shade;
+        `);
     };
     stall.customProgramCacheKey=()=>'souk';
     root.userData.stall=stall;

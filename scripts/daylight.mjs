@@ -37,10 +37,10 @@ try {
   execFileSync('g++',['-O3','-std=c++17','-fopenmp','scripts/daylight.cpp','-o',join(work,'trace')]);
   // An isolated street, first with a red east-facing wall, then its
   // blue mirror image. A taller building can cut off the whole beam.
-  const test=segments=>{
+  const test=(segments,relay=false)=>{
     writeFileSync(join(work,'segments'),'5 5\n'+segments);
     writeFileSync(join(work,'probes'),Buffer.alloc(100,1));
-    execFileSync('./trace',[],{cwd:work});
+    execFileSync('./trace',relay?[]:['--single'],{cwd:work});
     const ppm=readFileSync(join(work,'light.ppm')).subarray(-15*5*3);
     return [32,37,42].map(i=>Array.from(ppm.subarray(3*i,3*i+3)));
   };
@@ -53,11 +53,20 @@ try {
   assert.deepEqual(evening[0],zero);
   assert.deepEqual(evening[2],morning[0].slice().reverse());
   assert.deepEqual(test(red+'36 .12 .13 .13 28 0 28 48\n')[0],zero);
+  // Two parallel walls. Sunlight on the hidden face of the alley reaches
+  // a receiver on the opposite side by way of the other facade.
+  const alley=red+blue;
+  const first=test(alley),second=test(alley,true);
+  assert.deepEqual(test('',true),[zero,zero,zero]);
+  assert.ok(second.flat().every((q,i)=>q>=first.flat()[i]));
+  assert.ok(second.flat().some((q,i)=>q>first.flat()[i]+1));
+  assert.deepEqual(second,test(alley,true));
+  console.log('One and two bounce samples',first,second);
   console.log('Reflection colour, time and obstruction checks passed');
   writeFileSync(join(work,'segments'),input.join('\n'));
   writeFileSync(join(work,'probes'),valid);
   execFileSync('./trace',[],{cwd:work,stdio:'inherit'});
-  execFileSync('convert',[join(work,'light.ppm'),'-quality','90','assets/daylight.webp']);
+  execFileSync('convert',[join(work,'light.ppm'),'-quality','90',process.argv[2]||'assets/daylight.webp']);
 } finally {
   rmSync(work,{force:true,recursive:true});
 }

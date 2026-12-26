@@ -1,3 +1,4 @@
+import {threshold,thresholds} from './thresholds.js';
 // 12,500 buildings. The walls are plain rectangles; the windows, shutters, shopfronts and balconies are worked out per pixel from the size of each wall.
 // Balconies and awnings close to the rider are real shapes, placed by the same rules (see bays() and the shader).
 import * as THREE from 'three';
@@ -145,7 +146,14 @@ void facade(inout vec3 c){
     bool shop=(medina?fract(sd*7.)>.5&&L>4.5:(deco||flats)&&fract(sd*7.)>.35&&L>6.),walk=shop&&deco&&H>13.5;
     bool counter=business>=0. && co==floor(n*.5);
     if(counter){shop=true;walk=false;}
-    if(walk){
+    if(walk && far>62.){
+      // A subpixel sign need not trace the ceiling and the back wall.
+      float gap=bx(x,-cw*.5+.36,cw*.5-.36,w)*bx(y,-1.,g-.75,wv);
+      q=mix(q,base*.195,gap);
+      recess=gap;
+      em+=vec3(.18,.113,.066)*uNight*gap*step(r,uOpen);
+    }
+    else if(walk){
       // Trace a ray through the portico. The nearest pier has a return,
       // then the ray can reach the soffit, flagstones or another bay.
       float halfWidth=cw*.5-.36;
@@ -226,6 +234,9 @@ void facade(inout vec3 c){
         q=mix(q,o,op);
         // Keep the solar specular lobe off recessed shop interiors.
         recess=op*smoothstep(0.,.56,dz);
+        float haze=smoothstep(41.,62.,far);
+        q=mix(q,base*.195,op*haze);
+        em=mix(em,vec3(.18,.113,.066)*uNight*step(r,uOpen),op*haze);
       }
       float post=1.-op;
       q*=1.-.35*post*bx(fract(v/.55),0.,.05,wv*2.)*step(v,b.w)*(1.-lod);
@@ -306,6 +317,7 @@ void facade(inout vec3 c){
 }`;
 
 export async function buildBuildings(scene, city, sky, told = () => 0) {
+  const aprons=[];
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
   mat.onBeforeCompile = s => {
@@ -362,6 +374,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
         wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style+(counter ? 16*(counter.index+1) : 0), col);
         if (n < 1 || ri) continue;
+        if(!fine)aprons.push(threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter));
         if (counter) {
           const color = names[counter.index][counter.index%4===2 ? 3 : 2];
           awn.push({x:counter.x,z:counter.z,y:GROUND[b.style]-1.13,yaw:counter.yaw,
@@ -461,7 +474,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;
   const stock = displays(scene,streets.stores);
-  all.push(...stock.list);
+  all.push(...stock.list,thresholds(scene,aprons,sky.night,more.uOpen));
   city.shops = streets.stores;
   all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }
