@@ -184,7 +184,7 @@ Use `node scripts/check.mjs screenshots streetStudy` to capture the arcade, Marc
 
 At night a pedestrian samples the brightest nearby bay in the visible wall strips. The cloth shader uses its direction, intensity and colour temperature. Up to four people crossing the bicycle or motorbike headlamp cast soft shadows from approximate leg and upper body profiles. The evening test renders again with the shadows disabled and checks for newly illuminated pixels. These profiles approximate the moving body at street scale. A seated figure, outstretched arm or umbrella can differ from its shadow.
 
-Each side of Marché Central switches its trays and canopies independently at 57 m. On touch devices the closest vehicles reuse their distant body and wheel geometry for sun shadows while keeping the detailed mesh visible. The test measures submitted geometry. A hardware frame-time comparison needs the same device, quality setting, route and thermal state.
+Each side of Marché Central switches its trays and canopies independently at 57 m. Within 6.8 m of a produce stall the renderer adds a layer of rounded, textured fruit. The crates share the same peel mesh and retain their smaller sun casters. On touch devices the closest vehicles reuse their distant body and wheel geometry for sun shadows while keeping the detailed mesh visible. The test measures submitted geometry. A hardware frame-time comparison needs the same device, quality setting, route and thermal state.
 
 ## Ground contact and rain
 

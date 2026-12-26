@@ -192,12 +192,51 @@ function marketGate(g,mesh,painted,clock,name,lit) {
   marketTrays(g,mesh,painted);
 }
 
+// One shared peel mesh for the entire market. The near layer sits over
+// a smaller, co-located shadow caster that also reads at street distance.
+function produce() {
+  const geo=new THREE.IcosahedronGeometry(1,1);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++) {
+    const y=pos.getY(i);
+    pos.setY(i,y-.11*Math.max(0,1-(1-y)*9));
+  }
+  const peel=new THREE.MeshStandardMaterial({roughness:.48});
+  peel.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 peelPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      peelPoint=position;`);
+    s.fragmentShader='varying vec3 peelPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 fruit=normalize(peelPoint);
+      float pit=length(fruit.xz);
+      float speck=sin(fruit.x*63.+fruit.y*47.)*cos(fruit.z*71.-fruit.x*49.);
+      float pore=speck*(1.-smoothstep(.035,.18,fwidth(fruit.y)+fwidth(fruit.x)));
+      float fleck=.5+.5*sin(fruit.x*13.+fruit.z*7.)*sin(fruit.y*19.-fruit.x*8.);
+      float occlusion=.42+.58*smoothstep(-.72,.59,fruit.y);
+      float stem=(1.-smoothstep(.075,.21,pit))*step(.6,fruit.y);
+      diffuseColor.rgb*=occlusion*(.89+.15*fleck+.16*pore);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.074,.10,.018),stem);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor+=.09*pore+.14*stem;`);
+  };
+  return [geo,peel];
+}
+
 function marketTrays(g,mesh,painted) {
   const {shape,box}=builder(), coarse=builder();
   // Produce in sloping wooden trays between the tiled piers.
-  const fruit=new THREE.IcosahedronGeometry(1,0);
+  const fruit=new THREE.OctahedronGeometry(1,0);
+  const dirs=fruit.attributes.position.clone();
+  fruit.setAttribute('normal',dirs); // smooth even on the eight distant faces
+  const [geo,peel]=produce(), transform=new THREE.Object3D(), tint=new THREE.Color(), heights=[.85,1.14,.96];
   for(const s of [-1,1]) for(let i=0;i<3;i++) {
     const x=s*(14.05+i*5.62);
+    const display=new THREE.InstancedMesh(geo,peel,144);
+    display.name='fresh produce';
+    display.receiveShadow=true;
+    display.count=0;
     // Individually striped fabric and a weighted hem over each opening.
     const canvas=['#2f695e','#983e22','#275477'][i];
     coarse.shape.box(3.82,.095,1.66,{at:[x,3.3,-30.12],rot:[-.21,0,0],color:canvas});
@@ -232,17 +271,31 @@ function marketTrays(g,mesh,painted) {
       }
       shape.box(.85,.09,.76,{at:[X,.81,-30.07],rot:[-.41,0,0],color:tones[0]});
       box('#b48a52',.86,.13,.06,X,.71,-30.475);
-      // The rear rows sit higher in the sloped trays. Keep produce 9–13 cm across.
-      for(let row=0;row<4;row++)for(let col=0;col<6;col++){
-        const a=row*6+col+13*i+47*j;
-        const x=X+(col-2.5)*.133+.018*Math.sin(a*21);
-        const z=-30.37+.157*row+.03*Math.cos(a*11);
-        const y=.795+.071*row+.021*Math.sin(a*7);
+      // Stagger the rows. The citrus is the same size as the oranges
+      // in the bicycle. Tomatoes are flatter and pears slightly taller.
+      for(let row=0;row<6;row++)for(let col=0;col<8;col++){
+        const a=row*8+col+13*i+47*j+83*s;
+        const u=X+(col-3.5)*.099+.018*(row%2-.5)+.008*Math.sin(a*21);
+        const z=-30.36+.112*row+.012*Math.cos(a*11);
+        const r=.043+.004*Math.sin(5.16*a)+.002*Math.cos(a*.74);
+        const y=.899+.434*(z+30.07)+.009*Math.sin(a*7);
+        const h=r*heights[kind];
         const color=tones[(col+2*row+i)%3];
-        shape.add(fruit,{at:[x,y,z],rot:[.1*a,.35*a,.14*a],scale:[.066,.061+.009*Math.sin(a),.074],color});
+        shape.add(fruit,{at:[u,y,z],scale:[r*.88,h*.87,r*.88],color,rot:[0,a,0]});
+        transform.position.set(u-x,y-.9,z+30);
+        transform.rotation.set(.47*Math.sin(a*7),a,.53*Math.sin(a*3));
+        transform.scale.set(r,h,r*1.025);
+        transform.updateMatrix();
+        display.setMatrixAt(display.count,transform.matrix);
+        display.setColorAt(display.count++,tint.set(color).multiplyScalar(1.05+.14*Math.sin(a*9.71)));
       }
     }
-
+    const fruitLevel=new THREE.LOD();
+    fruitLevel.position.set(x,.9,-30);
+    display.computeBoundingSphere();
+    fruitLevel.addLevel(display,0);
+    fruitLevel.addLevel(new THREE.Group(),6.8,.12);
+    g.add(fruitLevel);
   }
   // The two street fronts switch independently. Retain the canopy
   // silhouette and bands of colour when a piece of fruit is subpixel.

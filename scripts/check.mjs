@@ -2106,7 +2106,7 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
           };
           const bag=Array.from(row.subarray(i+12,i+15));
           const error=name=>Math.hypot(...target(name).map((v,j)=>v-bag[j]));
-          return {png,bag,onPan:error('weigh'),atWrist:error('carry'),
+          return {png,bag,geometry:ride.info(),onPan:error('weigh'),atWrist:error('carry'),
             seconds:life.time.value-sale.at,heading:sale.seller.yaw,visible:sale.seller.here && sale.buyer.here};
         },steps);
         const {png,...info}=r;
