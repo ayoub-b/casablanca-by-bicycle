@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Shape, paint, gather } from './kit.js';
 import { groundMat } from './ground.js';
 import { buildMosque, slab, strip, rect, move, hip as greenHip, arch as horseshoe, spandrel, column } from './mosque.js';
-import { Parts, surface, picture, twin } from './surface.js';
+import { Parts, surface, picture } from './surface.js';
 import { buildCivic } from './civic.js';
 import { buildAnfa } from './anfa.js';
 import { insideRings, seeded } from './city.js';
@@ -75,8 +75,26 @@ export function buildLandmarks(scene, city, time, night) {
   let updateSigns;
   { // Marché Central on Boulevard Mohammed V
     const X = 749, Z = 19, A = 13, g = site(X, Z, A), foot = l => l.map((p, i) => i === 0 || i === l.length - 1 ? new THREE.Vector2(p.x, .001) : p);
-    const bay = (W, H, w, h, y1) => { const b = new Parts(), a = horseshoe(w, h), o = horseshoe(w + .55, h + .35); b.add('stone', slab(rect(W, H), [foot(a)], .7)); spandrel(b, w + 1.1, y1 - h * .55, o.map(p => new THREE.Vector2(p.x, Math.max(0, p.y - h * .55))), 0, h * .55); b.add('tint', strip(o, .28, .16)).add('tint', strip([new THREE.Vector2(-w / 2 - .6, 0), new THREE.Vector2(-w / 2 - .6, y1 + .05), new THREE.Vector2(w / 2 + .6, y1 + .05), new THREE.Vector2(w / 2 + .6, 0)], .2, .16)).box('stall', w * 1.2, h * 1.05, .1, 0, h * .5, 2.2).box('stone', W, .3, .3, 0, H - .5, -.15); for (const s of [-1, 1]) b.box('zellige', (W - w) / 2 - .02, 1.3, .06, s * (W + w) / 4, .65, -.03); return b; };
-    const stall = new THREE.MeshStandardMaterial({ map: twin('shops.webp', true), color: '#8f8a80', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .9 }); stall.map.repeat.set(1 / 8, 1 / 8); root.userData.stall = stall; stall.emissiveMap = stall.map; const MK = { ...WALL, stall }, low = bay(5.62, 6.5, 3.2, 4.7, 5.4), M4 = THREE.Matrix4, lowAt = [], core = new Parts();
+    const bay = (W, H, w, h, y1) => { const b = new Parts(), a = horseshoe(w, h), o = horseshoe(w + .55, h + .35); b.add('stone', slab(rect(W, H), [foot(a)], .7)); spandrel(b, w + 1.1, y1 - h * .55, o.map(p => new THREE.Vector2(p.x, Math.max(0, p.y - h * .55))), 0, h * .55); b.add('tint', strip(o, .28, .16)).add('tint', strip([new THREE.Vector2(-w / 2 - .6, 0), new THREE.Vector2(-w / 2 - .6, y1 + .05), new THREE.Vector2(w / 2 + .6, y1 + .05), new THREE.Vector2(w / 2 + .6, 0)], .2, .16)).add('stall', new THREE.PlaneGeometry(w*1.25,h*1.05),0,h*.5,1.52,Math.PI,0,true).box('stone', W, .3, .3, 0, H - .5, -.15); for (const s of [-1, 1]) b.box('zellige', (W - w) / 2 - .02, 1.3, .06, s * (W + w) / 4, .65, -.03); return b; };
+    // Each arch frames its own recessed produce counter. Keep one
+    // instanced draw for all four stalls, including their night light.
+    const stall=new THREE.MeshStandardMaterial({map:picture('stalls.webp',true),
+      color:'#c7bca9',emissive:'#ffe2c1',emissiveIntensity:.21,roughness:.89});
+    stall.emissiveMap=stall.map;
+    stall.onBeforeCompile=s=>{
+      s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+        #include <uv_vertex>
+        #ifdef USE_INSTANCING
+          float i=mod(float(gl_InstanceID),4.);
+          vec2 offset=vec2(mod(i,2.),floor(i*.5));
+          vMapUv=(offset+.014+.972*uv)*.5;
+          vEmissiveMapUv=vMapUv;
+        #endif
+      `);
+    };
+    stall.customProgramCacheKey=()=>'souk';
+    root.userData.stall=stall;
+    const MK = { ...WALL, stall }, low = bay(5.62, 6.5, 3.2, 4.7, 5.4), M4 = THREE.Matrix4, lowAt = [], core = new Parts();
     const ring = (l, bw, W, D2, x, z) => { for (const [len, off, a] of [[W, D2 / 2, Math.PI], [W, D2 / 2, 0], [D2, W / 2, -Math.PI / 2], [D2, W / 2, Math.PI / 2]]) { const n = Math.max(1, Math.round(len / bw)); for (let i = 0; i < n; i++) l.push(new M4().makeTranslation(x, 0, z).multiply(new M4().makeRotationY(a)).multiply(new M4().makeTranslation((i + .5) * len / n - len / 2, 0, -off)).multiply(new M4().makeScale(len / n / bw, 1, 1))); } };
     for (const [w, d, x, z] of [[118, 9, 0, 25], [118, 9, 0, -25], [9, 42, -54.5, 0], [9, 42, 54.5, 0]]) { ring(lowAt, 5.62, w, d, x, z); core.box('stone', w - 4.4, 6.4, d - 4.4, x, 3.2, z); const h = new Parts(); greenHip(h, Math.max(w, d) + 1.6, Math.min(w, d) + 1.6, 2.6, 0, 0, 0, .33); const q = new THREE.Group(); q.position.set(x, 6.5, z); q.rotation.y = w < d ? Math.PI / 2 : 0; g.add(q); h.put(q, MK); }
     for (const z of [-26,26]) core.box('stone', 13.95, 10.96, 7.4, 0, 5.48, z);
@@ -134,7 +152,7 @@ export function buildLandmarks(scene, city, time, night) {
     const m = new THREE.InstancedMesh(hull, painted, spots.length), o = new THREE.Object3D(), c = new THREE.Color(); spots.forEach(([x, z, k], i) => { o.position.set(x, 0, z); o.rotation.set(0, .7 + (k < .5 ? Math.PI : 0), 0); o.scale.setScalar(.8 + k * .8); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(['#f7f7f4', '#24507e', '#f7f7f4', '#a5332b', '#dfe6e8'][Math.floor(k * 50) % 5])); }); m.renderOrder = 10; m.castShadow = true; root.add(m);
   }
   gather(root, 420);
-  root.traverse(o => o.layers.enable(1)); root.userData.update = () => { const n = night.value; anfa?.(); updateSigns(n); civic.userData.theatre.emissiveIntensity = n * .9; mats.clock.emissiveIntensity = n * .9; mats.lat.emissiveIntensity = n * .8; root.userData.hall.emissiveIntensity = n * .35; root.userData.portsign.emissiveIntensity = .1 + n; mats.stained.emissiveIntensity = n * 1.3; root.userData.stall.emissiveIntensity = n * .7; root.userData.laser.material.opacity = n * .28; };
+  root.traverse(o => o.layers.enable(1)); root.userData.update = () => { const n = night.value; anfa?.(); updateSigns(n); civic.userData.theatre.emissiveIntensity = n * .9; mats.clock.emissiveIntensity = n * .9; mats.lat.emissiveIntensity = n * .8; root.userData.hall.emissiveIntensity = n * .35; root.userData.portsign.emissiveIntensity = .1 + n; mats.stained.emissiveIntensity = n * 1.3; root.userData.stall.emissiveIntensity = .22+n*.51; root.userData.laser.material.opacity = n * .28; };
   return root.userData;
 }
 

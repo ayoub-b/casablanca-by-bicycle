@@ -25,7 +25,36 @@ const LOOK = {
     c=mix(c,c*vec3(1.34,1.16,.94),edge*nearRoad);
     gRough-=track*.14*nearRoad;
     `],
-  paving: ['slabs', 2.4, 'c=mix(vec3(dot(c,vec3(.34,.40,.26))),c,.5);c*=.84+.3*gn(w*.16);c*=1.-.25*smoothstep(.66,.8,gn(w*1.3+20.));'], setts: ['setts', 2.4, 'c*=.85+.28*gn(w*.12);'],
+  // Continuous aggregate has no painted highlights. Form the pavers,
+  // rounded edges, occasional spalls and dirty joints in physical units.
+  paving: ['slabs', 2.4, `
+    vec2 grid=w/.30;
+    vec2 sampleSize=fwidth(grid);
+    float detail=1.-smoothstep(.23,1.,max(sampleSize.x,sampleSize.y));
+    vec2 id=floor(grid);
+    vec2 local=fract(grid)-.5;
+    float slab=gh(id+17.51), age=gh(id+62.07);
+    float red=step(2.5,mod(id.x+id.y,4.));
+    float replacement=smoothstep(.92,.97,age);
+    vec3 ivory=vec3(.61,.67,.70), brick=vec3(.47,.185,.126);
+    vec3 cement=mix(ivory,brick,mix(.25,red*(1.-replacement),detail));
+    float grain=dot(c,vec3(.27,.64,.09));
+    float worn=gn(w*.78+24.);
+    vec2 side=.5-abs(local);
+    float rim=min(side.x,side.y);
+    float chips=(1.-smoothstep(.18,.47,grain))*smoothstep(.57,.82,worn+age*.24);
+    float grout=.009+.005*slab+.064*chips;
+    float aa=.62*min(.22,max(.001,side.x<side.y?sampleSize.x:sampleSize.y));
+    float seam=(1.-smoothstep(grout-aa,grout+aa,rim))*detail;
+    vec2 bevel=(1.-smoothstep(vec2(grout),vec2(grout+.044),side))*sign(local);
+    vec2 slope=vec2(gh(id+61.),slab)-.5;
+    gBump=gBump*.55+detail*(vec2(1.,-1.)*(slope*.061+bevel*.39*(1.-seam)));
+    c*=cement*(1.+detail*(slab-.5)*.37)*(.79+.32*gn(w*.16));
+    c*=1.-.28*smoothstep(.55,.87,worn)*(.4+.6*age);
+    c=mix(c,vec3(.061,.047,.034)*(.8+grain),seam*.85);
+    gRough=mix(.56+.2*age+.17*chips,.98,seam);
+    `],
+  setts: ['setts', 2.4, 'c*=.85+.28*gn(w*.12);'],
   plaza: ['esplanade', 12, 'c*=.88+.2*gn(w*.09);c*=.93+.12*gn(w*.9);'], green: ['grass', 2, 'c*=.75+.5*gn(w*.16);c=mix(c,c*vec3(1.5,1.15,.8),smoothstep(.55,.85,gn(w*.05+3.))*.6);'], pitch: ['grass', 2, 'c*=.95+.2*step(.5,fract(w.x/11.));'],
   kerb: ['plaster', 3, 'c*=vec3(.62,.59,.54)*(.85+.3*gn(w*.8));c*=1.-.35*smoothstep(.95,.98,fract(vS.x));'], line: ['asphalt', 4, 'float wear=smoothstep(.30,.62,gn(w*2.3)*.55+gn(w*9.)*.35+gn(w*.3)*.2);c=mix(c*2.,vec3(.62,.60,.55)*(.8+c*2.4),wear);'], plain: ['asphalt', 4, ''] };
 const water = `if(uRain>.5){
@@ -47,7 +76,7 @@ const water = `if(uRain>.5){
 let rain, seconds, night = { value: 0 }; const flat = { depthWrite: false };
 
 export function groundMat(color, detail, extra = {}) {
-  const [pic, size, code] = LOOK[detail], m = new THREE.MeshStandardMaterial({ color, roughness: 1, envMapIntensity: .35, ...flat, ...extra }), u = { tC: { value: picture(pic + '_c.webp', true) }, tN: { value: picture(pic + '_n.webp') }, uNight: night, uRain: rain, tPool: { value:pools }, seconds };
+  const [pic, size, code] = LOOK[detail], m = new THREE.MeshStandardMaterial({ color, roughness: 1, envMapIntensity: .35, ...flat, ...extra }), u = { tC: { value: picture(detail==='paving'?'terrazzo.webp':pic + '_c.webp', true) }, tN: { value: picture(pic + '_n.webp') }, uNight: night, uRain: rain, tPool: { value:pools }, seconds };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vW;attribute vec2 aS;varying vec2 vS;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_BATCHING\nvW=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;\n#else\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\nvS=aS;');
     s.fragmentShader = 'varying vec3 vW;varying vec2 vS;uniform sampler2D tC,tN,tPool;uniform float uNight,uRain,seconds;float gRough,gGlow;vec2 gBump;' + NOISE + poolGLSL + '\n' + s.fragmentShader

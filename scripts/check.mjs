@@ -3,7 +3,7 @@ import { createServer } from 'node:http'; import { readFile } from 'node:fs/prom
 const { chromium } = createRequire(import.meta.url)('playwright'), root = fileURLToPath(new URL('..', import.meta.url)), out = process.argv[2], only = process.argv.slice(3), types = { '.mp3': 'audio/mpeg', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const srv = createServer(async (q, r) => { try { const p = normalize(decodeURIComponent(q.url.split('?')[0])); const b = await readFile(join(root, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'content-type': types[extname(p)] || (p.endsWith('/') ? 'text/html' : 'application/octet-stream') }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0); const url = `http://localhost:${srv.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: process.env.NATIVE_GPU ? ['--enable-pinch'] : ['--enable-pinch', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++; };
-const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); if(only.includes('streetBench'))await p.addInitScript(()=>{Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
+const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); if(only.includes('streetBench')||only.includes('streetStudy'))await p.addInitScript(()=>{Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
 const fast = async (o = {}) => { const p = await page({ viewport: { width: 640, height: 360 }, ...o }); await p.evaluate(() => ride.level(0)); return p; }; // the logic does not need the full picture
 const shot = async (p, n) => { await p.waitForFunction(() => !ride.busy(), null, { timeout: 40000, polling: 50 }); await p.evaluate(() => { ride.G.maps.finish(1e9); ride.level(2); ride.G.renderer.setPixelRatio(1); for (let i = 0; i < 7; i++) ride.step(.003, 500); ride.draw(); }); if (out) await p.screenshot({ path: `${out}/${n}.png`, timeout: 120000 }); };
 const jobs = {
@@ -2003,6 +2003,37 @@ if(only.includes('streetLight'))jobs.streetLight=async()=>{
     ok('wet ground responds to the reflected camera',info.passes.calls>0 && info.water.changed>100);
     if(out)for(const [key,png] of Object.entries(images))
       await(await import('node:fs/promises')).writeFile(join(out,key+'.png'),Buffer.from(png,'base64'));
+  }finally{await p.close()}
+};
+if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
+  const p=await page({viewport:{width:1080,height:608},isMobile:true,hasTouch:true},false);
+  try{
+    await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:60000,polling:50});
+    await p.evaluate(()=>ride.level(0));
+    await p.click('[data-mode=ride]');
+    for(const [label,x,z,yaw,hour,tilt] of [
+      ['arcade',420,-40,1.8,16,.035],['market',742,-32,2.95,8.5,.072],
+      ['medina',100,-700,2.6,17.5,0],['stone',420,-40,1.43,15,-.25],
+      ['evening',420,-40,1.8,19.74,.04]
+    ]){
+      const r=await p.evaluate(({x,z,yaw,hour,tilt})=>{
+        const {act,G,gaze,step}=ride, {bike,sky,renderer,post,scene,cam}=G;
+        act.set('flow',false);act.set('cam','first');act.set('clearView',true);
+        act.hour(hour);
+        Object.assign(bike,{x,z,yaw,v:0,steer:0,lean:0});
+        Object.assign(gaze,{yaw:0,up:tilt,hold:20});
+        for(let i=0;i<110;i++)step(.02,i*20);
+        post.mOut.uniforms.uShut.value=0;
+        post.mOut.uniforms.uSeed.value=13;
+        renderer.shadowMap.needsUpdate=true;
+        post.render(scene,cam,sky);
+        const png=renderer.domElement.toDataURL('image/png').split(',')[1];
+        return {...ride.info(),png,camera:cam.position.toArray(),quaternion:cam.quaternion.toArray(),exposure:renderer.toneMappingExposure};
+      },{x,z,yaw,hour,tilt});
+      const {png,...info}=r;
+      ok(label+' streamed street view',r.triangles>5000 && r.camera.every(Number.isFinite),JSON.stringify(info));
+      if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
+    }
   }finally{await p.close()}
 };
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }

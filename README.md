@@ -176,6 +176,12 @@ A severe, direct collision throws the rider clear of a bicycle, motorbike or ska
 
 Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage fifteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
 
+## Street materials
+
+The shop atlas, market stalls and continuous terrazzo surface in assets/tex are original AI-generated material sources. Their smaller copies load first. The images depict fictional interiors for eight trades and four market counters. Arabic and French signs, columns, counters and sun response are separate. The paving shader forms seams and bevels at 30 cm intervals and varies gloss with wear.
+
+Use `node scripts/check.mjs screenshots streetStudy` to capture the arcade, Marché Central, Medina, pavement and evening light. The test waits for the streamed materials and records camera pose, exposure and submitted geometry for every view.
+
 ## Ground contact and rain
 
 The rider, tyres, pedestrian soles, benches, market trays and vendor carts share one soft contact pass. Foot positions come from the planted walk and seated animations on both armatures. Coverage follows the distance to the pavement. Sun shadows are separate. On phones the bike and rider cast simplified silhouettes, with separate steering and articulated limbs. A severe landing refreshes the sun map on contact. People who can see it turn to look, and the closest walkers slow down outside crossings.

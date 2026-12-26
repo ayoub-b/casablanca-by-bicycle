@@ -46,7 +46,7 @@ vec3 interior(float seed){
 float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+1.),f.x),f.y);}
 float bx(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
 vec3 paintOf(float s){return s<.2?vec3(.05,.14,.30):s<.4?vec3(.05,.20,.14):s<.6?vec3(.22,.12,.06):s<.8?vec3(.30,.36,.36):vec3(.27,.085,.06);}
-vec3 facEmit,rd,sl,facN;float facRough,facMetal;vec2 gx,gy;
+vec3 facEmit,rd,sl,facN;float facRough,facMetal,recess;vec2 gx,gy;
 // Looks into a hole in the wall. xy = where the eye enters, box = left, bottom, right, top, D = depth. Gives the point it meets, how deep, and what: 0 back, 1 side, 2 sill, 3 lintel.
 vec4 hole(vec2 p,vec4 b,float D){float tb=D/rd.z;vec2 e=vec2(rd.x>0.?(b.z-p.x)/rd.x:(b.x-p.x)/min(rd.x,-1e-4),rd.y>0.?(b.w-p.y)/max(rd.y,1e-4):(b.y-p.y)/min(rd.y,-1e-4));float t=min(tb,min(e.x,e.y));return vec4(p+rd.xy*t,rd.z*t,t==tb?0.:t==e.x?1.:rd.y>0.?3.:2.);}
 float sunAt(vec2 q,float d,vec4 b){if(sl.z<.02)return 1.;vec2 e=q+sl.xy*(d/sl.z);float k=.02+d*.05;return mix(.42,1.,mix(1.,bx(e.x,b.x,b.z,k)*bx(e.y,b.y,b.w,k),uDay));}
@@ -65,7 +65,7 @@ vec3 dado(vec2 xy, float seed, float blur){
   return mix(enamel,glaze*1.6,smoothstep(.009,.042,blur));
 }
 void facade(inout vec3 c){
-  facEmit=vec3(0.);facRough=.88;facMetal=0.;facN=vec3(0.,0.,1.);float H=vI.x,sd=vI.y,st=floor(vI.z+.5),L=vI.w,u=vF.x,v=vF.y;gx=dFdx(vF);gy=dFdy(vF);
+  recess=0.;facEmit=vec3(0.);facRough=.88;facMetal=0.;facN=vec3(0.,0.,1.);float H=vI.x,sd=vI.y,st=floor(vI.z+.5),L=vI.w,u=vF.x,v=vF.y;gx=dFdx(vF);gy=dFdy(vF);
   // High bits of the wall style select a specific counter on the centre bay.
   float business=floor(max(0.,st)/16.)-1.;
   st-=16.*(business+1.);
@@ -145,17 +145,96 @@ void facade(inout vec3 c){
     bool shop=(medina?fract(sd*7.)>.5&&L>4.5:(deco||flats)&&fract(sd*7.)>.35&&L>6.),walk=shop&&deco&&H>13.5;
     bool counter=business>=0. && co==floor(n*.5);
     if(counter){shop=true;walk=false;}
-    if(walk){ // a covered walk, three metres deep, with the shops at the back of it
-      vec4 b=vec4(-cw*.5+.36,0.,cw*.5-.36,g-.75);float op=bx(x,b.x,b.z,w)*step(y,b.w-.35*smoothstep(b.z-.5,b.z,abs(x)));float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
-      if(op>0.){vec3 V3=rd;float depth=2.7+.85*fract(sd*7.9),tb=depth/V3.z;vec2 e=vec2(x,y)+V3.xy*tb;float ty=V3.y>0.?(b.w-y)/max(V3.y,1e-4):-y/min(V3.y,-1e-4);vec3 o;float dz;
-        if(ty<tb){dz=ty*V3.z;vec2 f=vec2(x+V3.x*ty+co*cw,dz);o=V3.y>0.?vec3(.66,.64,.60)*(1.-.4*bx(abs(f.x-co*cw),cw*.5-.2,cw,.02)):mix(vec3(.46,.43,.38),vec3(.24,.17,.14),mod(floor(f.x/.4)+floor(f.y/.4),2.)*(1.-smoothstep(.05,.3,fu)));}
-        else{dz=depth;float k=floor(e.x/cw+.5),ex=e.x-k*cw,r2=hh(vec2(co+k+sd*311.,sd*77.));kd=trade(co+k,sd);va=floor(fract(r2*37.)*4.);vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);float in1=bx(ex,-cw*.5+.22,cw*.5-.22,w);
-          if(e.y<2.6){bool sh=r2>uOpen+.06;o=sh?vec3(.40,.41,.41)*(1.-.35*step(.75,fract(e.y*11.))):pic(tShop,vec2(ex/cw+.5,e.y/2.6),cell,vec2(1./cw,1./2.6))*interior(r2)*1.05;float fr=max(1.-in1,max(bx(abs(ex),-1.,.03,w),bx(e.y,2.5,2.6,wv)));o=mix(o,vec3(.10,.10,.10),fr);em=o*(1.-fr)*shopLight(r2)*(sh?0.:.16+uNight*1.65);}
-          else{o=e.y<3.25?pic(tSign,vec2((cw*.5-.22-ex)/(cw-.44),(e.y-2.62)/.63),vec4(va*.25,1.-(kd+1.)*.0625,.25,.0625),vec2(1./cw,1.6))*.85:base*.55;if(e.y<3.25)em=o*uNight*(r2>uOpen+.06?.04:.76);}}
-        float sun=sunAt(vec2(x,y)+V3.xy*(dz/V3.z),dz,vec4(b.x-1e-3,0.,b.z,b.w));o*=(.34+.66*exp(-dz*.9))*mix(1.,sun,.85);em+=o*vec3(1.,.72,.42)*uNight*.5;q=mix(q,o,op);ro=.7;}
-      float post=1.-op;q=mix(q,mix(q,base*.9,.4),post);q*=1.-.35*post*bx(fract(v/.55),0.,.05,wv*2.)*step(v,b.w)*(1.-lod);q=mix(q,vec3(.10,.10,.11),post*step(.62,fract(sd*29.))*step(v,b.w)*.85);
-    }else
-    if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
+    if(walk){
+      // Trace a ray through the portico. The nearest pier has a return,
+      // then the ray can reach the soffit, flagstones or another bay.
+      float halfWidth=cw*.5-.36;
+      float ceiling=g-.75;
+      vec4 b=vec4(-halfWidth,0.,halfWidth,ceiling);
+      float op=bx(x,b.x,b.z,w)*step(y,ceiling-.35*smoothstep(b.z-.5,b.z,abs(x)));
+      if(op>0.){
+        float depth=2.7+.85*fract(sd*7.9);
+        vec4 reveal=hole(vec2(x,y),b,.54);
+        float ty=rd.y>0.?(ceiling-y)/max(rd.y,1e-4):-y/min(rd.y,-1e-4);
+        float dz=min(depth,ty*rd.z);
+        vec2 e=vec2(x,y)+rd.xy*(dz/rd.z);
+        float k=floor(e.x/cw+.5),ex=e.x-k*cw,r2=hh(vec2(co+k+sd*311.,sd*77.));
+        vec3 o;
+        float back=1.-smoothstep(.0,.56,depth-dz);
+        float rim=smoothstep(.03,.38,halfWidth-abs(x));
+        float soften=1.-smoothstep(24.,72.,far);
+        if(reveal.w>0.5 && reveal.w<1.5){
+          // Return of the plastered pier. Dirt darkens the lower stones.
+          dz=reveal.z;
+          o=base*(.54-.25*dz)*(.71+.29*smoothstep(.0,.65,reveal.y));
+          o*=1.-.33*bx(fract(reveal.y/.55),0.,.04,wv*2.);
+        }else if(dz<depth){
+          vec2 uv=vec2(e.x+co*cw,dz);
+          if(rd.y>0.){
+            float beam=bx(abs(ex),cw*.5-.21,cw*.5,w);
+            o=vec3(.39,.335,.245)*(1.-.38*beam)*(.37+.63*exp(-dz*1.1));
+            vec2 p=vec2(ex,dz-depth*.56);
+            float lamp=length(p);
+            float lit=(.08+.92*uNight)*step(r2,uOpen);
+            o*=1.-.42*bx(lamp,0.,.19,w);
+            em+=vec3(1.,.73,.40)*lit*(.14*exp(-3.2*lamp)+2.4*bx(lamp,0.,.125,w));
+          }else{
+            vec2 f=uv/.30;
+            vec2 cell=floor(f);
+            float joint=min(.5-abs(fract(f.x)-.5),.5-abs(fract(f.y)-.5));
+            o=mix(vec3(.32,.256,.19),vec3(.178,.069,.043),step(2.5,mod(cell.x+cell.y,4.)));
+            o*=(.73+.36*hh(cell))*(.62+.38*smoothstep(0.,.056,joint))*(1.-.4*back);
+            float shade=1.-smoothstep(.27,.97,length(vec2(abs(ex)-.5*cw,max(0.,dz-.32))));
+            o*=1.-shade*.72;
+            em+=shopLight(r2)*step(r2,uOpen)*(.046+.21*uNight)*exp(-1.32*(depth-dz));
+          }
+          // No highlights from an imaginary vertical sheet across the entry.
+          o*=1.-.22*back;ro=.93;
+        }else{
+          float kd=trade(co+k,sd),va=floor(fract(r2*37.)*4.);
+          float in1=bx(ex,-cw*.5+.17,cw*.5-.17,w);
+          if(e.y<2.6){
+            bool shut=r2>uOpen+.06;
+            vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);
+            vec2 coord=vec2(ex/(cw-.33)+.5,e.y/2.6);
+            if(fract(r2*57.)>.5)coord.x=1.-coord.x;
+            vec3 goods=pic(tShop,coord,cell,vec2(1./cw,1./2.6))*interior(r2);
+            float rib=fract(e.y*11.);
+            vec3 shutter=mix(vec3(.34,.34,.32),paintOf(r2),.42);
+            shutter*=.7+.21*smoothstep(.05,.4,rib)-.2*smoothstep(.77,1.,rib);
+            float frame=1.-in1;
+            frame=max(frame,bx(e.y,2.52,2.6,wv));
+            // Brass reveal, dark lintel and a worn kick plate.
+            float gold=bx(abs(ex),cw*.5-.165,cw*.5-.134,w);
+            vec3 trim=mix(vec3(.056,.041,.026),vec3(.6,.39,.17),gold);
+            float ao=.51+.49*smoothstep(0.,.30,min(e.y,2.6-e.y));
+            o=mix(shut?shutter:goods,trim,frame)*ao;
+            if(!shut)em+=goods*shopLight(r2)*(.29+uNight*.81)*(1.-frame)*ao;
+            ro=.74;
+          }else{
+            vec2 signUV=vec2((cw*.5-.16-ex)/(cw-.32),(e.y-2.62)/.63);
+            vec3 signInk=pic(tSign,signUV,vec4(va*.25,1.-(kd+1.)*.0625,.25,.0625),vec2(1./cw,1.6));
+            float board=bx(e.y,2.61,3.26,wv)*in1;
+            o=mix(base*.44,signInk,board);
+            em+=o*board*(.20+uNight*(r2>uOpen+.06?.05:.70));
+          }
+        }
+        float sunlight=sunAt(vec2(x,y)+rd.xy*dz/rd.z,dz,b);
+        float shade=mix(.22,1.,exp(-dz*.96))*(.76+.24*sunlight);
+        o*=shade*(1.-.20*(1.-rim)*soften);
+        em+=o*vec3(1.,.72,.42)*uNight*.42;
+        q=mix(q,o,op);
+        // Keep the solar specular lobe off recessed shop interiors.
+        recess=op*smoothstep(0.,.56,dz);
+      }
+      float post=1.-op;
+      q*=1.-.35*post*bx(fract(v/.55),0.,.05,wv*2.)*step(v,b.w)*(1.-lod);
+      float baseCourse=bx(y,.025,.56,wv)*post;
+      q=mix(q,base*vec3(.40,.35,.30),baseCourse*.71);
+      q*=1.-post*(.26*exp(-v*5.)+.24*exp(-abs(b.w-v)*3.));
+      q=mix(q,vec3(.10,.10,.11),post*step(.62,fract(sd*29.))*step(v,b.w)*.85);
+    }
+    else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
       float row=kd;
       if(counter){
         float kind=min(5.,floor(business*.25));
@@ -164,19 +243,19 @@ void facade(inout vec3 c){
         va=mod(business,4.);
         shut=uTrading[int(kind)]<.5;
       }
-      if(op>.0){vec3 o;
+      if(op>.0){vec3 o;recess=op*.68;
         if(shut){vec4 h=hole(vec2(x,y),b,.16);float rib=y*11.,k=1.-smoothstep(.15,.6,fv*11.);vec3 sh=mix(paintOf(fract(r*15.3)),vec3(.40,.41,.41),.55)*(.85+.3*hn(vec2(u*.9,v*.9)));sh*=1.-k*.35*smoothstep(.75,1.,fract(rib));sh=mix(sh,sh*vec3(.62,.45,.32),smoothstep(.55,.8,hn(vec2(u*3.,v*.8)+sd*20.))*.8);
           o=h.w<.5?sh*sunAt(h.xy,.16,b):base*.62;if(h.w<.5)facN=vec3(0.,k*.7*cos(rib*6.283),1.);ro=.5;}
         else{float setback=2.4+1.6*fract(r*19.);vec4 h=hole(vec2(x,y),b,setback);vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);float W=b.z-b.x;vec2 sc=vec2(1./W,1./b.w);
           if(h.w<.5)o=pic(tShop,vec2((h.x-b.x)/W,h.y/b.w),cell,sc);
-          else if(h.w<1.5)o=pic(tShop,vec2(fract(h.z/setback*1.15+.1),h.y/b.w),cell,sc)*.62;
+          else if(h.w<1.5)o=pic(tShop,vec2(mix(.05,.95,h.z/setback),h.y/b.w),cell,sc)*.62;
           else if(h.w<2.5){vec2 f=floor(vec2(h.x,h.z)/.33);o=mix(vec3(.42,.38,.32),vec3(.20,.17,.15),mod(f.x+f.y,2.)*(1.-smoothstep(.05,.3,fu)));}
           else o=vec3(.62,.60,.55);
-          float day=exp(-h.z*.62)*(.35+.65*smoothstep(b.w,0.,h.y)),lamp=.16+.30*exp(-abs(h.z-1.7)*.7);
+          float day=exp(-h.z*.62)*(.35+.65*(1.-smoothstep(0.,b.w,h.y))),lamp=.16+.30*exp(-abs(h.z-1.7)*.7);
           // a counter with goods, half across the opening
           vec4 cb=vec4(x+rd.x*.55/rd.z,y+rd.y*.55/rd.z,0.,0.);float side=fract(r*91.)>.5?1.:-1.;if(kd!=3.&&h.z>.55&&cb.y<.95&&cb.y>0.&&cb.x*side>-.1*cw&&abs(cb.x)<b.z){vec3 k=cb.y>.62?pic(tShop,vec2(fract(cb.x*.9+r),.18+(cb.y-.62)*.5),kd==0.?vec4(.25,.5,.25,.5):cell,sc):paintOf(fract(r*23.))*.9*(.8+.2*step(.04,fract(cb.x*2.)));o=k;h.z=.55;day=.62;lamp=.2;}
-          o*=interior(r)*(day*sunAt(vec2(x,y),min(h.z,.6),b)*1.15+lamp*.55);em=o*shopLight(r)*(.10+uNight*2.25)*(.35+lamp*2.);
-          if(kd==2.||kd==5.||kd==3.){float fr=max(bx(abs(abs(x)-b.z*.36),-1.,.03,w),max(bx(abs(x),b.z-.07,b.z,w),bx(y,b.w-.45,b.w-.38,wv)));o=mix(o*.82,vec3(.30,.31,.32),fr);em*=1.-fr;ro=mix(.05,.35,fr);in0=1.-fr;}else ro=.85;}
+          o*=interior(r)*(day*sunAt(vec2(x,y),min(h.z,.6),b)*1.15+lamp*.55);em=o*shopLight(r)*(.46+uNight*1.87)*(.51+lamp*1.8);
+          if(kd==2.||kd==5.||kd==3.){float fr=max(bx(abs(abs(x)-b.z*.36),-1.,.03,w),max(bx(abs(x),b.z-.07,b.z,w),bx(y,b.w-.45,b.w-.38,wv)));o=mix(o*.82,vec3(.30,.31,.32),fr);em*=1.-fr;ro=mix(.125,.35,fr);in0=1.-fr;recess=0.;}else ro=.85;}
         q=mix(q,o,op);}
       // A low tiled plinth and a contrasting painted surround on small shopfronts.
       if(medina||fract(sd*19.)<.48){
@@ -228,7 +307,7 @@ void facade(inout vec3 c){
 
 export async function buildBuildings(scene, city, sky, told = () => 0) {
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('shops.webp', true), more = { uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, more);
     s.vertexShader = 'attribute vec2 aF;attribute vec4 aI;varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF*.01;vI=aI*vec4(.01,.00390625,1.,.01);\n#ifdef USE_BATCHING\nvP=(modelMatrix*batchingMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\nvWn=normal;');
@@ -236,6 +315,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       .replace('#include <color_fragment>', '#include <color_fragment>\nfacade(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(facRough,.04,1.);')
       .replace('#include <normal_fragment_maps>', '{vec3 N=normalize(vWn),T=abs(N.y)>.5?vec3(1.,0.,0.):vec3(-N.z,0.,N.x),B=abs(N.y)>.5?vec3(0.,0.,-1.):vec3(0.,1.,0.);normal=normalize((viewMatrix*vec4(T*facN.x+B*facN.y+N*facN.z,0.)).xyz);}')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-recess;reflectedLight.indirectSpecular*=1.-.85*recess;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=facEmit*1.6;');
   };
   const tiles = new Map(), T = 190, col = new THREE.Color(), bal = [], awn = [], units = [], dishes = [], tanks = [], cafes = [], blind = [], stone = {}; let rnd = seeded(7), fine = null; /* the mouldings being made, or null while the walls go up */ const set = (k, q) => { if (!fine === (k === 'gable')) (stone[k] ||= []).push(q); }; // gables show from afar and are made at once
