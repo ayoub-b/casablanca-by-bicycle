@@ -2,6 +2,8 @@ import { pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
 import { coastRide, rejoin, coastWords } from './coast-ride.js';
+import { malls } from './marjane.js';
+import { southernPlace } from './south.js';
 import { shopView } from './commerce.js';
 import { Spray } from './spray.js';
 import { Directions, raceLine } from './directions.js';
@@ -139,11 +141,11 @@ const act = {
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, recent: save.recent ||= [] }, type); },
   /** To a place found on the map: at once, or by the streets. */
   place(o, ride) {
-    const s = G.find.spot(o); if (!s) return; if (o.kind !== 'place') save.recent = [{ kind: o.kind, x: o.x, z: o.z, fr: o.fr, en: o.en, ar: o.ar, ...(o.street !== undefined && { street: o.street }) }, ...(save.recent || []).filter(q => Math.hypot(q.x - o.x, q.z - o.z) > 20)].slice(0, 5);
-    if (mode === 'title') { const at = [G.bike.x, G.bike.z]; ui.close(); open = false; act.start('ride'); if (!ride) putBike(s.x, s.z, s.yaw); else if (at[0] !== G.bike.x) snap = true; } else act.close(); stopJobs(); setRoute(null); target = null; const p = o.id ? PLACES.find(q => q.id === o.id) : { x: s.x, z: s.z, en: o.en || o.fr, fr: o.fr, ar: o.ar || o.fr };
+    const s = G.find.spot(o); if (!s) return; if (o.kind !== 'place') save.recent = [{ ...(o.slug && {slug:o.slug,arrival:o.arrival,elevation:o.elevation}), kind: o.kind, x: o.x, z: o.z, fr: o.fr, en: o.en, ar: o.ar, ...(o.street !== undefined && { street: o.street }) }, ...(save.recent || []).filter(q => Math.hypot(q.x - o.x, q.z - o.z) > 20)].slice(0, 5);
+    if (mode === 'title') { const at = [G.bike.x, G.bike.z]; ui.close(); open = false; act.start('ride'); if (!ride) putBike(s.x, s.z, s.yaw); else if (at[0] !== G.bike.x) snap = true; } else act.close(); stopJobs(); setRoute(null); target = null; const p = o.id ? PLACES.find(q => q.id === o.id) : { elevation:o.elevation, x: s.x, z: s.z, en: o.en || o.fr, fr: o.fr, ar: o.ar || o.fr };
     if (ride) aim(p); else { putBike(s.x, s.z, s.yaw); framePlace(p); snap = true; if (!o.id && o.fr) ui.toast(placeName(p)); } keep();
   },
-  link(o) { const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
+  link(o) { if(o.slug)return `${location.origin}${location.pathname}?place=${o.slug}`; const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
   share(o, done) { const u = act.link(o); if (navigator.share && matchMedia('(pointer:coarse)').matches) navigator.share({ url: u, title: placeName(o) || T().city }).then(() => 0, e => { if (e.name !== 'AbortError') copy(); }); else copy(); function copy() { (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => done(true), () => done(false)); } }, close() { ui.close(); open = false; if (mode === 'title') return; canvas.focus(); keep(); },
   exportPerf() {
     const report = { ...window.ride.perf(), quality:set.quality, touch:PHONE,
@@ -649,7 +651,7 @@ async function boot() {
   await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer);
   for (const m of PLACES) { const s = city.nearestStreet(m.x, m.z, e => e.kind <= 5 || e.kind === 6); if (s && (city.clearance(m.x, m.z, 1) < 1 || city.inSea(m.x, m.z))) { m.x = s.x; m.z = s.z; } }
   await Promise.all(['700 40px Alexandria', '52px Lalezar'].map(f => document.fonts.load(f, 'Aé مخ'))).catch(() => {});
-  batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); await wait(.88);
+  batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); malls(scene,city); await wait(.88);
   // keep trees off the monuments and off the spots where people arrive
   const props = await buildProps(scene, city, sky.time, sky.night, [[-1100, -1250, 24], [...marks.globe, 11], [...marks.fountain, 15], [-424, 594, 14], [262, -214, 7], ...PLACES.map(p => [p.x, p.z, 4])], detail.cafes); await wait(.95);
   detail.furnish();
@@ -712,7 +714,7 @@ async function boot() {
     const id = new URLSearchParams(location.search).get('place');
     if (h || id) {
       G.find = new Finder(city);
-      shared = h ? G.find.point(h[1]) : id==='5km' ? {coast:true} : shopView(city,id) || PLACES.find(p => p.id === id);
+      shared = h ? G.find.point(h[1]) : id==='5km' ? {coast:true} : southernPlace(id) || shopView(city,id) || PLACES.find(p => p.id === id);
       if (shared?.off) shared = null;
     }
   }

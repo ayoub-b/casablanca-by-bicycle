@@ -10,6 +10,7 @@ import { ShoppingStreets, names, trades, assignSigns } from './commerce.js';
 import { arcadeFront, passage } from './arcade.js';
 import { displays } from './wares.js';
 import { open } from './mood.js';
+import { approaches } from './approaches.js';
 import { villa, tone as limeOf } from './villas.js';
 
 const KIT = models('assets/facades.bin'); KIT.catch(() => 0); // starts loading at once
@@ -459,7 +460,12 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             if (b.style === 1) { const door = Math.abs((c + Math.floor(sd * 3)) % 3 - 1) < .5; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             for (let f = 1; f <= top; f++) if (rnd() < .07) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
             if (counter?.bay === c && !counter.outer) continue;
-            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { cafes.push({ x: px, z: pz, yaw: yaw + (rnd() - .5) * .3, s: 1 }); city.addSolid(px - dx * .6, pz - dz * .6, px + dx * .6, pz + dz * .6, .4); } }
+            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { const turn=yaw+(rnd()-.5)*.3;
+              // Leave the surveyed doors space for the full queue and turn.
+              if(!approaches.some(a=>Math.abs(a[1]-px)<5.4 && Math.abs(a[2]-pz)<5.4)) {
+                cafes.push({ x:px, z:pz, yaw:turn, s:1 });
+                city.addSolid(px-dx*.6,pz-dz*.6,px+dx*.6,pz+dz*.6,.4);
+              } } }
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && H > 13)) {
               const color=awnCols[Math.floor(rnd()*awnCols.length)];
               if(counter?.bay!==c)awn.push({x,z,y:g-1.15,yaw,s:cw-.5,sy:1,sz:1,color});

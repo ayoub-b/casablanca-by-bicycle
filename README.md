@@ -249,3 +249,32 @@ For a 25 fps animation study, create a directory called `speech` and run `node s
 Most landmarks follow their mapped footprints; the heights of most ordinary buildings, and what their fronts look like, are estimates. The tram stops stand near their real places, moved to where the map leaves room.
 
 The idea comes from [Mastafa Foufa’s Casablanca ride](https://mastafafoufa.com/ride/casablanca/). This is an independent version: its code, models and design were written from scratch.
+
+### South Casablanca
+
+Open the map and search for [Californie](https://ayoub-b.github.io/casablanca-by-bicycle/?place=californie),
+[Aïn Chock](https://ayoub-b.github.io/casablanca-by-bicycle/?place=ain-chock),
+[Marjane Californie](https://ayoub-b.github.io/casablanca-by-bicycle/?place=marjane) or
+[Marjane Mers Sultan](https://ayoub-b.github.io/casablanca-by-bicycle/?place=marjane-mers-sultan).
+Choose directions to ride there, or start there directly in Free ride.
+
+Roads, mapped buildings and public destinations use [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+via [Geofabrik Morocco](https://download.geofabrik.de/africa/morocco.html), 25 December 2026 extract, under ODbL.
+Missing footprints, heights, street furnishings, shop interiors and entrance details are interpretations.
+Exterior reference photos informed the street proportions, garden walls and gates in
+[Californie](https://www.mubawab.ma/fr/sd/casablanca/californie/villas-et-maisons-de-luxe-a-vendre)
+and the attached buildings and shutters in [Aïn Chock](https://www.mubawab.ma/fr/sd/casablanca/ain-chock/maisons-a-vendre).
+The photos are not bundled.
+
+Rebuild from the pre-extension data at abeb020 with Python, Shapely 2 and osmium.
+Use a fresh scratch directory for each extract. Keep the original walks and approaches for the exit matching step.
+
+```sh
+python3 scripts/south.py morocco.osm.pbf scratch path/to/abeb020/data
+node scripts/walks.mjs data/city.json data/walks.json
+node scripts/relink.mjs path/to/abeb020/data/walks.json
+node scripts/skyview.mjs scratch/sky.pgm
+convert scratch/sky.pgm -define webp:lossless=true assets/sky.webp
+node scripts/daylight.mjs
+node scripts/check-south.mjs
+```

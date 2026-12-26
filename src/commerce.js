@@ -61,10 +61,12 @@ export const atShop = (shop,side,out) => [
 // order. Streaming, time of day and draw distance never affect the result.
 export function assignSigns(stores) {
   const shops = stores.filter(s=>!s.mapped);
-  const links = shops.map(()=>[]);
+  const links = shops.map(()=>[]), grid=new Map();
   for(let i=0;i<shops.length;i++) {
     const a=shops[i];
-    for(let j=0;j<i;j++) {
+    const cell=Math.floor(a.x/100)*4096+Math.floor(a.z/100);
+    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)
+    for(const j of grid.get(cell+x*4096+z)||[]) {
       const b=shops[j];
       if(a.type!==b.type || Math.abs(a.x-b.x)>=100) continue;
       const d2=(a.x-b.x)**2+(a.z-b.z)**2;
@@ -74,6 +76,8 @@ export function assignSigns(stores) {
       links[i].push([j,cost]);
       links[j].push([i,cost]);
     }
+    if(!grid.has(cell))grid.set(cell,[]);
+    grid.get(cell).push(i);
   }
   const scores=Int32Array.from(links,row=>row.length);
   const seen=new Uint8Array(shops.length), costs=new Float64Array(8);
@@ -123,7 +127,8 @@ export class ShoppingStreets {
   // Select a single bay on a frontage, using a local grid to keep clear of
   // neighbours. No changes to the city's seeded stream or to passable streets.
   add(city,b,x1,z1,x2,z2,len,n) {
-    if (b.style>2 || !n || len<5 || x1< -1470 || x1>1290 || z1< -1600 || z1>1090) return;
+    const south=z1>2400 && (x1>720 || z1<4450);
+    if (b.style>2 || !n || len<5 || !south && (x1< -1470 || x1>1290 || z1< -1600 || z1>1090)) return;
     const dx=(x2-x1)/len, dz=(z2-z1)/len, bay=Math.floor(n/2), width=len/n;
     const x=x1+dx*(bay+.5)*width, z=z1+dz*(bay+.5)*width;
     const outer=x1< -240 || x1>925 || z1< -1200 || z1>235 ||
@@ -138,6 +143,9 @@ export class ShoppingStreets {
     const street=city.nearestStreet(x,z,e=>e.kind<=6,30);
     if (!street || street.d>16 || ((street.x-x)*dz-(street.z-z)*dx)<street.d*.68) return;
     const seed=Math.abs(Math.floor(31*x+73*z+b.seed*657));
+    // Commercial avenues are busiest. Leave most of the residential
+    // frontage to houses, garages and courtyards.
+    if(south && Math.hypot(x-2040,z-6300)>260 && seed%(street.edge.kind<=2 ? 7 : 17)!==0)return;
     if(outer && (street.edge.kind>4 || street.d<street.edge.w*.5+1.35 || seed%3===0))return;
     const named=venues.findIndex(([, , X,Z],i)=> !this.named.has(i) && Math.hypot(X-x,Z-z)<17);
     if (named<0 && (this.occupied.has(cell) || seed%5===0)) return;

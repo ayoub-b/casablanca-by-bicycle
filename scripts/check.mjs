@@ -90,7 +90,7 @@ const jobs = {
       const overlaps=residents.filter(q=>q.pair && q.pair[1].f===q.f && (q.face || q.who===q.pair[1].who) && q.face===q.pair[1].face).length;
       return {shops:shops.length,connected,walked,waited,minClearance,rail,invalid,portraits:portraits.size,overlaps};
     });
-    ok('all staffed shops have an exit',report.shops===614 && report.connected===report.shops,JSON.stringify(report));
+    ok('all staffed shops have an exit',report.shops>614 && report.connected===report.shops,JSON.stringify(report));
     ok('56 faces and distinct conversation partners',report.portraits===56 && !report.overlaps);
     ok('surveyed paths clear walls, avoid rails and wait at kerbs',
       report.walked===94 && report.waited===3 && report.minClearance>.26 && !report.rail && !report.invalid.length);
@@ -296,15 +296,15 @@ const jobs = {
       const {city,bike}=ride.G, shops=city.shops;
       const cafe=shopView(city,'shops')?.arrival, bakery=shopView(city,'bakery')?.arrival;
       const links=!!(bakery && cafe && Math.hypot(bike.x-cafe.x,bike.z-cafe.z)<.1);
-      return {links,shops:shops.length, named:shops.filter(s=>s.mapped).map(s=>s.name),
+      return {links,shops:shops.length, centre:shops.filter(s=>s.z<2000).length, named:shops.filter(s=>s.mapped).map(s=>s.name),
         unique:new Set(shops.map(s=>s.name)).size,
         repeats:shops.filter(a=>shops.some(b=>a!==b && a.name===b.name && Math.hypot(a.x-b.x,a.z-b.z)<100)).length,
         wrongTrade:shops.filter(s=>Math.min(5,s.index>>3)!==s.type).length,
         counters:shops.filter(s=>s.display).length,active:shops.filter(s=>s.staff).length,paths:shops.filter(s=>s.staff?.exit).length};
     });
     ok('shop signs match trades and have no namesakes within 100 m',
-      coverage.shops===3371 && coverage.named.length===5 && coverage.unique===53 && !coverage.wrongTrade && !coverage.repeats, JSON.stringify(coverage));
-    ok('street shops on the corridor', coverage.links && coverage.shops>100 && coverage.counters>60 && coverage.named.length>=3 && coverage.active===614 && coverage.paths===coverage.active,JSON.stringify(coverage));
+      coverage.shops>3371 && coverage.centre===3371 && coverage.named.length===5 && coverage.unique===53 && !coverage.wrongTrade && !coverage.repeats, JSON.stringify(coverage));
+    ok('street shops on the corridor', coverage.links && coverage.shops>100 && coverage.counters>60 && coverage.named.length>=3 && coverage.active>614 && coverage.paths===coverage.active,JSON.stringify(coverage));
     const order=await p.evaluate(async()=>{
       const {play,step,G}=ride, street=play.h.audio.street;
       await street.ready;

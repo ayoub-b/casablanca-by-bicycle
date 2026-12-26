@@ -79,7 +79,8 @@ export function staffShops(city,put) {
       exit=findExit(-1);
       if (exit) sign=-1;
     }
-    if(shop.outer && !exit)continue;
+    // Never queue a customer on a pavement with no safe way out.
+    if(!exit)continue;
     const seller = put({x,z,shop,who:shop.type===0 && shop.seed%2===0 ? 2 : [0,3,7][shop.seed%3],yaw:shop.yaw});
     const queued = !!exit && shop.seed%3!==0;
     shop.staff = {seller,span,queued,exit,sign,pace:.91+(shop.seed%19)*.01};

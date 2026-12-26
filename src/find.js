@@ -16,6 +16,7 @@ function fit(q, k) {
   for (const w of q) { let best = 0, at = -1; for (let i = 0; i < k.length; i++) { if (used.has(i)) continue; const c = k[i], v = c === w ? 1 : c.startsWith(w) ? .55 + .4 * w.length / c.length : w.length > 3 && c.length > 3 && near(w, c) ? .5 : w.length > 4 && near(w, c.slice(0, w.length)) ? .35 : 0; if (v > best) { best = v; at = i; } } if (!best) return 0; used.add(at); sum += best; }
   return sum / q.length * (.75 + .25 * q.length / Math.max(q.length, k.length));
 }
+import {south} from './south.js';
 export class Finder {
   constructor(city) { this.city = city; this.items = null; this.data = null; }
   /** Fetched only when the search is opened for the first time. */
@@ -23,6 +24,7 @@ export class Finder {
   inside(x, z, m = 30) { return this.city.areas.some(([a, b, c, d]) => x > a + m && z > b + m && x < c - m && z < d - m); }
   build() {
     const C = this.city, L = this.items = [], add = (o, ...n) => { o.keys = n.filter(Boolean).map(key); L.push(o); };
+    for (const p of south) add({...p},p.fr,p.ar,...p.aliases);
     for (const p of PLACES) add({ kind: 'place', id: p.id, x: p.x, z: p.z, fr: p.fr, en: p.en, ar: p.ar, w: 1.3 }, p.fr, p.en, p.ar, ALSO[p.en]);
     const S = this.streets = new Map(); for (const e of C.edges) { if (e.kind > 6 || !C.names[e.name][0] && !C.names[e.name][1]) continue; if (!S.has(e.name)) S.set(e.name, []); S.get(e.name).push(e); }
     for (const [i, l] of S) { // the middle of the street, or of the longest of its pieces
@@ -56,6 +58,7 @@ export class Finder {
   of(kind, here, max = 40) { return this.all.filter(o => o.kind === kind && !o.off).map(o => [Math.hypot(o.x - here.x, o.z - here.z), o]).sort((a, b) => a[0] - b[0]).slice(0, max).map(q => q[1]); }
   /** Where a bicycle can stand for it, and which way it looks. */
   spot(o) {
+    if(o.arrival)return {...o.arrival};
     const p = o.id && PLACES.find(p => p.id === o.id); if (p) return { x: p.x, z: p.z, yaw: Math.atan2(p.look[0] - p.x, -(p.look[1] - p.z)) }; const C = this.city, ok = e => e.kind <= 5 && e.w > 2.5, s = (o.street !== undefined && C.nearestStreet(o.x, o.z, e => e.name === o.street && e.kind <= 5, 200)) || C.nearestStreet(o.x, o.z, ok, 900); if (!s) return null;
     const q = s.edge.path.at(s.s), d = Math.hypot(o.x - s.x, o.z - s.z); let dx = q.dx, dz = q.dz; if (o.kind !== 'street' && d > 9) { dx = (o.x - s.x) / d; dz = (o.z - s.z) / d; } return { x: s.x, z: s.z, yaw: Math.atan2(dx, -dz) };
   }

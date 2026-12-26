@@ -4,7 +4,7 @@ import { headlamp } from './headlamp.js';
 import * as THREE from 'three';
 import { bitmap } from './surface.js';
 import { PHONE, THRIFT } from './device.js';
-const W = 1843, H = 1664, CELL = 4, X0 = -5054, Z0 = -2218;
+const W = 2048, H = 2406, CELL = 4, X0 = -5054, Z0 = -2218;
 
 function field(image,red=false) {
   const t=new THREE.Texture(image);
@@ -40,7 +40,7 @@ export async function skyLight() {
     vec3 streetBounce(vec3 p,vec3 n,vec3 sun) {
       // The adjacent panels hold morning, noon and afternoon. Interpolate
       // linear irradiance, undoing the square-root encoding before blending.
-      vec2 uv=(p.xz+2.6*n.xz-vec2(${X0}.,${Z0}.))/vec2(7376.,6656.);
+      vec2 uv=(p.xz+2.6*n.xz-vec2(${X0}.,${Z0}.))/vec2(8192.,9624.);
       uv=clamp(uv,.0015,.9985);
       vec2 noon=vec2((uv.x+1.)/3.,uv.y);
       vec3 a=texture2D(tDaylight,noon).rgb;
