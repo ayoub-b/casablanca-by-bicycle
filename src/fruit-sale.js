@@ -42,3 +42,59 @@ export function weigh(sale,T) {
     yaw:a.yaw+angle*pass, size:mix(mix(1,a.size,up),b.size,pass)
   };
 }
+
+// Older gathering places predate the enclosed market. Fit each group
+// outside the walls, leaving space for three adults and their gestures.
+// Test the actual streets and solids and keep the gate approach clear.
+export function marketPavement(city) {
+  const spots=city.walks.spots.slice();
+  const a=13*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  for(let i=0;i<spots.length;i+=2){
+    const dx=spots[i]-749,dz=spots[i+1]-19;
+    if(Math.abs(dx)>70 || Math.abs(dz)>50)continue;
+    const u=dx*c+dz*s,v=dz*c-dx*s;
+    if(Math.abs(u)>60 || Math.abs(v)>31)continue;
+    const face=v<0?-1:1;
+    let found=false;
+    for(const side of [face,-face]){
+      for(let j=0;j<38;j++) {
+        const along=u+(j%2?1:-1)*Math.ceil(j/2)*3.3;
+        if(Math.abs(along)>56 || Math.abs(along)<10 || (side<0 && Math.abs(along+16)<6))continue;
+        const x=749+c*along-s*side*32.65,z=19+s*along+c*side*32.65;
+        if(city.clearance(x,z,1.4)<1.32 || !city.open(x,z,x,z,1,.25) || city.railed(x,z,2))continue;
+        let free=true;
+        for(let k=0;k<spots.length;k+=2)if(k!==i && (spots[k]-x)**2+(spots[k+1]-z)**2<8){free=false;break;}
+        if(!free)continue;
+        spots[i]=x;spots[i+1]=z;
+        found=true;
+        break;
+      }
+      if(found)break;
+    }
+  }
+  return spots;
+}
+
+// Pass the same face, clothes, stride phase and bag to the ordinary
+// pedestrian simulation. The first leg clears the queue at the gate.
+export function leaveMarket(sale,life) {
+  const q=sale.buyer,city=life.city;
+  if(sale.walker || life.departures.length>=32)return;
+  for(const [x,z] of [[738.4,-17.32],[737.64,-17.9],[742.8,-17.42]]){
+    const exit=city.walks.pavement(x,z,-.974,-.225,city);
+    if(!exit || !city.open(q.X,q.Z,x,z,.22,.2))continue;
+    let clear=true;
+    for(let i=0;i<=14;i++){
+      const X=mix(q.X,x,i/14),Z=mix(q.Z,z,i/14);
+      if(city.clearance(X,Z,.38)<.31 || city.roof(X,Z)){clear=false;break;}
+    }
+    if(!clear)continue;
+    const {X,Z,who,face,build,size,color,f,yaw,ph}=q;
+    sale.walker={...exit,X,Z,who,face,build,size,color,f,yaw,ph,points:[x,z,exit.X,exit.Z],leg:0,
+      carry:true,pace:1.23,paid:true,keep:.16,wait:0,avoid:0};
+    city.walks.aim(sale.walker);
+    life.departures.push(sale.walker);
+    q.here=false;
+    return;
+  }
+}

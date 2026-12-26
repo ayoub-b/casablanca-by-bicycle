@@ -100,7 +100,7 @@ function invite(q,life,T) {
   const I=Math.floor(x/2), J=Math.floor(z/2);
   for(let i=I-1;i<=I+1;i++) for(let j=J-1;j<=J+1;j++) {
     for(let p=life.footways.get(i*65536+j);p;p=p.behind) {
-      if(p.off || p.f!==q.f || p.wave || p.wait || p.umbrella && life.wet ||
+      if(p.off || p.standing || p.f!==q.f || p.wave || p.wait || p.umbrella && life.wet ||
          life.city.walks.over[p.link] || p.who===q.who && p.color===q.color) continue;
       const side=staff.sign*((p.X-shop.x)*shop.dx+(p.Z-shop.z)*shop.dz);
       const out=(p.X-shop.x)*shop.dz-(p.Z-shop.z)*shop.dx;

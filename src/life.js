@@ -1,4 +1,4 @@
-import { oranges, fruitPose, weigh } from './fruit-sale.js';
+import { oranges, fruitPose, weigh, leaveMarket, marketPavement } from './fruit-sale.js';
 import { Contacts } from './contact.js';
 import { beginTraffic, resolveTraffic, insideTraffic, closePass, clearImpact } from './impact.js';
 import { customerStep, cancelStop } from './curbside.js';
@@ -149,7 +149,7 @@ export class Life {
       if (pair.length === 2) pair[0].pair = pair;
     }
     for (const g of guards) put({ ...g, who: [0, 3, 7][Math.floor(r() * 3)] % N, sits: true, guard: true }); // a guard before a villa
-    const W = c.walks.spots;
+    const W = marketPavement(c);
     for (let i = 0; i < W.length; i += 2) {
       const x = W[i], z = W[i+1], n = r() < .3 ? 1 : r() < .7 ? 2 : 3, a = r()*6.28, pair = [];
       // The pavement group beside the market gate belongs to the stall.
@@ -355,7 +355,7 @@ export class Life {
     const T = this.time.value, I = Math.floor(eye.x / 60), J = Math.floor(eye.z / 60); this.waved = Math.max(0, (this.waved || 0) - dt); this.scared = (this.scared || 0) - dt; this.cafe=null; this.around = 0; this.groupX = this.groupZ = 0;
     for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) for (const q of this.cell.get(i * 4096 + j) || NONE) {
       if (q.shop) errand(q,this.hour ?? 16,T,dt,this);
-      else if(q.market) q.here=this.hour>6 && this.hour<20;
+      else if(q.market) q.here=this.hour>6 && this.hour<20 && !(q.sale?.walker && q===q.sale.buyer);
       else if (q.here === undefined || Math.hypot(q.x - eye.x, q.z - eye.z) > 34) { if (q.mood === undefined) { const s = this.city.nearestStreet(q.x, q.z, () => true, 40); q.mood = s ? s.edge.mood : 1; } q.here = q.terrace ? this.hour > 10 && this.hour < 23 : q.cinema ? this.hour > 11 && this.hour < 23 : q.vendor ? true : q.guard ? this.hour > 6.5 && this.hour < 23.5 : q.wake < awake(q.mood, this.hour ?? 16) * (q.sits ? q.mood ? 1.25 : .5 : q.mood ? .95 : .16); } if (!q.here) { q.X = 1e6; continue; }
       const dx = q.X - p.x, dz = q.Z - p.z, d = Math.hypot(dx, dz); if (d < 20) {
         this.around++;
@@ -400,13 +400,16 @@ export class Life {
     }
     const sale=this.oranges;
     if(sale && sale.at<=T) {
-      if(!sale.buyer.here || Math.hypot(sale.buyer.X-p.x,sale.buyer.Z-p.z)>28) {
+      if((!sale.buyer.here || Math.hypot(sale.buyer.x-p.x,sale.buyer.z-p.z)>28) &&
+        (!sale.walker || !this.departures.includes(sale.walker))) {
+        sale.walker=null;
         sale.at=Infinity;
         sale.buyer.yaw=sale.yaw+Math.PI-.09;
         sale.seller.yaw=sale.yaw-.09;
       }else if(this.bags.count<this.bags.instanceMatrix.count) {
         const bag=weigh(sale,T);
         if(bag)place(this.bags.instanceMatrix.array,this.bags.count++,bag.x,bag.y,bag.z,bag.yaw,bag.size);
+        if(!sale.walker && T-sale.at>4.45)leaveMarket(sale,this);
       }
     }
     const f = this.pitch; if (f && Math.hypot(f.x - p.x, f.z - p.z) < 170) this.football(f, p, dt, eye); if (this.ball) this.ball.visible = !!f && Math.hypot(f.x - p.x, f.z - p.z) < 170;

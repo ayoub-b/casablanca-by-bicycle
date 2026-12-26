@@ -196,9 +196,9 @@ With Playwright installed and a screenshots folder, run `node scripts/check.mjs 
 
 ## Buying oranges at Marché Central
 
-[Ride to the market](https://ayoub-b.github.io/casablanca-by-bicycle/?place=market) during opening hours, from 06:00 to 20:00. With sound enabled, approach the green awning beside the gate and stay near the counter. Let the nearby conversations finish. The buyer asks for a price, the seller answers and the buyer orders two kilos. The last line cues the bag on the scale. A single bag moves from the metal pan to the two animated grips.
+[Ride to the market](https://ayoub-b.github.io/casablanca-by-bicycle/?place=market) during opening hours, from 06:00 to 20:00. With sound enabled, approach the green awning beside the gate and stay near the counter. Let the nearby conversations finish. The buyer asks for a price, the seller answers and the buyer orders two kilos. The last line cues the bag on the scale. A single bag moves from the metal pan to the two animated grips. The customer leaves with the bag and rejoins the pavement along Boulevard Mohammed V. The gathering places around the stalls account for the building footprint and leave room for gestures.
 
-Run `node scripts/check-streets.mjs` to check the order of the Darija lines and what happens if the rider leaves before the order. Run `SALE_STUDY=1 node scripts/check.mjs screenshots streetStudy` to stage the animation independently of audio playback and measure the rendered bag position during the exchange.
+Run `node scripts/check-streets.mjs` to check the order of the Darija lines and what happens if the rider leaves before the order. Run `SALE_STUDY=1 node scripts/check.mjs screenshots streetStudy` to stage the animation independently of audio playback, measure the rendered bag position and follow the buyer out to the pavement.
 
 ## People and performance
 

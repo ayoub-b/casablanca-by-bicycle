@@ -2114,6 +2114,14 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
             r.onPan>.1 && r.atWrist>.01 : (label==='weigh'?r.onPan:r.atWrist)<.001),JSON.stringify(info));
         if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
       }
+      const route=await p.evaluate(()=>{
+        const {step,G:{life}}=ride,q=life.oranges.buyer;
+        for(let i=0;i<420;i++)step(.02,life.time.value*1000);
+        const w=life.oranges.walker;
+        return {joined:w && !w.points && w.carry && w.face===q.face && !q.here && life.departures.includes(w),
+          travelled:w && Math.hypot(w.X-q.x,w.Z-q.z),link:w?.link};
+      });
+      ok('buyer carries the bag back into foot traffic',route.joined && route.travelled>5,JSON.stringify(route));
     }
   }finally{await p.close()}
 };

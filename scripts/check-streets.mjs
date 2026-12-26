@@ -275,3 +275,50 @@ function purchase(stop) {
 purchase(false);
 purchase(true);
 console.log('Market voice order, interrupted sale, scale and continuous handoff passed');
+
+import { readFileSync } from 'node:fs';
+import { City } from '../src/city.js';
+import { marketPavement, leaveMarket } from '../src/fruit-sale.js';
+import { followExit } from '../src/errands.js';
+{
+  const read=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
+  const map=new City(read('city'));
+  map.walks=new Walks(read('walks'));
+  const angle=13*Math.PI/180, c=Math.cos(angle),s=Math.sin(angle);
+  const local=(u,v)=>[749+c*u-s*v,19+s*u+c*v];
+  // Include the additional solids registered by the market model.
+  function block(x,z,w,d) {
+    map.addSolidRing(Float32Array.from([[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(
+      ([u,v])=>local(x+u*w/2,z+v*d/2))));
+  }
+  block(0,0,118,59);
+  for(const sign of [-1,1]){
+    block(0,sign*28,14,7.7);
+    for(const side of [-1,1])for(let i=0;i<3;i++)
+      block(side*(14.05+i*5.62),sign*30,2.77,1.05);
+  }
+  const after=marketPavement(map),before=map.walks.spots;
+  let changed=0;
+  for(let i=0;i<before.length;i+=2){
+    const x=after[i],z=after[i+1];
+    if(x===before[i] && z===before[i+1])continue;
+    assert.ok(map.clearance(x,z,1.4)>=1.31 && !map.railed(x,z,2));
+    assert.ok(Math.abs((z-19)*c-(x-749)*s)>32.5);
+    changed++;
+  }
+  assert.equal(changed,11);
+  const [x,z]=local(-14.97,-30.02);
+  const sale=oranges(q=>Object.assign(q,{X:q.x,Z:q.z,face:13,ph:.21,size:.96,here:true}),{x,z,yaw:angle});
+  const crowd={city:map,departures:[]};
+  leaveMarket(sale,crowd);
+  leaveMarket(sale,crowd);
+  assert.equal(crowd.departures.length,1);
+  const [walker]=crowd.departures;
+  assert.ok(!sale.buyer.here && walker.carry && walker.face===sale.buyer.face);
+  for(let i=0;i<200 && walker.points;i++){
+    followExit(walker,crowd,{},1/30,0,-1);
+    assert.ok(map.clearance(walker.X,walker.Z,.45)>.29);
+  }
+  assert.ok(!walker.points && !map.walks.over[walker.link] && walker.ph>2);
+  console.log('Repositioned 11 groups and walked from the fruit scale onto pavement',walker.link);
+}
