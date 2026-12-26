@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {City} from '../src/city.js';
 import {Finder} from '../src/find.js';
 import {Walks} from '../src/walks.js';
+import {customers,shopping,promenade} from '../src/mall-walk.js';
 import {south,southernPlace} from '../src/south.js';
 const get=async name=>JSON.parse(await readFile(new URL('../data/'+name+'.json',import.meta.url)));
 const city=new City(await get('city')), finder=new Finder(city), walks=new Walks(await get('walks'));
@@ -31,4 +32,41 @@ for(const p of south){
   assert.ok(walks.pick(x,z,()=>.46)>=0,slug+' pavements');
   if(slug==='californie')assert.ok(villas>.65*b.length);
   if(slug==='ain-chock')assert.ok(villas<.1*b.length && size[1]>1.35*size[0]);
+}
+
+// A blocked service drive must hold shoppers at the kerb. Once traffic
+// clears, check a full circuit, including the path under the canopy.
+const rider={x:-1884,z:5713,yaw:0,v:0};
+for(const rate of [24,60,120]){
+  const life={hour:16,over:[],gap:()=>false,stride:()=>1.4};
+  const cast=[];
+  life.shoppers=customers(o=>{
+    const q={X:o.x,Z:o.z,ox:0,oz:0,ph:0,wake:.2,...o};
+    cast.push(q);
+    return q;
+  });
+  const first=life.shoppers.at(-1);
+  function step(){
+    life.over.length=0;
+    for(const q of cast){
+      shopping(q,life,rider,1/rate);
+      assert.ok(city.clearance(q.x,q.z,.6)>.38);
+      assert.ok(Number.isFinite(q.x+q.z+q.ph+q.yaw));
+    }
+  }
+  for(let n=0;n<6*rate;n++)step();
+  assert.ok(Math.abs(first.mall.s-promenade.cum[11])<.01);
+  assert.equal(life.over.length,0);
+  life.gap=()=>true;
+  let crossings=0;
+  for(let n=0;n<145*rate;n++){
+    step();
+    if(life.over.includes(first))crossings++;
+  }
+  assert.ok(crossings/rate>8);
+  assert.ok(first.ph>72);
+  life.hour=23;
+  step();
+  assert.ok(cast.every(q=>!q.here));
+  console.log('Californie Mall',rate,'Hz, completed circuit, waited for traffic and closed');
 }

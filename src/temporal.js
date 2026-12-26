@@ -15,12 +15,12 @@ export class Motion {
     const {w,h,data,screen,from,to}=this;
     data.fill(0);
     this.count=0;
-    for(const group of [life?.cars,life?.mopeds,life?.people,life?.departures]){
+    for(const group of [life?.cars,life?.mopeds,life?.people,life?.departures,life?.shoppers]){
       if(!group)continue;
       const car=group===life.cars, bike=group===life.mopeds;
       for(const q of group){
         const x=q.X,z=q.Z;
-        if(q.off || !Number.isFinite(x+z) || (x-cam.position.x)**2+(z-cam.position.z)**2>65*65){
+        if(q.off || (q.mall && !q.here) || !Number.isFinite(x+z) || (x-cam.position.x)**2+(z-cam.position.z)**2>65*65){
           this.last.delete(q);continue;
         }
         let old=this.last.get(q);

@@ -98,7 +98,10 @@ export class Conversations {
     // exchange. A second pair can finish a quieter story on its own clock.
     if(this.behind && !this.scene && life.pairs.length<2) return;
     // A reply may overlap its partner. A bell greeting still has priority.
-    const exchange=this.scene?.previous && this.scene.previous===sound.voice?.person;
+    // Web Audio may already have cleared the first speaker in onended.
+    // The pair still owns the short pause unless another voice took it.
+    const exchange=this.scene?.previous && (this.scene.previous===sound.voice?.person ||
+      (!sound.voice && this.scene.reservedUntil===sound.nextVoice));
     if (now<this.next || (!this.behind && !exchange && now<sound.nextVoice)) return;
     if (!this.scene) {
       this.next = now + .4;
@@ -214,6 +217,7 @@ export class Conversations {
     sound.utter(order ? 'shops' : fish ? 'stall' : bank || 'neighbours', start, duration, person, (x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(3,d), d/24, this.behind, this.scene.clip);
     if(this.scene.topic==='oranges' && turn===2)
       person.sale.at=life.time.value+duration*.71;
+    if(!this.behind)this.scene.reservedUntil=sound.nextVoice;
     person.talking = duration;
     const partner=people[1-turn%2];
     person.partner=partner;

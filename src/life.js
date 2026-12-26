@@ -1,4 +1,5 @@
 import { oranges, fruitPose, weigh, leaveMarket, marketPavement } from './fruit-sale.js';
+import { customers, shopping } from './mall-walk.js';
 import { Contacts } from './contact.js';
 import { beginTraffic, resolveTraffic, insideTraffic, closePass, clearImpact } from './impact.js';
 import { customerStep, cancelStop } from './curbside.js';
@@ -231,6 +232,7 @@ export class Life {
       c.arcade.patrons=pair;
       c.arcade.clerk=put({...c.arcade.seller,inside:4,stall:true,who:2});
     }
+    this.shoppers=customers(put);
     let spot = null; for (let i = 0; i < 1500 && !spot; i++) { const x = -424 + (r() - .5) * 260, z = 640 + (r() - .5) * 300; if (c.clearance(x, z, 10) >= 10 && !c.nearestStreet(x, z, e => e.kind <= 4, 14)) spot = { x, z }; }
     if (spot) { this.pitch = { ...spot, b: { x: spot.x, z: spot.z, vx: 2, vz: 1, h: .11, vy: 0 }, team: Array.from({ length: 8 }, (_, i) => ({ X: spot.x + Math.cos(i * .785) * 6, Z: spot.z + Math.sin(i * .785) * 6, yaw: 0, who: [0, 3, 0, 7, 3, 0, 7, 3][i] % N, color: cloth[i % 2 ? 2 : 1], size: .84, ph: r(), v: 0, a: i })) }; const g = new Shape().ball(.11, { color: '#f4f2ec' }, 14); for (let i = 0; i < 8; i++) g.ball(.045, { at: [Math.sin(i * 2.4) * .078, .078 * Math.cos(i * 1.1), Math.cos(i * 2.4) * .078 * Math.sin(i * 1.1 + 1)], color: '#1b1b1b' }, 6); this.ball = new THREE.Mesh(g.build(), paint()); this.ball.castShadow = true; this.ball.renderOrder = 10; this.scene.add(this.ball); }
   }
@@ -398,7 +400,8 @@ export class Life {
     this.pairs.length = 0;
     const T = this.time.value, I = Math.floor(eye.x / 60), J = Math.floor(eye.z / 60); this.waved = Math.max(0, (this.waved || 0) - dt); this.scared = (this.scared || 0) - dt; this.cafe=null; this.around = 0; this.groupX = this.groupZ = 0;
     for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) for (const q of this.cell.get(i * 4096 + j) || NONE) {
-      if (q.shop) errand(q,this.hour ?? 16,T,dt,this);
+      if(q.mall || q.mallSeat)shopping(q,this,p,dt);
+      else if (q.shop) errand(q,this.hour ?? 16,T,dt,this);
       else if(q.inside) q.here=arcadeVisible && isTrading(trades[q.inside],this.hour ?? 16);
       else if(q.market) q.here=this.hour>6 && this.hour<20 && !(q.sale?.walker && q===q.sale.buyer);
       else if (q.here === undefined || Math.hypot(q.x - eye.x, q.z - eye.z) > 34) { if (q.mood === undefined) { const s = this.city.nearestStreet(q.x, q.z, () => true, 40); q.mood = s ? s.edge.mood : 1; } q.here = q.terrace ? this.hour > 10 && this.hour < 23 : q.cinema ? this.hour > 11 && this.hour < 23 : q.vendor ? true : q.guard ? this.hour > 6.5 && this.hour < 23.5 : q.wake < awake(q.mood, this.hour ?? 16) * (q.sits ? q.mood ? 1.25 : .5 : q.mood ? .95 : .16); } if (!q.here) { q.X = 1e6; continue; }
@@ -434,6 +437,7 @@ export class Life {
         q.yaw=this.city.arcade.seller.yaw+.18*q.reading;
         pose=3.24+q.reading*(1.46+.085*Math.sin(clock*3));
       }
+      if(q.mall && q.walking)pose=-1;
       if (q.vendor && d < 8) pose=3.45+.32*Math.sin(clock*2.15);
       if (q.shop) {
         if (q.walking) pose = -1;
