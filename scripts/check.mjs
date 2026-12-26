@@ -3,7 +3,7 @@ import { createServer } from 'node:http'; import { readFile } from 'node:fs/prom
 const { chromium } = createRequire(import.meta.url)('playwright'), root = fileURLToPath(new URL('..', import.meta.url)), out = process.argv[2], only = process.argv.slice(3), types = { '.mp3': 'audio/mpeg', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const srv = createServer(async (q, r) => { try { const p = normalize(decodeURIComponent(q.url.split('?')[0])); const b = await readFile(join(root, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'content-type': types[extname(p)] || (p.endsWith('/') ? 'text/html' : 'application/octet-stream') }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0); const url = `http://localhost:${srv.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: process.env.NATIVE_GPU ? ['--enable-pinch'] : ['--enable-pinch', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++; };
-const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); if(only.includes('streetBench')||only.includes('streetStudy'))await p.addInitScript(()=>{Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
+const page = async (o = {}, real, suffix = '') => { const c = await browser.newContext({ viewport: { width: 1120, height: 640 }, locale: 'en-GB', ...o }), p = await c.newPage(); let broke; const dead = new Promise((_, no) => { broke = no; }); dead.catch(() => {}); p.on('pageerror', e => { ok('no page error', false, e.message); broke(e); }); p.on('console', m => { if (m.type() === 'error' || /THREE\.(WebGLProgram|WebGLShader)/.test(m.text())) ok('no console error', false, m.text().slice(0, 600)); }); if (!real) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; }); if(only.includes('streetBench')||only.includes('streetStudy')||only.includes('coastRide')||only.includes('coastViews'))await p.addInitScript(()=>{Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}); await p.goto(url+suffix); await Promise.race([dead, p.waitForFunction(() => window.ride || /:/.test(document.getElementById('loadText').textContent), null, { timeout: +(process.env.BOOT_MS || 240000), polling: 200 })]); return p; };
 const fast = async (o = {}) => { const p = await page({ viewport: { width: 640, height: 360 }, ...o }); await p.evaluate(() => ride.level(0)); return p; }; // the logic does not need the full picture
 const shot = async (p, n) => { await p.waitForFunction(() => !ride.busy(), null, { timeout: 40000, polling: 50 }); await p.evaluate(() => { ride.G.maps.finish(1e9); ride.level(2); ride.G.renderer.setPixelRatio(1); for (let i = 0; i < 7; i++) ride.step(.003, 500); ride.draw(); }); if (out) await p.screenshot({ path: `${out}/${n}.png`, timeout: 120000 }); };
 const jobs = {
@@ -727,7 +727,7 @@ const jobs = {
       chat.update(play);
       return { dialogue, leftScene: replies.length===4 && !chat.scene, dry, rain, valid, stable, wall, bytes: s.pcmBytes, released: !s.traffic.size, count: Object.keys(s.buffers).length, left: energy(0), right: energy(1) };
     });
-    ok('all sound files decode and voice cues match captions', r.count === 25 && r.dry === 24 && r.rain > 12 && r.valid, JSON.stringify(r));
+    ok('all sound files decode and voice cues match captions', r.count === 26 && r.dry === 25 && r.rain > 12 && r.valid, JSON.stringify(r));
     ok('two neighbours trade lines, honour cooldown and stop when out of earshot', r.dialogue && r.leftScene);
     ok('decoded street audio stays under 45 MiB', r.bytes > 0 && r.bytes < 45 * 1048576);
     ok('vehicle audio follows identity and releases distant sources', r.stable && r.released);
@@ -2235,6 +2235,90 @@ if(only.includes('coast'))jobs.coast=async()=>{
     });
     ok('touch follow, detour, arrive, restart and release',result.auto && result.along>1 &&
       result.returned && result.arrived && Math.abs(result.restarted-5000)<.01 && result.ended,JSON.stringify(result));
+  }finally{await p.close()}
+};
+if(only.includes('coastRide'))jobs.coastRide=async()=>{
+  const p=await page({viewport:{width:844,height:390},hasTouch:true,isMobile:true},false,'?place=5km');
+  await p.evaluate(()=>{ride.level(1);ride.level(0)});
+  await p.click('[data-mode=ride]');
+  try{
+    await p.evaluate(()=>{
+      const {act,G,state}=ride;
+      act.set('flow',false);act.set('cam','first');act.hour(16);act.set('sound',false);
+      act.menu();act.coastFollow();
+      window.routeTest={path:state().route,frames:0,walk:0,worst:0,hails:new Set(),seats:new Set(),seen:new Set()};
+    });
+    let r;
+    for(let i=0;i<42;i++) {
+      r=await p.evaluate(()=>{
+        const {G,state,step}=ride, {bike,life}=G, t=window.routeTest;
+        for(let j=0;j<800 && state().target && state().auto;j++){
+          step(.05,50*t.frames++);
+          if(!Number.isFinite(bike.x+bike.z+bike.v))throw Error('non-finite bike');
+          if(bike.onFoot)t.walk++;
+          if(j%8===0){
+            const q=t.path.project(bike.x,bike.z);
+            t.worst=Math.max(t.worst,q.d);
+            t.seen.add(Math.floor(q.s/100));
+            for(const p of life.departures)if(p.fare) {
+              t.hails.add(p);
+              if(p.fare.stage==='ride')t.seats.add(p);
+            }
+          }
+        }
+        const {s,d}=t.path.project(bike.x,bike.z);
+        return {s:Math.round(s),d:Math.round(d),x:bike.x,z:bike.z,time:t.frames*.05,walk:t.walk*.05,
+          bins:t.seen.size,hails:t.hails.size,rides:t.seats.size,peakDeviation:t.worst,
+          arrived:!state().target,auto:state().auto};
+      });
+      console.log('riding',JSON.stringify(r));
+      if(!r.auto || r.arrived)break;
+    }
+    ok('free rider reaches ocean through live traffic',r.arrived && r.s>4990 && r.bins===50 && r.rides>0,JSON.stringify(r));
+  }finally{await p.close()}
+};
+if(only.includes('coastViews'))jobs.coastViews=async()=>{
+  const p=await page({viewport:{width:960,height:540},hasTouch:true,isMobile:true},false,'?place=5km');
+  try {
+    await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:90000,polling:50});
+    await p.evaluate(()=>{ride.level(1);ride.level(0)});
+    await p.click('[data-mode=ride]');
+    const path=await p.evaluate(()=>{
+      const {act,G,state}=ride;
+      act.set('flow',false);act.set('cam','first');act.set('clearView',true);
+      window.rideLine=state().route;
+      return {points:rideLine.pts,shops:G.city.shops.map(q=>[q.x,q.z,q.type,+!!q.staff])};
+    });
+    const files=await import('node:fs/promises');
+    if(out)await files.writeFile(join(out,'streets.json'),JSON.stringify(path));
+    for(const [label,s,hour,look,up] of [
+      ['park',45,9,.07,.07],['square',818,13,-.23,.09],['rialto',1283,15,.34,.13],
+      ['market',1596,16,1.05,.08],['port',2360,17,.03,.095],
+      ['medina',3005,17.4,.08,.08],['ocean',4550,18.55,-.14,.09],
+      ['mosque',4915,19.1,.22,.21],['bread',-1,15,0,.1],['cafe',-2,18.85,0,.1]
+    ]) {
+      const row=await p.evaluate(({s,hour,look,up})=>{
+        const {act,G,gaze,step}=ride, {bike,sky,renderer,post,scene,cam}=G;
+        const a=rideLine.at(s);
+        let x=a.x,z=a.z,yaw=Math.atan2(a.dx,-a.dz)+look;
+        if(s<0){
+          [x,z,yaw]=s===-1?[518,178,-2.108]:[521,28,-1.89];
+        }
+        act.hour(hour);
+        Object.assign(bike,{x,z,yaw,v:0,steer:0,lean:0});
+        Object.assign(gaze,{yaw:0,up,hold:20});
+        for(let i=0;i<118;i++)step(.02,i*20);
+        post.mOut.uniforms.uShut.value=0;
+        post.mOut.uniforms.uSeed.value=13;
+        renderer.shadowMap.needsUpdate=true;
+        post.render(scene,cam,sky);
+        const png=renderer.domElement.toDataURL('image/png').split(',')[1];
+        return {...ride.info(),png,s,x:bike.x,z:bike.z,hour,people:G.life.cast.reduce((n,c)=>n+c.meshes.reduce((k,m)=>k+m.count,0),0)};
+      },{s,hour,look,up});
+      const {png,...info}=row;
+      ok(label+' ride view',png.length>40000 && info.calls>20,JSON.stringify(info));
+      if(out)await files.writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
+    }
   }finally{await p.close()}
 };
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }

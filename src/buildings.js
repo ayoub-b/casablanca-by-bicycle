@@ -37,7 +37,7 @@ function signs() {
 
 const FRAG = `
 const float signHeight=1./${signRows.toFixed(1)};
-varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;uniform float uNight,uDay,uOpen,uLate,uTrading[6];uniform vec3 uSun;uniform sampler2D tPeel,tPlaster,tPn,tShop,tSign;
+varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;uniform float uNight,uDay,uOpen,uLate,uTrading[6],uRaise[6];uniform vec3 uSun;uniform sampler2D tDisplays,tPeel,tPlaster,tPn,tShop,tSign;
 float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 // Each run of eight adjacent bays gets eight different trades, in a facade-specific order.
 float trade(float bay,float seed){
@@ -76,7 +76,10 @@ void facade(inout vec3 c){
   // Style 11 is the actual back wall of the covered shopping passage.
   bool gallery=st==11.;
   if(gallery)st=1.;
-  float far=length(vP-cameraPosition);vec4 pl=texture2D(tPlaster,vF/4.+sd*7.);vec3 pn=texture2D(tPn,vF/4.+sd*7.).xyz*2.-1.;float near=exp(-far*.02);
+  float far=length(vP-cameraPosition);vec4 pl=texture2D(tPlaster,vF/4.+sd*7.);float detail=1.-smoothstep(66.,145.,far);
+  vec3 pn=vec3(0.);
+  if(detail>0.)pn=textureGrad(tPn,vF/4.+sd*7.,gx*.25,gy*.25).xyz*2.-1.;
+  float near=exp(-far*.02)*detail;
   if(st>8.5&&st<9.5){ // round tiles in rows, from the eaves to the ridge
     float fu=fwidth(u),a=fract(u/.21),k=1.-smoothstep(.05,.16,fu),row=fract(v/.36),id=hh(floor(vec2(u/.21,v/.36))+sd*9.);c*=(.74+.42*id*k)*(.9+.2*hn(vF*.5));c*=mix(.80,mix(.42,1.12,sin(a*3.1416)),k);c*=1.-.45*k*(1.-smoothstep(0.,.14,row));c=mix(c,c*vec3(.62,.60,.52),.5*smoothstep(.5,.8,hn(vF*.7+sd*20.)));if(c.g>c.r)c*=.72;facRough=c.g>c.r?.55:.8;facEmit=vec3(0.);return;}
   if(st>6.5&&st<7.5){c*=pl.rgb*(.58+.3*hn(vF*.35)+.14*hn(vF*2.));c=mix(c,vec3(.30,.27,.24),.45*smoothstep(.55,.8,hn(vF*.12+sd*40.)));return;}
@@ -84,9 +87,14 @@ void facade(inout vec3 c){
   float fu=fwidth(u),fv=fwidth(v),w=max(fu,.004)*.8,wv=max(fv,.004)*.8;
   // weather: rain streaks from the parapet, damp and soot at the foot, patches where the render has come off
   {vec3 w0=mix(vec3(.78),pl.rgb,.6)/.80;float cl=dot(c,vec3(.33));if(st<2.5)c=mix(c,cl*vec3(1.015,1.,.97),.38)*1.05;c*=w0;}facN=vec3(pn.xy*near,1.);c*=.92+.12*hn(vF*.22+sd*50.);
-  bool tidy=st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.),streak=hn(vec2(u*2.3+sd*90.,v*.07))*hn(vec2(u*7.+sd*30.,v*.15));c*=1.-(.38*age*smoothstep(.28,.62,streak)*smoothstep(H-9.,H,v));c=mix(c,c*vec3(.80,.74,.66),age*.34*smoothstep(.42,.75,hn(vec2(u*.8+sd*70.,v*.13))));
+  bool tidy=st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.);
+  if(detail>0.) {
+  vec3 clean=c;
+  float streak=hn(vec2(u*2.3+sd*90.,v*.07))*hn(vec2(u*7.+sd*30.,v*.15));c*=1.-(.38*age*smoothstep(.28,.62,streak)*smoothstep(H-9.,H,v));c=mix(c,c*vec3(.80,.74,.66),age*.34*smoothstep(.42,.75,hn(vec2(u*.8+sd*70.,v*.13))));
   float damp=1.-smoothstep(.1,2.2,v+1.5*hn(vec2(u*.7,sd*30.))-.4);c*=mix(vec3(1.),vec3(.64,.60,.56),damp*.7);
-  float lost=hn(vF*.45+sd*133.)*.7+hn(vF*2.6+sd*17.)*.3-(.80-.17*age*age-.10*damp)-(tidy?.4:0.),bare=0.;{vec4 pe=texture2D(tPeel,vF/3.+sd*5.);bare=smoothstep(.0,.10,lost)*pe.a;float rim=smoothstep(-.06,.10,lost);c=mix(c,c*mix(vec3(1.),pe.rgb*1.2,.6),rim*(1.-pe.a));c=mix(c,pe.rgb*vec3(.74,.70,.64),bare);}
+  float lost=hn(vF*.45+sd*133.)*.7+hn(vF*2.6+sd*17.)*.3-(.80-.17*age*age-.10*damp)-(tidy?.4:0.),bare=0.;{vec4 pe=textureGrad(tPeel,vF/3.+sd*5.,gx/3.,gy/3.);bare=smoothstep(.0,.10,lost)*pe.a;float rim=smoothstep(-.06,.10,lost);c=mix(c,c*mix(vec3(1.),pe.rgb*1.2,.6),rim*(1.-pe.a));c=mix(c,pe.rgb*vec3(.74,.70,.64),bare);}
+  c=mix(clean,c,detail);
+  }
   vec3 base=c;
   if(st>7.5)c*=1.12;
   if(st>9.5){ // a garden wall: render, or thin courses of stone, over a stone foot
@@ -252,7 +260,7 @@ void facade(inout vec3 c){
       q=mix(q,vec3(.10,.10,.11),post*step(.62,fract(sd*29.))*step(v,b.w)*.85);
     }
     else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
-      float row=kd;
+      float row=kd,raised=shut?0.:1.,wares=-1.;
       if(gallery){
         // No repeated signs along the row. The café and bookshop use the
         // same hours as their staff, chairs, counter and displays.
@@ -265,16 +273,38 @@ void facade(inout vec3 c){
         kd=kind<.5?0.:kind<1.5?1.:kind<2.5?3.:kind<3.5?5.:kind<4.5?7.:4.;
         row=8.+floor(business*.25);
         va=mod(business,4.);
-        shut=uTrading[int(kind)]<.5;
+        // Roll the slats up before opening and down after last service.
+        // Shift each shop's clock slightly so adjacent doors move separately.
+        raised=smoothstep(.0,.68,uRaise[int(kind)]-.32*fract(sd*23.));
+        shut=raised<1. && y>=raised*b.w;
+        wares=kind;
       }
       if(op>.0){vec3 o;recess=op*.68;
-        if(shut){vec4 h=hole(vec2(x,y),b,.16);float rib=y*11.,k=1.-smoothstep(.15,.6,fv*11.);vec3 sh=mix(paintOf(fract(r*15.3)),vec3(.40,.41,.41),.55)*(.85+.3*hn(vec2(u*.9,v*.9)));sh*=1.-k*.35*smoothstep(.75,1.,fract(rib));sh=mix(sh,sh*vec3(.62,.45,.32),smoothstep(.55,.8,hn(vec2(u*3.,v*.8)+sd*20.))*.8);
+        if(shut){vec4 h=hole(vec2(x,y),b,.16);float rib=(y-raised*b.w)*11.,k=1.-smoothstep(.15,.6,fv*11.);vec3 sh=mix(paintOf(fract(r*15.3)),vec3(.40,.41,.41),.55)*(.85+.3*hn(vec2(u*.9,v*.9)));sh*=1.-k*.35*smoothstep(.75,1.,fract(rib));sh=mix(sh,sh*vec3(.62,.45,.32),smoothstep(.55,.8,hn(vec2(u*3.,v*.8)+sd*20.))*.8);
           o=h.w<.5?sh*sunAt(h.xy,.16,b):base*.62;if(h.w<.5)facN=vec3(0.,k*.7*cos(rib*6.283),1.);ro=.5;}
         else{float setback=2.4+1.6*fract(r*19.);vec4 h=hole(vec2(x,y),b,setback);vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);float W=b.z-b.x;vec2 sc=vec2(1./W,1./b.w);
           if(h.w<.5)o=pic(tShop,vec2((h.x-b.x)/W,h.y/b.w),cell,sc);
           else if(h.w<1.5)o=pic(tShop,vec2(mix(.05,.95,h.z/setback),h.y/b.w),cell,sc)*.62;
           else if(h.w<2.5){vec2 f=floor(vec2(h.x,h.z)/.33);o=mix(vec3(.42,.38,.32),vec3(.20,.17,.15),mod(f.x+f.y,2.)*(1.-smoothstep(.05,.3,fu)));}
           else o=vec3(.62,.60,.55);
+          if(wares>=0. && h.w<1.5) {
+            // Different planes for the shop return and the back wall. Fit
+            // the shelves into a timber reveal with a recessed lintel.
+            float a=h.w<.5 ? (h.x-b.x)/W : (h.x>0.?1.-h.z/setback:h.z/setback);
+            float e=h.y/b.w;
+            vec4 tile=vec4(mod(wares,3.)/3.,wares<3.?.5:0.,1./3.,.5);
+            if(h.w<.5 || fract(sd*39.)>.49) {
+              float fit=.86+.11*fract(r*9.);
+              vec2 shelf=vec2(.5+(a-.5)*fit,e);
+              vec3 display=pic(tDisplays,shelf,tile,sc);
+              float joins=bx(a,.026,.974,w/W)*bx(e,.09,.925,wv/b.w);
+              float shade=.68+.32*smoothstep(.0,.115,min(min(a,1.-a),.96-e));
+              o=mix(vec3(.116,.059,.03),display*shade,joins)*(h.w<.5?1.35:.63);
+            }
+            // A strip light above the cases and a dark beam underneath.
+            float strip=bx(e,.939,.956,wv/b.w)*bx(a,.12,.88,w/W);
+            o+=vec3(1.,.79,.52)*strip*1.6;
+          }
           if(gallery && co==5. && h.w<1.5){
             // The optician has fitted oak wall rails, a mirror and pairs
             // of lenses. A painted fascia above the cases catches the light.
@@ -347,7 +377,7 @@ void facade(inout vec3 c){
 export async function buildBuildings(scene, city, sky, told = () => 0) {
   const aprons=[], signWalls=[];
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uRaise:{value:new Float32Array(6)}, tDisplays:{value:picture("displays.webp",true)}, uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, more);
     s.vertexShader = 'attribute vec2 aF;attribute vec4 aI;varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF*.01;vI=aI*vec4(.01,.00390625,1.,.01);\n#ifdef USE_BATCHING\nvP=(modelMatrix*batchingMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\nvWn=normal;');
@@ -411,7 +441,8 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (counter) {
           // Store the tile and offset. Its vertex array can grow during the build.
           const canopy={x:counter.x,z:counter.z,y:GROUND[b.style]-1.13,yaw:counter.yaw,
-            s:counter.width-.36,sy:b.style===0?.68:1,sz:.82};
+            s:counter.width-.36,sy:(b.style===0?.68:1)*[.88,.75,1.08,.67,.91,1][counter.type],
+            sz:[.88,.72,.7,.56,.72,1.13][counter.type],striped:[false,true,true,false,false,false][counter.type]};
           awn.push(canopy);
           signWalls.push({counter,canopy,t,start:t.n-4});
         }
@@ -517,7 +548,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     }
   }
   const all = [...parts, S(bi, near.build(), metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, iron.build(), pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, full.build(), pm, { max: 190, cap: 4000, shadow: true }),
-    S(awn.filter((_, i) => i % 5 < 2), awning(true), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((_, i) => i % 5 >= 2), awning(false), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
+    S(awn.filter((q, i) => q.striped ?? i % 5 < 2), awning(true), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), awning(false), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
     S(some(bal, .16), wash.build(), pm, { max: 95, cap: 500, shadow: true, cast: 36 }), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
@@ -532,6 +563,6 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   };
   city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,sky.night.value,more.uOpen.value);
   city.shops = streets.stores;
-  all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
+  all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading,more.uRaise.value); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }
 const IRON = new THREE.Color('#1d2224'), WOOD = [[.05, .14, .30], [.05, .20, .14], [.22, .12, .06], [.30, .36, .36], [.27, .085, .06]].map(c => new THREE.Color(...c));

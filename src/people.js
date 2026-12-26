@@ -256,12 +256,22 @@ if(vCloth.a<1. && vMapUv.x>.6667 && vMapUv.y<.5) {
   float crease=1.-smoothstep(.2,2.,abs(fold-3.));
   skin*=1.-.58*lid*vClose*crease;
   float edge=mouth.x/(wide*(24.+9.*vSpeak));
-  float opening=vSpeak*8.*max(0.,1.-edge*edge);
-  float seal=abs(mouth.y-1.6*vSpeak+edge*edge*1.7);
-  float lip=(1.-smoothstep(.88,1.,abs(edge)))*(1.-smoothstep(opening-.9,opening+1.,seal))*smoothstep(.04,.31,vSpeak);
-  vec3 cavity=vec3(.037,.008,.006)+vec3(.30,.23,.17)*smoothstep(.7,1.,vSpeak)*(1.-smoothstep(-4.,-1.,mouth.y));
+  // Rounded vowels hide the teeth. A spread vowel uncovers a narrow
+  // band below the upper lip. The lower lip follows the jaw.
+  float roundLip=max(0.,-vWidth);
+  float opening=vSpeak*(7.6+1.9*roundLip)*max(0.,1.-edge*edge);
+  float bow=1.1*exp(-abs(edge)*7.);
+  float centre=mouth.y-2.6*vSpeak+edge*edge*(1.55+vLift)+bow;
+  float aa=clamp(.65*fwidth(centre),.84,3.8);
+  float lip=(1.-smoothstep(.77,1.,abs(edge)))*(1.-smoothstep(opening-aa,opening+aa,abs(centre)))*smoothstep(.06,.32,vSpeak);
+  float teeth=(1.-smoothstep(-1.6-aa,-1.6+aa,centre))*(1.-smoothstep(.49,.84,abs(edge)));
+  float tongue=smoothstep(1.7,6.,centre)*vSpeak;
+  vec3 cavity=vec3(.034,.009,.006)+vec3(.108,.025,.023)*tongue;
+  cavity=mix(cavity,vec3(.40,.332,.265),teeth*smoothstep(.31,.87,vSpeak)*(1.-roundLip*.94));
   skin=mix(skin,cavity,lip);
-  skinMask=smoothstep(.04,.84,vFace.z);
+  float feather=smoothstep(.022,.94,vFace.z);
+  skinMask=mix(feather,smoothstep(.03,.78,vFace.z),1.-rim);
+  diffuseColor.rgb=mix(diffuseColor.rgb,skin,.18*rim*feather);
   // Catchlights shrink as the eyelids meet. A fixed roughness highlight
   // across the entire orbit would bleach out a moving iris.
   eyeCoat=pupilMask*(1.-vClose);
@@ -403,7 +413,10 @@ vWidth=aAct.w;
 float down=vFace.y;
 strayed.x+=position.x*faceShape.x*vFace.z*smoothstep(8.,94.,down);
 strayed.z-=faceShape.y*vFace.z*smoothstep(68.,141.,down);
-strayed.y-=aPortrait.w*.004*vSpeak;
+strayed.y-=aPortrait.w*.006*vSpeak;
+float jaw=smoothstep(103.,164.,down)*(1.-smoothstep(165.,215.,down))*vFace.z;
+strayed.y-=.0038*jaw*vSpeak;
+strayed.z+=.002*jaw*vSpeak;
 float cheeks=(1.-smoothstep(.012,.036,abs(abs(position.x)-.043)))*(1.-smoothstep(15.,60.,abs(down-68.)));
 strayed.y+=cheeks*vFace.z*vLift*.0025;
 float lipArea=vFace.z*(1.-smoothstep(8.,34.,abs(down-119.)));
@@ -523,6 +536,8 @@ if(shoes>0. && position.y<.85){
       still=actor.plant
       pose=actor.hold
     }
+    this.drawPose=pose
+    this.drawPlant=still
     const offset=pose!==9 && this.alternate(actor)?this.rigOffset:0
     // Keep the vertex attribute count unchanged. Only the fractional gait
     // phase and the integer animation row are read by the skinning shader.

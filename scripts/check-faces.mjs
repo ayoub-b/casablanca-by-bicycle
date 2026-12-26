@@ -55,7 +55,7 @@ try {
       for(let i=0;i<8;i++)shoot(i,variant?[3,21,4,10,16,15,9,23][i]:0,angle,name==='speech',lod);
       results[name]=renderer.domElement.toDataURL('image/png').split(',')[1];
     }
-    const tris=people.map(a=>a.lods.map(g=>g.index.count/3));
+    const tris=people.map(a=>a.lods.map(g=>Math.min(g.index.count,g.drawRange.count)/3));
     return {results,tris};
   },{width,height});
   const {writeFile}=await import('node:fs/promises');

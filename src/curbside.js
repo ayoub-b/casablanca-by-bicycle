@@ -61,7 +61,7 @@ export function cancelStop(c) {
   }
 }
 
-function openGap(life,c,p) {
+export function openGap(life,c,p) {
   const {dx,dz}=c;
   const incoming=(x,z,vx,vz,half,width)=>{
     const a=x-c.X,b=z-c.Z;

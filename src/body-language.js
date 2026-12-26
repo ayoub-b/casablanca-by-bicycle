@@ -131,6 +131,16 @@ export function plantFeet(body,anim,stride) {
   }
 }
 
+// Share the vertex shader's walking and idle interpolation with bags and shadows.
+export function jointAt(data,step,offset,frames,phase,plant,pose) {
+  const f=(phase%1)*frames,a=Math.floor(f),b=(a+1)%frames;
+  const walk=data[a*step+offset]+(f-a)*(data[b*step+offset]-data[a*step+offset]);
+  if(!plant)return walk;
+  const at=Math.floor(pose),i=(frames+at)*step+offset,j=(frames+Math.ceil(pose))*step+offset;
+  const still=data[i]+(pose-at)*(data[j]-data[i]);
+  return walk+(still-walk)*plant;
+}
+
 // A walker on the right of a footway should go around a group at a
 // shop rather than keep steering towards the centre of the group.
 // Work in the walker's local frame. Keep the chosen side until clear.

@@ -80,7 +80,7 @@ export class Soundscape {
     if (this.ready) return this.ready;
     this.pcmBytes = 0;
     const queue = ['chain', 'tread', 'hub', 'motor', 'petrol', 'scooter', 'close', 'voices', 'horns',
-      'bus', 'rail', 'stall', 'brass', 'birds', 'gulls', 'valve', 'neighbours', 'shops', 'foley', 'braking','street','friends'];
+      'bus', 'rail', 'stall', 'brass', 'birds', 'gulls', 'valve', 'neighbours', 'shops', 'foley', 'braking','street','friends','cab'];
     // Limit decoded memory independently of the hardware sample rate.
     const decoder = rate => {
       try { return new OfflineAudioContext(1, 1, rate); } catch { return this.c; }
@@ -91,7 +91,7 @@ export class Soundscape {
         const response = await fetch(new URL('../assets/audio/' + name + '.mp3', import.meta.url));
         if (!response.ok) throw Error(response.status);
         const bytes = await response.arrayBuffer();
-        const context=name==='vendor' ? dialogue : zone || ['foley','braking','street','close','chain','hub','tread','showers','bus','motor','petrol','scooter'].includes(name) ? effects
+        const context=name==='vendor' ? dialogue : zone || ['cab','foley','braking','street','close','chain','hub','tread','showers','bus','motor','petrol','scooter'].includes(name) ? effects
           : name==='voices' ? speech : ['neighbours','shops','friends'].includes(name) ? dialogue : street;
         const buffer=await context.decodeAudioData(bytes);
         this.pcmBytes += buffer.numberOfChannels * buffer.length * 4;
@@ -437,6 +437,13 @@ export class Soundscape {
     this.cafe(w,yaw);
     if(w.step) this.contact(w.step,city,rider,yaw);
     if(w.cup) this.contact(w.cup,city,rider,yaw);
+    if(w.door && w.door!==this.lastDoor && rider && this.audio.on && this.buffers.cab) {
+      this.lastDoor=w.door;
+      const x=w.door.x-rider.x,z=w.door.z-rider.z,d=Math.hypot(x,z);
+      const pan=(x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(1.3,d);
+      const gain=.86*(1-d/26)/(1+.16*d)*(obstructed(city,rider,x,z)?.17:1);
+      if(d<26)this.play('cab',0,.65,gain,pan,d/28,w.door.small?1.07:.96);
+    }
     const rim=this.beds.braking;
     if(rim) {
       const pressure=alternate?0:clamp(w.brake||0,0,1);

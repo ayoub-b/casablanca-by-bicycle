@@ -125,6 +125,13 @@ export class Conversations {
           continue;
         }
         if (pair.store) {
+          if(pair[0].seeking && sound.exchange && !(this.recent.get('taxi')>now) &&
+              !this.behind && pair.distance-12<best) {
+            best=pair.distance-12;
+            const cues=localTalk.find(t=>t[0]==='taxi')[2];
+            this.scene={pair,people:pair,topic:'taxi',cues,lines:[0,1],turn:0,bank:'local'};
+            continue;
+          }
           if (!sound.buffers.shops) continue;
           const lines = orderFor(pair), topic = 'order'+lines[0], score = pair.distance-10;
           if (score<best && !(this.recent.get(topic)>now)) {

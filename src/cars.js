@@ -100,7 +100,7 @@ function prints() {
   g.fillStyle = '#0a0a0a'; g.fillRect(256, 64, 256, 64); g.fillStyle = '#fff'; g.font = 'bold 27px "Arial Narrow",Arial,sans-serif'; g.fillText('143', 300, 81); g.font = 'bold 21px Arial,sans-serif'; g.fillText('تشاروك Tacharouk', 420, 81); g.font = 'bold 22px Arial,sans-serif'; g.fillText('T1  SIDI MOUMEN  سيدي مومن', 384, 113); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-const HEAD = `varying vec3 vP;varying vec3 vQ;varying float vK;varying vec3 vN;varying vec2 vId;flat varying vec4 vCar;`;
+const HEAD = `flat varying float vCabDoor;varying vec3 vP;varying vec3 vQ;varying float vK;varying vec3 vN;varying vec2 vId;flat varying vec4 vCar;`;
 const DRIVER = `
 // Head and shoulders turn together, with the head leading the movement.
 // Weights fall to zero at the pelvis and at the two grips on the wheel.
@@ -263,12 +263,19 @@ function skin(geo, night, fine, extra, see = false) {
       ${driver?DRIVER:''}
       if(aWheel>.5){float a=aSpin.x;mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));vec2 ax=vec2(uAxle.z,aWheel<1.5?uAxle.x:uAxle.y);${c ? 'pp.yz=ax+r*(pp.yz-ax);objectNormal.yz=r*objectNormal.yz;if(aWheel<1.5){float b=aSpin.y;mat2 t=mat2(cos(b),sin(b),-sin(b),cos(b));vec2 o=vec2(sign(pp.x)*.75,uAxle.x);pp.xz=o+t*(pp.xz-o);objectNormal.xz=t*objectNormal.xz;}' : ''}}`)
       .replace('#include <begin_vertex>', `vec3 transformed=pp;vP=position;vQ=aQ;vK=aKind;vCar=vec4(1.);
+      vCabDoor=step(10.,aSpin.x);
       #ifdef USE_INSTANCING_COLOR
         vCar.rgb=instanceColor.rgb;vId=instanceColor.rg+(aSpin.z!=0.?vec2(abs(aSpin.z)):fract(instanceMatrix[3].xz*.137));
       #endif
       vN=color;vCar.w=aSpin.z<0.?1.:0.;`);
     s.fragmentShader = (driver?'uniform sampler2D tDriver;':'') + HEAD + '\n' + s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG)
-      .replace('#include <color_fragment>', `{float kk=floor(vK+.05);diffuseColor.rgb=${c ? 'kk==9.?vColor.rgb:vN' : 'vN'};vehicle(diffuseColor.rgb);${see ? 'diffuseColor=vec4(diffuseColor.rgb*A_,A_);' : ''}}`).replace('#include <premultiplied_alpha_fragment>', '')
+      .replace('#include <color_fragment>', `{float kk=floor(vK+.05);
+        // Only a boarding petit taxi has an articulated panel in this opening.
+        if(vCabDoor>.5 && uStyle.z>.5 && vP.x>uSize.y*.31 &&
+           vP.y>uCab.z+.09 && vP.y<uSize.z-.105 &&
+           vP.z>uWin.y+.012 && vP.z<uWin.z-.025 &&
+           length(vP.zy-uAxle.yz)>uAxle.z+.096)discard;
+        diffuseColor.rgb=${c ? 'kk==9.?vColor.rgb:vN' : 'vN'};vehicle(diffuseColor.rgb);${see ? 'diffuseColor=vec4(diffuseColor.rgb*A_,A_);' : ''}}`).replace('#include <premultiplied_alpha_fragment>', '')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=R_;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=M_;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=E_;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (fine ? 'material.clearcoat*=C_;' : ''));
     // instanceColor reaches the fragment as vColor

@@ -95,6 +95,10 @@ Choose [Park to ocean](https://ayoub-b.github.io/casablanca-by-bicycle/?place=5k
 
 The line follows mapped streets in the simulation. It measures 5,000 m along the centreline. Taking corners wide or leaving the route changes actual travel. Check the map with `node scripts/check-coast.mjs` and the loaded ride with the `coast` browser test.
 
+On the side streets, watch a shop open or a counter sell out and refill. Six original generated backdrops sit behind the glass. The tenants and their opening hours are fictional apart from the sourced names described below. A shopper who asks about a taxi in Darija can leave with the same bag and wave down a passing red cab. The driver needs a clear kerb and a gap in traffic. The latch uses a new Sound effect positioned at the actual door. These encounters depend on traffic and the time of day.
+
+Run `node scripts/check-cab.mjs` to test boarding in both directions and stock changes. The `coastRide` browser test steps an automatic rider along the street network with traffic, and `coastViews` renders individual viewpoints on Low. The first checks simulation continuity and the second checks what actually draws. Neither measures sustained performance on a phone.
+
 ## A short ride through the centre
 
 Choose [Cinéma Rialto](https://ayoub-b.github.io/casablanca-by-bicycle/?place=rialto), [Marché Central](https://ayoub-b.github.io/casablanca-by-bicycle/?place=market) or [Rick’s Café](https://ayoub-b.github.io/casablanca-by-bicycle/?place=ricks) and start a ride. The landmark links position the bike for a view of the street front. You can also find all three by name in **Go to**. Try the afternoon with headphones and the radio off.

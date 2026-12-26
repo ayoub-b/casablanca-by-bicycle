@@ -124,6 +124,13 @@ export function errand(q,hour,T,dt,life) {
   q.here = isTrading(trades[shop.type],hour);
   if (!q.here) {q.lastVisit=undefined;return;}
   if (!q.visit) {
+    if(staff.refill && !shop.sold)staff.refill=0;
+    if(staff.refill && T>=staff.refill) {
+      // The vendor brings stock forward one item at a time between orders.
+      q.collect=.68;
+      shop.changeStock(shop.sold-1);
+      staff.refill=shop.sold?T+.74:0;
+    } else if(!staff.customer?.served)q.collect=Math.max(0,(q.collect||0)-dt*2);
     const buyer=staff.customer;
     const attentive=buyer?.here && (buyer.served || buyer.walking && Math.hypot(q.x-buyer.x,q.z-buyer.z)<2.7);
     const target=attentive ? Math.atan2(buyer.x-q.x,q.z-buyer.z) : shop.yaw+.21*Math.sin(T*.68+q.ph*6);
@@ -167,7 +174,7 @@ export function errand(q,hour,T,dt,life) {
     if (!exit.points) { x+=(exit.X-x)*progress; z+=(exit.Z-z)*progress; }
     if (progress>=1) {
       const walker={...exit,X:x,Z:z,leg:0,who:q.who,face:q.face,build:q.build,size:q.size,color:q.color,f:q.f,yaw:q.yaw,
-        carry:q.carry,ph:q.ph,pace:1.28*staff.pace,paid:true,keep:.13,wait:0,avoid:0};
+        seeking:!!q.seeking,carry:q.carry,ph:q.ph,pace:1.28*staff.pace,paid:true,keep:.13,wait:0,avoid:0};
       life.city.walks.aim(walker);
       life.departures.push(walker);
       q.here=false;
@@ -182,6 +189,14 @@ export function errand(q,hour,T,dt,life) {
   q.collect=Math.max(0,1-Math.abs(collect-.35)/.78);
   if(staff.customer===q) staff.seller.collect=Math.max(0,1-Math.abs(collect+.32)/.93);
   q.carry = shop.type!==5 && phase>20.6;
+  if(phase>=6 && phase<=20.6)q.pendingAt=q.start;
+  if(shop.changeStock && q.carry && q.pendingAt===q.start && q.boughtAt!==q.start) {
+    q.boughtAt=q.start;
+    shop.changeStock(Math.min(4,shop.sold+1));
+    if(shop.sold===4)staff.refill=T+8;
+  }
+  // This intention survives loss of audio focus and the handoff to Walks.
+  q.seeking=q.f && !staff.seller.f && shop.type!==5 && (shop.seed+q.visit)%3===0;
   q.available = phase>=6 && phase<10.5;
   const distance = Math.min(.25,Math.hypot(x-q.x,z-q.z));
   const yaw = leaving!==undefined ? leaving : phase>=24 && phase<25 ? shop.yaw : dir ? shop.yaw+dir*Math.PI/2 : shop.yaw+Math.PI+Math.atan2(side,1.8);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { jointAt } from './body-language.js';
 import {place} from './kit.js';
 
 // Bake the centres of both soles beside the animated wrist. Work from the
@@ -69,7 +70,8 @@ export class Contacts {
     for(const b of this.benches)if((b.x-eye.x)**2+(b.z-eye.z)**2<40*40)
       this.patch(b.x,b.z,b.yaw,1.24,.63,.36);
   }
-  person(q,w,yaw,pose,sx,sz,d) {
+  person(q,w,yaw,pose,sx,sz,d,close,y) {
+    if(q.passenger)return;
     if(pose===9){
       this.patch(q.X,q.Z,yaw,.48,1.35,.46);
       return;
@@ -78,16 +80,20 @@ export class Contacts {
     this.patch(q.X,q.Z,yaw,.53*s*sx,.64*s*sz,.24);
     if(d>22)return;
     const data=w.alternate(q)?w.otherSoles:w.soles;
-    const n=w.p.frames, f=pose<0?q.ph%1*n:n+pose, a=Math.floor(f), blend=f-a;
-    const b=pose<0?(a+1)%n:Math.ceil(f), c=Math.cos(yaw), k=Math.sin(yaw);
+    const n=w.p.frames,c=Math.cos(yaw),k=Math.sin(yaw);
+    const shoes=close && q.shoes ? Math.round(q.shoes*65536):0;
+    const sideX=shoes?((shoes&63)-32)/96:0;
+    const sideZ=shoes?(((shoes>>6)&63)-32)/96:0;
+    const lift=shoes?((shoes>>12)-8)*.008:0;
+    const sole=i=>jointAt(data,6,i,n,q.ph,w.drawPlant,w.drawPose);
     const fade=Math.min(1,(22-d)*.2);
     for(let j=0;j<=3;j+=3) {
-      const i=6*a+j,m=6*b+j;
-      const y=data[i+1]*(1-blend)+data[m+1]*blend;
-      const air=Math.max(0,Math.min(1,(y-.075)*6.5));
+      const side=Math.sign(data[j]);
+      const height=y+q.size*(sole(j+1)+Math.max(0,side*lift));
+      const air=Math.max(0,Math.min(1,(height-.075)*6.5));
       if(air>=1)continue;
-      const x=(data[i]*(1-blend)+data[m]*blend)*sx;
-      const z=(data[i+2]*(1-blend)+data[m+2]*blend)*sz;
+      const x=(sole(j)+side*sideX)*sx;
+      const z=(sole(j+2)+side*sideZ)*sz;
       this.patch(q.X+c*x-k*z,q.Z+k*x+c*z,yaw,(.147+.1*air)*sx,(.272+.1*air)*sz,.62*(1-air)*fade);
     }
   }

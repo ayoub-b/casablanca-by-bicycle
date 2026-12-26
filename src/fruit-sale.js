@@ -91,7 +91,7 @@ export function leaveMarket(sale,life) {
     if(!clear)continue;
     const {X,Z,who,face,build,size,color,f,yaw,ph}=q;
     sale.walker={...exit,X,Z,who,face,build,size,color,f,yaw,ph,points:[x,z,exit.X,exit.Z],leg:0,
-      carry:true,pace:1.23,paid:true,keep:.16,wait:0,avoid:0};
+      seeking:true,carry:true,pace:1.23,paid:true,keep:.16,wait:0,avoid:0};
     city.walks.aim(sale.walker);
     life.departures.push(sale.walker);
     q.here=false;
