@@ -136,7 +136,9 @@ export function board(life,q,bike,eye,dt) {
     f.open=f.stage==='sit'?ease(f.t/.62)*(1-ease((f.t-1.83)/.58)):0;
     q.X=c.X-dx*back-dz*side;q.Z=c.Z-dz*back+dx*side;
     q.yaw+=wrap(c.yaw-q.yaw)*t;
-    q.carry=!!q.carry && t<.36;
+    // Keep the purchase on the wrist until the shopper bends, then
+    // ease it towards the knees as they settle on the rear bench.
+    f.lap=ease((t-.24)/.76);
     q.passenger=t>.15;
     pose=t===0 ? 3.12+1.23*Math.sin(f.t*Math.PI/.62) : 3+3*ease(t*1.62);
     if(f.stage==='sit' && f.t>=2.31) {

@@ -1,3 +1,4 @@
+import { pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
 import { coastRide, rejoin, coastWords } from './coast-ride.js';
@@ -341,14 +342,23 @@ function arrive(dt) {
   }
 }
 let laneAt = 0, lane = 1, laneIs = 1, lookAt = 0; const self = { w: 0, k: 1, t: 9, n: 0, next: 0 };
-let here = null, pauseTour = 0, lost = 0, jam = 0, onFoot = 0, jamSide = 0, held = 0, heldX = 0, heldZ = 0;
+let here = null, pauseTour = 0, lost = 0, jam = 0, pushing = null, held = 0, heldX = 0, heldZ = 0;
 function steerSelf(b, dt = .016) { // follow the line, slowing for corners
   if (!route || pauseTour > 0) return { go: b.v > .4 ? -.5 : 0, turn: 0 }; const q = route.project(b.x, b.z), p = { ...route.at(q.s + 3 + Math.max(0, b.v) * .75) }, f = route.at(q.s + 13, {}); if (route.length - q.s > 14 && q.s > 6) { // on the right-hand side, inside of the parked cars
     if (--laneAt < 0) { laneAt = 12; const e = G.city.nearestStreet(p.x, p.z, e => e.kind <= 5, 30)?.edge; lane = .5; if (e) for (let o = e.kind < 5 ? Math.max(.8, e.w / 2 - .95) : e.w * .2; o > .5; o -= .4) if (G.city.clearance(p.x - p.dz * o, p.z + p.dx * o, 1) > .9) { lane = o; break; } }
     laneIs += (lane - laneIs) * .035; const X = p.x - p.dz * laneIs, Z = p.z + p.dx * laneIs; if (G.city.clearance(X, Z, 1) > .75) { p.x = X; p.z = Z; } }
-  if (onFoot > 0) { // hemmed in: off the saddle, and past whatever it is at walking pace
-    onFoot -= dt; const g = route.at(Math.min(route.length, q.s + 1.6), {}), X = g.x - b.x, Z = g.z - b.z, l = Math.hypot(X, Z) || 1, k = Math.min(l, 1.5 * dt) / l; b.x += X * k; b.z += Z * k; const w = Math.atan2(X, -Z) - b.yaw; b.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 3); b.v = 0; if (onFoot < 6 && G.city.clearance(b.x, b.z, 1) > .8 && !G.life.crowded(b)) onFoot = 0; b.onFoot = onFoot > 0; held = jam = 0; heldX = b.x; heldZ = b.z; return { go: 0, turn: 0 }; }
-  if ((held += dt) > 6) { if (Math.hypot(b.x - heldX, b.z - heldZ) < 2.5) { onFoot = 12; b.onFoot = true; } held = 0; heldX = b.x; heldZ = b.z; } jam = b.v < .5 ? jam + dt : Math.max(0, jam - .05); if (jam > 2.4) { if (jam - dt <= 2.4) act.bell(); if (jam > 5.5) jam = 0; else if (jam > 3.2) return { go: -1, reverse: true, turn: jamSide ||= Math.random() < .5 ? -.8 : .8 }; } else jamSide = 0; const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
+  if (pushing && (pushing.route!==route || q.s-pushing.s>4.5 || q.s<pushing.s-8)) {
+    pushing=null; held=jam=lookAt=0; heldX=b.x; heldZ=b.z;
+  }
+  if(!pushing) {
+    jam=b.v<.5 ? jam+dt : Math.max(0,jam-2*dt);
+    if(jam>=2.4 && jam-dt<2.4)act.bell();
+    const stuck=(held+=dt)>5 && Math.hypot(b.x-heldX,b.z-heldZ)<2.5;
+    if(held>5){held=0;heldX=b.x;heldZ=b.z;}
+    if((jam>3.1 || stuck) && !b.impact)pushing={route,s:q.s,next:0,goal:route.at(q.s+9)};
+  }
+  if(pushing)return pushBike(pushing,G.city,G.life,b,pushing.goal,dt);
+  const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
   // looks three seconds ahead: a little to one side, a little slower, or a stop, whichever is safe with the least fuss
   if (--lookAt < 0) { lookAt = 5; let best = 1e9; const reach = Math.max(5, Math.hypot(p.x - b.x, p.z - b.z)); for (const w of [0, .9, -.9, 1.8, -1.8, 2.7, -2.7]) { const X = p.x - p.dz * w, Z = p.z + p.dx * w; if (w && G.city.clearance(X, Z, 1) < .8) continue; const yaw = b.yaw + d + Math.atan2(w, reach); for (const k of [1, .55, 0]) { const t = G.life.ahead(b, yaw, Math.max(b.v * k, max * k)), cost = Math.abs(w) * 1.3 + (1 - k) * 5 + Math.abs(w - self.w) * .8 + (t < 3 ? 5 + (3 - t) * 5 : 0); if (cost < best) { best = cost; self.next = w; self.k = k; self.t = t; } } } self.w = self.next; if (self.k < 1 && self.t > 2 && ++self.n % 9 === 0 && !(rung > 0)) act.bell(); }
   const top = max * self.k, side = Math.atan2(self.w, Math.max(5, Math.hypot(p.x - b.x, p.z - b.z))); return { go: b.v < top - .2 ? .9 : b.v > top + (self.k < 1 ? .3 : 1.2) ? self.k < .3 ? -1 : -.7 : 0, turn: Math.max(-1, Math.min(1, (d + side) * 2.6)) };
@@ -537,7 +547,7 @@ function step(dt, now, catchUp = false) {
     if (menu && !padMenu) act.close();
     padMenu = menu;
   }
-  if (live) { if (onFoot > 0 && !auto) { onFoot = 0; b.onFoot = false; } let i = input();
+  if (live) { if (!auto) { pushing=null; held=jam=0; } let i = input();
     if (open) return;
     if (run && !run.started && i.go <= 0) i.go = 0;
     stops.look(dt, mode === 'ride' && !auto && !run); if (stops.at) { stops.update(dt, i); i = { go: 0, turn: 0 }; b.v = 0; } else { stops.update(dt, i); if (auto) { if (i.go || i.turn) { if (mode !== 'tour') auto = false; else if (i.go < 0) i = { go: -1, turn: 0 }; else i = steerSelf(b, dt); } else i = steerSelf(b, dt); } } b.first=set.cam==='first' && !stops.seated;

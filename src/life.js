@@ -13,7 +13,7 @@ import { obstructed } from './soundscape.js';
 import { signalSpeed, bendSpeed, crossingSpeed, pullAway } from './traffic.js';
 // Everything that moves on its own: traffic, trams, people, pigeons, gulls and the fountain.
 import * as THREE from 'three';
-import { Shape, paint, place } from './kit.js';
+import { Shape, paint, place, hiddenByWall } from './kit.js';
 import { FLEET, pick, mopedShape, mopedMat, helmet, MOPEDS } from './props.js';
 import { carShape, coachShape, carMat, underShade } from './cars.js';
 import { men, women } from './faces.js';
@@ -236,7 +236,13 @@ export class Life {
   }
   /** Where the camera looks: things behind it are not drawn, unless near enough to throw a shadow into the picture. */
   sees(yaw, half) { this.sx = Math.sin(yaw); this.sz = -Math.cos(yaw); this.sc = Math.cos(Math.min(3.1, half + .2)); }
-  unseen(x, z, d, near) { return d > near && this.sc !== undefined && x * this.sx + z * this.sz < d * this.sc - 3; }
+  unseen(x, z, d, near) {
+    if(d<=near)return false;
+    if(this.sc!==undefined && x*this.sx+z*this.sz < d*this.sc-3)return true;
+    // The same conservative street horizon as the prop pass. Keep
+    // audio, collisions and animation time running behind buildings.
+    return this.fine<=.6 && d>38 && d<170 && hiddenByWall(x,z,d);
+  }
   stride(q) {
     const p=(this.cast[q.who] || this.cast[+!!q.f]).p;
     return p.stride*q.size*(1+(q.build||1))*.5*(p.variant && q.face%2===1 ? p.variant.leg : 1);
@@ -251,7 +257,7 @@ export class Life {
           this[key]={x:q.X,z:q.Z,d:de,id,at:this.time.value,size:q.size};
       }
     }
-    if (de < (this.room || .7) || de > 55 + 65 * k || this.unseen(q.X - eye.x, q.Z - eye.z, de, 13)) return; const covered = this.wet && q.umbrella && de<65;
+    if (de < (this.room || .7) || de > 55 + 65 * k || this.unseen(q.X - eye.x, q.Z - eye.z, de, k<=.6 ? 7 : 13)) return; const covered = this.wet && q.umbrella && de<65;
     const sx=q.size*(q.build||1), sz=(q.size+sx)*.5;
     q.windowLight=de<21 && this.night.value>.01 ? this.city.windowLight?.(q.X,q.Z) : 0;
     if(q.inside) {
@@ -260,7 +266,7 @@ export class Life {
       q.windowLight=64*Math.round((q.inside===4?33:15)+22*this.night.value)
         +(Math.round((light-Math.PI/2)*32/Math.PI)&63);
     }
-    const mid=q.inside && k<1 ? 6 : 26*k;
+    const mid=q.inside && k<1 ? 6 : k<=.6 && !q.voice && !q.fare && !q.shop ? 22*k : 26*k;
     const lod=de<(k<1?5:11)*k?0:de<mid?1:de<50*k?2:3;
     place(ONE, 0, q.X, y, q.Z, yaw, sx, q.size, sz);
     if(pose===9 && q.delivery) bank(ONE,0,q.lean);
@@ -274,6 +280,13 @@ export class Life {
       const x=hand(0)+.028*w.handSide, z=hand(2)-.018;
       let X=q.X+Math.cos(yaw)*x-Math.sin(yaw)*z,Y=y+hand(1),Z=q.Z+Math.sin(yaw)*x+Math.cos(yaw)*z;
       let angle=yaw;
+      if(q.fare?.lap) {
+        const u=q.fare.lap,c=q.fare.c;
+        X+=u*(q.X+Math.sin(c.yaw)*.27-X);
+        Z+=u*(q.Z-Math.cos(c.yaw)*.27-Z);
+        Y+=u*(y+q.size*.918-Y);
+        angle+=Math.atan2(Math.sin(c.yaw-yaw),Math.cos(c.yaw-yaw))*u;
+      }
       if(receiving) {
         // Follow the same two solved wrist poses the courier shader blends.
         // The seat is 14 cm behind the moped centre and 33 cm above ground.
@@ -566,7 +579,7 @@ export class Life {
       const accel = c.model === 'bus' ? 1.4 : 2.2 + c.id * .1;
       c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(accel * dt, want - c.v)); this.step(c, dt, c.v, (c.edge.one ? 0 : Math.min(c.edge.w * .22, 3.2)) + (c.dg = (c.dg || 0) + ((c.dodge || 0) - (c.dg || 0)) * Math.min(1, dt * 1.6))); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.cars--; return; } } resolveTraffic(p,c,dt,this.news);
       if (insideTraffic(c,eye)) return;
-      const D = Math.hypot(c.X - eye.x, c.Z - eye.z), far = D > (this.near || 40) * 2 ? 2 : D > (this.near || 40) ? 1 : 0, m = this.fleet[c.model][far]; if (this.unseen(c.X - eye.x, c.Z - eye.z, D, 24)) { c.py = c.yaw; return; } const i = m.count++; const oy = c.py ?? c.yaw; c.py = c.yaw; const w = Math.atan2(Math.sin(c.yaw - oy), Math.cos(c.yaw - oy)) / Math.max(dt, .001) * 2.6 / Math.max(2, c.v); c.st = (c.st || 0) + (Math.max(-.5, Math.min(.5, w)) - (c.st || 0)) * Math.min(1, dt * 8); c.spin = (c.spin + c.v * dt / .31) % 6.2832; place(m.instanceMatrix.array, i, c.X, 0, c.Z, c.yaw); m.setColorAt(i, c.color); // Two complete turns carry a door flag without changing wheel phase.
+      const D = Math.hypot(c.X - eye.x, c.Z - eye.z), far = D > (this.near || 40) * 2 ? 2 : D > (this.near || 40) ? 1 : 0, m = this.fleet[c.model][far]; if (this.unseen(c.X - eye.x, c.Z - eye.z, D, this.fine<=.6 && c.half<3 ? 14 : 24)) { c.py = c.yaw; return; } const i = m.count++; const oy = c.py ?? c.yaw; c.py = c.yaw; const w = Math.atan2(Math.sin(c.yaw - oy), Math.cos(c.yaw - oy)) / Math.max(dt, .001) * 2.6 / Math.max(2, c.v); c.st = (c.st || 0) + (Math.max(-.5, Math.min(.5, w)) - (c.st || 0)) * Math.min(1, dt * 8); c.spin = (c.spin + c.v * dt / .31) % 6.2832; place(m.instanceMatrix.array, i, c.X, 0, c.Z, c.yaw); m.setColorAt(i, c.color); // Two complete turns carry a door flag without changing wheel phase.
       const ajar=c.fare?.open>.006 && far<2;
       if(ajar){
         const door=this.cabDoors,j=door.count++,car=m.geometry.userData.car;

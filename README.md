@@ -93,6 +93,8 @@ For real-time sampling, run `node scripts/check.mjs screenshots benchmark`. The 
 
 Choose [Park to ocean](https://ayoub-b.github.io/casablanca-by-bicycle/?place=5km) and start a free ride. The same 5 km route is available in Menu. From Boulevard Moulay Youssef by the Arab League Park it passes the Rialto, Marché Central, Casa-Port and the Medina before reaching the coastal road beside the Hassan II Mosque. Use the map and turn arrows, or choose **Follow automatically** in Menu. Steering takes back control. Clear view hides guidance. You can leave the route at any time.
 
+If traffic blocks the automatic rider, the bicycle slows down, rings its bell and searches nearby for a way round. In a blocked lane the rider waits. Manual steering and assisted riding both use the same collision response. Run `node scripts/check-gap.mjs` to check the steering and restart conditions.
+
 The line follows mapped streets in the simulation. It measures 5,000 m along the centreline. Taking corners wide or leaving the route changes actual travel. Check the map with `node scripts/check-coast.mjs` and the loaded ride with the `coast` browser test.
 
 On the side streets, watch a shop open or a counter sell out and refill. Six original generated backdrops sit behind the glass. The tenants and their opening hours are fictional apart from the sourced names described below. A shopper who asks about a taxi in Darija can leave with the same bag and wave down a passing red cab. The driver needs a clear kerb and a gap in traffic. The latch uses a new Sound effect positioned at the actual door. These encounters depend on traffic and the time of day.

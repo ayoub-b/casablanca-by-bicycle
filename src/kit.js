@@ -143,7 +143,8 @@ export function streetHorizon(city,x,z,enabled) {
     behind[i]=edge;
   }
 }
-function hiddenByWall(x,z,d) {
+export function hiddenByWall(x,z,d) {
+  if(!useWalls || d<34 || d>170)return false;
   const edge=behind[Math.round(Math.atan2(z,x)*rays/tau)&127];
   return edge<255 && d>edge+18;
 }
@@ -172,7 +173,7 @@ export class Scatter {
     const local=K<=.6 ? this.lowCast ?? (this.facade?23:this.extent<3?22:this.extent<7?30:48) : Infinity;
     const min=K<=.6 ? this.lowMin ?? this.min : this.min;
     const max=K<=.6 ? this.lowMax ?? this.max : this.max;
-    const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + .32), late = this.late ||= []; let n = 0; late.length = 0;
+    const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + (K<=.6?.245:.32)), late = this.late ||= []; let n = 0; late.length = 0;
     const mobileTrim=this.facade && K<1;
     const set = (D7, tint, k) => { const q = k * 7; place(e, n, D7[q], D7[q + 1], D7[q + 2], D7[q + 3], D7[q + 4], D7[q + 5], D7[q + 6]); if (col && tint) { const c = k * 3; col[n * 3] = SQ[tint[c]]; col[n * 3 + 1] = SQ[tint[c + 1]]; col[n * 3 + 2] = SQ[tint[c + 2]]; } n++; };
     for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, tint = P.tint, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -189,7 +190,7 @@ export class Scatter {
           if (!this.twoSided && d>8 &&
               X*Math.sin(D7[q+3])-Z*Math.cos(D7[q+3])>6) continue;
         } else if (d<lo) continue; // A cell can straddle the view edge. Keep a travel margin between updates.
-        if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + 5)) {
+        if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + (K<=.6 && this.extent<3?3:5))) {
           if (short && this.caster.castShadow) late.push(P, k);
           continue;
         } set(D7, tint, k); }

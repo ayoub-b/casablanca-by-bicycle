@@ -2274,7 +2274,7 @@ if(only.includes('coastRide'))jobs.coastRide=async()=>{
       console.log('riding',JSON.stringify(r));
       if(!r.auto || r.arrived)break;
     }
-    ok('free rider reaches ocean through live traffic',r.arrived && r.s>4990 && r.bins===50 && r.rides>0,JSON.stringify(r));
+    ok('free rider reaches ocean through live traffic',r.arrived && r.s>4990 && r.bins===50 && r.rides>0 && r.walk===0,JSON.stringify(r));
   }finally{await p.close()}
 };
 if(only.includes('coastViews'))jobs.coastViews=async()=>{

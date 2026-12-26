@@ -48,7 +48,7 @@ for(const model of ['taxi','uno'])for(const hz of [20,30,60,120])for(const dir o
   }
   assert.equal(q.fare.stage,'ride');
   assert(opens>hz && waiting===hz && audio===1);
-  assert(!q.carry && q.passenger && Math.abs(Math.abs(q.Z-c.Z)-.35)<.0001);
+  assert(q.carry && q.fare.lap===1 && q.passenger && Math.abs(Math.abs(q.Z-c.Z)-.35)<.0001);
   cancelFare(c);
   assert(!c.fare && !q.fare);
 }
