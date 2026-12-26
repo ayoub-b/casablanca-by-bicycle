@@ -259,7 +259,7 @@ export class Life {
     }
     if (de < (this.room || .7) || de > 55 + 65 * k || this.unseen(q.X - eye.x, q.Z - eye.z, de, k<=.6 ? 7 : 13)) return; const covered = this.wet && q.umbrella && de<65;
     const sx=q.size*(q.build||1), sz=(q.size+sx)*.5;
-    q.windowLight=de<21 && this.night.value>.01 ? this.city.windowLight?.(q.X,q.Z) : 0;
+    q.windowLight=de<21 && (this.night.value>.01 || this.wet) ? this.city.windowLight?.(q.X,q.Z) : 0;
     if(q.inside) {
       // The pendant is over the table. The clerk looks towards daylight.
       const light=q.inside===4 ? this.city.arcade.seller.yaw : yaw;

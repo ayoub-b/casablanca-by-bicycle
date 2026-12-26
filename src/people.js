@@ -495,8 +495,8 @@ if(shoes>0. && position.y<.85){
               if(vWindow.y!=0.){
                 vec3 tint=vWindow.y<0.?vec3(.69,.86,1.):vec3(1.,.61,.32);
                 vec3 toWindow=normalize(vec3(vWindow.x,.45,vWindow.z));
-                float amount=.16+.84*max(0.,dot(geometryNormal*mat3(viewMatrix),toWindow));
-                reflectedLight.indirectDiffuse+=diffuseColor.rgb*tint*amount*abs(vWindow.y)*.65;
+                float amount=.24+.76*max(0.,dot(geometryNormal*mat3(viewMatrix),toWindow));
+                reflectedLight.indirectDiffuse+=diffuseColor.rgb*tint*amount*abs(vWindow.y)*1.12;
               }`);
             const rough=close ? 'mix(mix(mix(.69,.86,hairMask),.86+.07*eyeCoat,skinMask),.93,knitMask)' : '.76';
             s.fragmentShader = FABRIC + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vCloth.a>20.)diffuseColor=vec4(fabric(),1.);'+(close?portraitFragment:'')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vCloth.a>20.?.93:'+rough+';')

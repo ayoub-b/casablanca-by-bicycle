@@ -69,3 +69,45 @@ export function malls(scene,city) {
     scene.add(group);
   }
 }
+
+// Short parking bays on either side of the mapped drive to Mers Sultan.
+// Cars share the established fleet's LODs, lighting, probes and collision grid.
+export function forecourt(scene,city,cars,pick,rng) {
+  const shape=new Shape(),yaw=.1463,c=Math.cos(yaw),s=Math.sin(yaw);
+  const position=(u,v)=>[2372+u*c+v*s,3678-u*s+v*c];
+  const white='#ded7bd';
+  for(const side of [-1,1]) for(const u of [-5,5]){
+    for(let i=0;i<11;i++){
+      const v=side*(8.4+i*2.83);
+      const [x,z]=position(u,v);
+      const [a,b]=position(u-2.25,v),[X,Z]=position(u+2.25,v);
+      if(!city.open(a,b,X,Z,1.22) || city.clearance(x,z,3)<2.6)continue;
+      for(const edge of [-1,1]){
+        const [px,pz]=position(u,v+edge*1.39);
+        shape.box(4.64,.008,.046,{at:[px,.021,pz],rot:[0,yaw,0],color:white});
+      }
+      if(rng()<.44)continue;
+      const car=pick(rng,false);
+      cars.push({x,z,yaw:yaw+(rng()<.34?1:-1)*Math.PI*.5+(rng()-.5)*.11,s:.97,...car});
+      city.addSolid(x-c*1.27,z+s*1.27,x+c*1.27,z-s*1.27,.86);
+    }
+  }
+  // Wayfinding pylons either side of the central aisle.
+  for(const side of [-1,1]){
+    const [x,z]=position(-8.1,side*6.6);
+    if(!city.open(x,z,x,z,.49))continue;
+    shape.box(.11,2.65,.11,{at:[x,1.33,z],color:'#696863'});
+    shape.box(.21,1.35,.76,{at:[x,2.76,z],rot:[0,yaw,0],color:'#11458a'});
+    for(const dir of [-1,1]) {
+      const [a,b]=position(-8.1+dir*.11,side*6.6);
+      shape.box(.03,.13,.74,{at:[a,2.2,b],rot:[0,yaw,0],color:'#febb1d'});
+      for(const [dy,dz,h,w] of [[0,.21,.76,.1],[.33,0,.1,.42],[-.04,0,.1,.42],[.15,-.17,.46,.1]]){
+        shape.box(.03,h,w,{at:[a+dz*s*dir,2.89+dy,b+dz*c*dir],rot:[0,yaw,0],color:white});
+      }
+    }
+    city.addSolid(x,z,x+.01,z,.16);
+  }
+  const mesh=new THREE.Mesh(shape.build(),paint());
+  mesh.receiveShadow=mesh.castShadow=true;
+  mesh.layers.enable(1);mesh.renderOrder=10;scene.add(mesh);
+}

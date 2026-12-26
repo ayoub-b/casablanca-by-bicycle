@@ -14,10 +14,10 @@ export function leafMat(time, bloom = false) {
   const m = new THREE.MeshStandardMaterial({ map: picture('leaves.webp', true), vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .62, envMapIntensity: .5, color: '#eef2da' });
   m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = 'attribute float aMove;uniform float uT;varying float vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=step(5.,aMove);' + SWAY); s.fragmentShader = 'varying float vG;\n' + s.fragmentShader;
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 tq=texture2D(map,vMapUv);{vec2 d=fwidth(vMapUv*vec2(2048.,1024.));tq.a*=1.+.28*max(0.,log2(max(max(d.x,d.y),1.)));}diffuseColor*=tq;' + (bloom ? 'if(vG<.5)diffuseColor.rgb=vColor.rgb*(.55+1.9*tq.g);else diffuseColor.rgb=tq.rgb*.80;' : ''))
-      .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+      .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal); diffuseColor.rgb*=mix(vec3(.69,.75,.73),vec3(1.),smoothstep(-.4,.15,dot(normal,normalize(vViewPosition))));vec3 nonPerturbedNormal=normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS>0
-          {vec3 l=directionalLights[0].direction;float b=pow(max(0.,dot(normalize(vViewPosition),-l)),3.)*.20+max(0.,-dot(normal,l))*.07;reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.25,.45)*directionalLights[0].color*b;}
+          {vec3 l=directionalLights[0].direction;float b=pow(max(0.,dot(normalize(vViewPosition),-l)),3.)*.20+max(0.,-dot(normal,l))*.07;reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.99,1.07,.42)*directionalLights[0].color*b;}
         #endif
         {float k=.24*smoothstep(.15,.6,dot(normal,normalize(vViewPosition)));reflectedLight.directSpecular*=k;reflectedLight.indirectSpecular*=k;} // the crown is lit as a ball; its rim must not shine like one`); };
   m.customProgramCacheKey = () => bloom ? 'bloom' : 'leaf'; return m;
@@ -28,10 +28,32 @@ export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp
 export function fronds(count, seg, H, wide = 1, long = 1) {
   const g = new Cards(), r = seeded(9);
   for (let i = 0; i < count; i++) {
-    const t = i / count, yaw = i * 2.39996 + r() * .3, up = 1.42 - t * 2.25 + (r() - .5) * .16, L = (3.5 + r() * .7 - (t < .15 ? .9 : 0)) * long, sag = (1.9 + t * .7) * long, W = 1.02 * wide, out = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-out.z, 0, out.x), P = [], tone = .72 + .42 * (1 - Math.abs(t - .35)) + (t > .9 ? .1 : 0);
-    for (let k = 0; k <= seg; k++) { const q = k / seg, h = Math.cos(up) * L * q * (1 - .12 * q), y = H + .15 + Math.sin(up) * L * q - sag * q * q * (.55 + .45 * Math.cos(up)); P.push(out.clone().multiplyScalar(.12 + h).setY(y)); }
-    for (let k = 0; k < seg; k++) for (const s of [-1, 1]) {
-      const at = (j, e) => { const q = j / seg, d = P[Math.min(seg, j + 1)].clone().sub(P[Math.max(0, j - 1)]).normalize(), nrm = side.clone().cross(d).normalize(); if (nrm.y < 0 && up < 1) nrm.negate(); const pos = P[j].clone().addScaledVector(side, s * e * W).addScaledVector(nrm, -e * .34 - e * q * .18); const nn = nrm.clone().addScaledVector(side, s * .5).add(pos.clone().sub(V(0, H - .6, 0)).normalize().multiplyScalar(.6)).normalize(); return [pos, nn, .505 + q * .487, .5 + s * e * .47, .35 + q * 1.6, tone * (.62 + .38 * q)]; };
+    const t=i/count, yaw=i*2.39996+r()*.34, up=1.42-t*2.15+(r()-.5)*.24;
+    const L=(3.35+r()*.88-(t<.15?.82:0))*long;
+    const sag=(1.68+t*.81+r()*.62)*long, W=(.68+r()*.33)*wide;
+    const out=V(Math.cos(yaw),0,Math.sin(yaw)),side=V(-out.z,0,out.x);
+    const P=[],tone=.77+.24*r()-.25*t*t,twist=(r()-.5)*.43;
+    for(let k=0;k<=seg;k++) {
+      const q=k/seg,h=Math.cos(up)*L*q*(1-.09*q);
+      const y=H+.15+Math.sin(up)*L*q-sag*q*q*(.41+.38*Math.cos(up)+.24*q*q);
+      P.push(out.clone().multiplyScalar(.12+h).addScaledVector(side,twist*q*q).setY(y));
+    }
+    for (let k=0;k<seg;k++) for (const s of [-1,1]) {
+      // Progressively narrower pinnae at each end. Independent notches on
+      // either side break the silhouette without adding triangles.
+      const at=(j,e)=>{
+        const q=j/seg, d=P[Math.min(seg,j+1)].clone().sub(P[Math.max(0,j-1)]).normalize();
+        const nrm=side.clone().cross(d).normalize();
+        if(nrm.y<0 && up<1)nrm.negate();
+        const seed=Math.sin((i+3)*129.8+j*4.29+s*2.71)*987.2;
+        const rand=seed-Math.floor(seed);
+        const fan=(.19+.81*Math.sin(q*Math.PI)**.56)*(rand<.09?.49:.9+rand*.13);
+        const pos=P[j].clone().addScaledVector(side,s*e*W*fan)
+          .addScaledVector(nrm,-e*fan*(.15+.34*q+rand*.09));
+        const nn=nrm.clone().addScaledVector(side,s*.44).add(pos.clone()
+          .sub(V(0,H-.6,0)).normalize().multiplyScalar(.65)).normalize();
+        return [pos,nn,.505+q*.487,.5+s*e*.47,.35+q*1.6,tone*(.62+.38*q)*(e?.94:1)];
+      };
       g.quad(at(k, 0), at(k + 1, 0), at(k + 1, 1), at(k, 1));
     }
   }

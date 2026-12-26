@@ -96,7 +96,7 @@ export function windowLight(mesh,x,z,night,open) {
     const hue=windowSeed(Math.floor(bay),seed);
     if(hue>open+(profile>.6?.06:0))continue;
     const offset=(.5-bay%1)*width;
-    const energy=night*(.65+.35*(hue*112.7%1))*(1-depth/5.5)**2*
+    const energy=night*(.7+.3*(hue*112.7%1))*(1-depth/5.5)**1.35*
       Math.min(1,(width*.5-Math.abs(offset))/.65);
     if(energy<=best)continue;
     best=energy;

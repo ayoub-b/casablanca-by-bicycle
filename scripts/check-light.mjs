@@ -35,7 +35,7 @@ const shots=[
   ['californie',-341.1,5941.01,-1.85,.11,15],
   ['ain-chock',2044.68,6407.42,-.57,.1,15],
   ['marjane',-1883.26,5712.97,-.10,.12,16],
-  ['drissia',2345.55,3651.6,2.1,.12,16],
+  ['drissia',2349.95,3680.16,1.71,.12,16],
   ['ou',-765.56,5726.96,-1.76,.10,16],
   ['quds',2041.15,6091.3,-1.99,.1,16],
 ];
@@ -44,7 +44,7 @@ try {
   page.on('pageerror',e=>{console.error(e);process.exitCode=1});
   page.on('console',m=>{if(m.type()==='error'||/THREE\.(WebGLProgram|WebGLShader)/.test(m.text())){console.error(m.text().slice(0,1700));process.exitCode=1}});
   await page.addInitScript(()=>{window.requestAnimationFrame=f=>{window.__raf=f;return 1};Date.now=()=>1780100223345;let seed=17;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)});
-  await page.goto(url+'?place=5km');
+  await page.goto(url+'?place='+encodeURIComponent(process.env.START||'5km'));
   await page.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:420000,polling:50});
   await page.evaluate(level=>{
     ride.level(0);ride.level(level);
@@ -54,6 +54,15 @@ try {
     window.testLine=state().route;
     G.renderer.setPixelRatio(1);
   },level);
+  if(process.env.START){
+    const landing=await page.evaluate(async slug=>{
+      const {southernPlace}=await import('./src/south.js');
+      const p=southernPlace(slug),{G,act}=ride;
+      if(!p || Math.hypot(G.bike.x-p.x,G.bike.z-p.z)>1 || !act.link(p).endsWith('?place='+slug))throw Error('Incorrect arrival');
+      return [p.fr,G.bike.x,G.bike.z];
+    },process.env.START);
+    console.log('arrival',landing);
+  }
   console.log('ready',level,width,height);
   for(const row of shots){
     if(labels.length&&!labels.includes(row[0]))continue;
@@ -113,5 +122,16 @@ try {
     console.log(JSON.stringify(info));
     await writeFile(join(out,row[0]+'.png'),Buffer.from(png,'base64'));
     await writeFile(join(out,row[0]+'.json'),JSON.stringify(info));
+  }
+  if(process.env.LADDER)for(const level of [0,2,1]){
+    const summary=await page.evaluate(l=>{
+      ride.level(l);
+      const {post,renderer}=ride.G;
+      ride.draw();
+      const p=renderer.domElement.toDataURL();
+      if(p.length<25000 || post.taa!==(l>0) || post.full!==(l>1) || post.frame!==1)throw Error('Quality switch '+l);
+      return {level:l,history:post.taa,full:post.full,contact:post.contact};
+    },level);
+    console.log('switch',summary);
   }
 } finally {await browser.close();srv.close()}

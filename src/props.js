@@ -1,3 +1,4 @@
+import { forecourt } from './marjane.js';
 import * as offsets from './street-seeds.js';
 import { PHONE } from './device.js';
 import { carShadow } from './silhouette.js';
@@ -102,6 +103,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
         return { x: X, z: Z, yaw: Math.atan2(p.dz * k, p.dx * k) };
       } } return null; }).filter(Boolean);
   const covered = cars.filter((_, i) => i % 19 === 7); for (const c of covered) cars.splice(cars.indexOf(c), 1);
+  forecourt(scene,city,cars,pick,seeded(535));
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     S(palms, fronds(52, 7, 8), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(palms, fronds(34, 4, 8, 1.15), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(palms, fronds(17, 3, 8, 1.7), leaf, { min: 240, max: 1500, cap: 3500 }), S(palms, palmTrunk(8, 14), scars, { max: 150, cap: 600, shadow: true }), S(palms, palmTrunk(8, 5), scars, { min: 150, max: 1100, cap: 3000 }),

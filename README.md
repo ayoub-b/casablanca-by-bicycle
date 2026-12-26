@@ -302,3 +302,6 @@ these from the new version with Playwright available. CHROMIUM_PATH may point to
 RIDE_ROOT=/path/to/old node scripts/check-light.mjs /tmp/old market rialto ocean bread wet night
 POSES=/tmp/old SAMPLES=3 CHECK=1 node scripts/check-light.mjs /tmp/current market rialto ocean bread wet night
 ```
+
+[Compare the ride at six fixed cameras and visit four new destinations](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html).
+The gallery loads its lossless screenshots independently from the game.

@@ -567,7 +567,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     all.push(...stock.list,apron);
     delete all.furnish;
   };
-  city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,sky.night.value,more.uOpen.value);
+  city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,Math.max(sky.night.value,.55*sky.rain.value),more.uOpen.value);
   city.shops = streets.stores;
   all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading,more.uRaise.value); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }

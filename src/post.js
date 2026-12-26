@@ -53,6 +53,21 @@ export class Post {
         float shade=(1.-min(.82,occ*1.31))*(1.-contact*uLight*.72);
         gl_FragColor=vec4(shade,0.,0.,1.);}`, { tDepth: dep, uInv: inv, uNF: nf, uPx: V2(), uProj: { value: 1 },uLight:{value:1},uSunV:{value:new THREE.Vector3()} });
     this.mBlur = pass(`varying vec2 vUv;${POS}uniform sampler2D tA;uniform vec2 uDir;void main(){float z=lin(texture2D(tDepth,vUv).x),s=0.,w=0.;for(int i=-3;i<=3;i++){vec2 u=vUv+uDir*float(i);float k=exp(-float(i*i)*.12)*exp(-abs(lin(texture2D(tDepth,u).x)-z)/(z*.02+.03));s+=texture2D(tA,u).r*k;w+=k;}gl_FragColor=vec4(s/w,0.,0.,1.);}`, { tDepth: dep, uInv: inv, uNF: nf, tA: { value: null }, uDir: V2() });
+    // Single bilateral cross on mobile, two separable filters on High.
+    this.mCross=pass(`varying vec2 vUv;${POS}
+      uniform sampler2D tA;uniform vec2 uPx;
+      void main(){
+        float z=lin(texture2D(tDepth,vUv).r);
+        float sum=texture2D(tA,vUv).r*1.46,weight=1.46;
+        for(int i=0;i<4;i++){
+          vec2 off=i<2?vec2(i==0?-1.:1.,0.):vec2(0.,i==2?-1.:1.);
+          vec2 uv=vUv+off*2.*uPx;
+          float d=lin(texture2D(tDepth,uv).r)-z;
+          float k=1./(1.+abs(d)/(.028+.017*z));
+          sum+=k*texture2D(tA,uv).r;weight+=k;
+        }
+        gl_FragColor=vec4(sum/weight,0.,0.,1.);
+      }`,{tDepth:dep,uInv:inv,uNF:nf,uPx:V2(),tA:{value:this.ao[0].texture}});
     this.mDown = pass(`varying vec2 vUv;uniform sampler2D tA;uniform vec2 uPx;uniform float uCut;vec3 g(vec2 o){vec3 c=min(texture2D(tA,vUv+o*uPx).rgb,vec3(24.));if(uCut>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uCut,uCut*3.,l)/(1.+l*.12);}return c;}void main(){gl_FragColor=vec4(g(vec2(0.))*.25+(g(vec2(-1.))+g(vec2(1.))+g(vec2(-1.,1.))+g(vec2(1.,-1.)))*.125+(g(vec2(-2.,0.))+g(vec2(2.,0.))+g(vec2(0.,2.))+g(vec2(0.,-2.)))*.0625,1.);}`, { tA: { value: null }, uPx: V2(), uCut: { value: 0 } });
     this.mUp = pass(`varying vec2 vUv;uniform sampler2D tA,tB;uniform vec2 uPx;void main(){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture2D(tA,vUv+vec2(i,j)*uPx).rgb*(i==0?2.:1.)*(j==0?2.:1.)/16.;gl_FragColor=vec4(texture2D(tB,vUv).rgb+s*.9,1.);}`, { tA: { value: null }, tB: { value: null }, uPx: V2() });
     this.mOut = pass(`varying vec2 vUv;uniform sampler2D tC,tA,tB;${POS}uniform float uAO,uBloom,uSeed,uNight;uniform vec2 uPx;uniform vec3 uSunV,uSunC,uHaze;uniform float uShut,uRain;${reproject}
@@ -64,12 +79,19 @@ export class Post {
           vec3 prior=previous(p);
           vec2 vel=(vUv-prior.xy-uDrift)*uShut;
           float span=length(vel/uPx);
-          if(span>1.1 && prior.z>0. && sky<.5){
+          #ifdef COMPACT
+          const int taps=1;
+          const float threshold=1.65;
+          #else
+          const int taps=2;
+          const float threshold=1.1;
+          #endif
+          if(span>threshold && prior.z>0. && sky<.5){
             vel*=min(1.,13./span);
             vec3 energy=c;float weight=1.;
-            for(int i=-2;i<=2;i++){
+            for(int i=-taps;i<=taps;i++){
               if(i==0)continue;
-              vec2 uv=vUv+vel*(float(i)*.21);
+              vec2 uv=vUv+vel*(float(i)*.42/float(taps));
               float dz=abs(lin(texture2D(tDepth,uv).x)+p.z);
               float k=(1.-smoothstep(.06-.02*p.z,.22-.11*p.z,dz))*(1.-.16*abs(float(i)));
               energy+=texture2D(tC,uv).rgb*k;
@@ -109,12 +131,13 @@ export class Post {
   }
   draw(m, target) { quad.material = m; this.r.setRenderTarget(target); this.r.render(qs, qcam); }
   quality(level,thrift) {
+    const changed=this.full!==(level>1);
     this.full=level>1;
     this.contact=level>0;
     this.accumulate=level>0 && !thrift;
     this.frame=0;
     this.mAO.defines=this.full?{}:{LITE:1};
-    this.mAO.needsUpdate=true;
+    if(changed)this.mAO.needsUpdate=true;
     this.w=0;
   }
   fit(){
@@ -168,13 +191,18 @@ export class Post {
         u.uLight.value=Math.min(1,sky.sun.intensity*.20);
         u.uSunV.value.copy(o.uSunV.value);
         this.draw(this.mAO,this.ao[0]);
+        if(!this.full){
+          this.mCross.uniforms.uPx.value.copy(o.uPx.value);
+          this.draw(this.mCross,this.ao[1]);
+        } else {
         const b=this.mBlur.uniforms;
         b.tA.value=this.ao[0].texture;b.uDir.value.set(2/w,0);this.draw(this.mBlur,this.ao[1]);
         b.tA.value=this.ao[1].texture;b.uDir.value.set(0,2/h);this.draw(this.mBlur,this.ao[0]);
+        }
       }
     let up = null; if (this.glow) { const d = this.mDown.uniforms, U = this.mUp.uniforms, n = this.full ? this.mip.length : 3; for (let i = 0; i < n; i++) { const src = i ? this.mip[i - 1][0] : this.main; d.tA.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uCut.value = i ? 0 : 1.32; this.draw(this.mDown, this.mip[i][0]); }
     up = this.mip[n - 1][0]; for (let i = n - 2; i >= 0; i--) { U.tA.value = up.texture; U.tB.value = this.mip[i][0].texture; U.uPx.value.set(1 / up.width, 1 / up.height); this.draw(this.mUp, up = this.mip[i][1]); } }
-      o.tA.value=this.contact?this.ao[0].texture:this.white;
+      o.tA.value=this.contact?this.ao[this.full?0:1].texture:this.white;
       o.tB.value=up?up.texture:this.black;
       o.uSeed.value=(o.uSeed.value+7.31)%97;
       o.uNight.value=sky.night.value;
