@@ -122,7 +122,7 @@ function riding(p, a, row, B, wrist, umbrella = false, offer = false) {
   return out
 }
 /** What the clothes are made of. The number on each garment says which it is (tailor.py); its wearer's colour decides the rest. */
-const FABRIC = `flat varying vec4 vCloth;varying vec3 vRest;
+const FABRIC = `flat varying vec4 vCloth;varying vec3 vRest;flat varying vec3 vWindow;
 float h1(float x){return fract(sin(x*91.7)*4375.5);}
 float line(float d,float w){float f=fwidth(d);return 1.-smoothstep(w-f*.5,w+f*.5,abs(d));}
 float bands(float x,float duty){float f=min(fwidth(x)*1.5,1.);return mix(smoothstep(0.,f,duty*.5-abs(fract(x)-.5)+f*.5),duty,smoothstep(.4,1.,f));}
@@ -162,6 +162,20 @@ vec3 fabric(){
     float hem=(p.y-.39*p.x+.85*p.z)*16.;
     if(g>.68) k*=1.-.52*bands(hem,.07)-.20*bands(hem+.12,.025);
   }else if(g<.5){vec2 q=vec2(a*2.2+floor(p.y*16.)*.5,p.y*16.),c=fract(q)-.5;float r=length(c),t=atan(c.y,c.x);k=mix(k,lu>.3?vec3(.30,.05,.07):vec3(.60,.52,.40),smoothstep(.02,-.02,r-.20-.07*cos(t*5.))*.75);k=mix(k,vec3(.55,.40,.08),smoothstep(.02,-.02,r-.06));}
+  // Folds stay on the rest mesh as the wearer moves. Give heavy
+  // garments long flutes, with shorter ripples at waist and knee.
+  if(code<140.){
+    float hem=step(100.,code);
+    float waist=1.-smoothstep(.0,.24,abs(p.y-.98));
+    float sweep=p.x*54.+p.z*34.+1.72*sin(p.y*6.+h*13.);
+    float phase=mix(59.*p.y+2.2*sin(sweep*.32),sweep+.7*sin(p.y*4.+p.x*15.),hem);
+    float fine=1.-smoothstep(.9,3.8,fwidth(phase));
+    float fold=cos(phase)+.36*cos(2.*phase+.67);
+    k*=1.+(.05+.065*hem+.085*waist)*fine*fold;
+    k*=.71+.29*smoothstep(.03,.41,p.y);
+    // Occlusion from the collar, arms and belt.
+    k*=1.-.23*exp(-abs(p.y-1.42)*16.)-.14*waist*(1.-hem);
+  }
   return k*(1.+wv)*(.94+.10*sin(p.y*7.+p.x*5.+g*20.)*.5);
 }
 `
@@ -346,7 +360,7 @@ export class Crowd {
             s.uniforms.uEyes={value:new THREE.Vector2(centre[0]/1774,centre[1]/887)}
             s.fragmentShader=varyingFace+'uniform sampler2D tPortrait,tExtras;uniform vec3 uComplexion,uLandmarks;uniform vec2 uEyes;\n'+s.fragmentShader
           }
-          s.vertexShader = (close?varyingFace+'attribute vec4 aPortrait,aIdentity;uniform vec4 uFit[24];uniform vec3 uShape[24];uniform vec3 uHead,uLandmarks,uSkin[25];uniform vec2 uEyes;attribute vec4 aAct;':'')+`uniform sampler2D tBones;attribute vec4 aWalk;attribute vec4 aCloth;attribute float aTint;attribute vec4 skinIndex,skinWeight;flat varying vec4 vCloth;varying vec3 vRest;${wear ? 'uniform sampler2D tCloth;uniform float uLim;attribute float aRef;' : ''}vec3 strayed,facing;
+          s.vertexShader = (close?varyingFace+'attribute vec4 aPortrait,aIdentity;uniform vec4 uFit[24];uniform vec3 uShape[24];uniform vec3 uHead,uLandmarks,uSkin[25];uniform vec2 uEyes;attribute vec4 aAct;':'')+`uniform sampler2D tBones;attribute vec4 aWalk;attribute vec4 aCloth;attribute float aTint;attribute vec4 skinIndex,skinWeight;flat varying vec4 vCloth;varying vec3 vRest;flat varying vec3 vWindow;${wear ? 'uniform sampler2D tCloth;uniform float uLim;attribute float aRef;' : ''}vec3 strayed,facing;
 mat4 bone(float i,int f){f+=int(aWalk.w);int x=int(i)*3;vec4 a=texelFetch(tBones,ivec2(x,f),0),b=texelFetch(tBones,ivec2(x+1,f),0),c=texelFetch(tBones,ivec2(x+2,f),0);return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.);}
 mat4 pose(int f){mat4 m=bone(skinIndex.x,f)*skinWeight.x;
 if(skinWeight.y>0.)m+=bone(skinIndex.y,f)*skinWeight.y;
@@ -414,7 +428,7 @@ float neck=smoothstep(uHead.y-.12,uHead.y,position.y);
 float nod=aAct.z*neck;
 strayed.y+=nod*(position.z-uHead.z);
 strayed.z-=nod*(position.y-uHead.y);
-float turn=aCloth.w*neck, ct=cos(turn), st=sin(turn);
+float turn=(aCloth.w-8.*floor(aCloth.w/8.+.5))*neck, ct=cos(turn), st=sin(turn);
 vec2 head=position.xz+strayed.xz-uHead.xz;
 strayed.xz+=mat2(ct-1.,st,-st,ct-1.)*head;
 if(garment>251.5 && garment<252.5 && aIdentity.w<1.) strayed=uHead-position;`
@@ -454,6 +468,23 @@ if(shoes>0. && position.y<.85){
 #include <project_vertex>`)
           }
           if (!depth) {
+            s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+              float code=floor(aCloth.w/8.+.5);
+              vWindow=vec3(0.);
+              if(code>0.){
+                float angle=mod(code,64.)*.09817477;
+                vWindow=vec3(cos(angle),mod(floor(code/64.),64.)/63.,sin(angle));
+                if(code>=4096.)vWindow.y*=-1.;
+              }
+              #include <project_vertex>`);
+            s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`
+              #include <lights_fragment_end>
+              if(vWindow.y!=0.){
+                vec3 tint=vWindow.y<0.?vec3(.69,.86,1.):vec3(1.,.61,.32);
+                vec3 toWindow=normalize(vec3(vWindow.x,.45,vWindow.z));
+                float amount=.16+.84*max(0.,dot(geometryNormal*mat3(viewMatrix),toWindow));
+                reflectedLight.indirectDiffuse+=diffuseColor.rgb*tint*amount*abs(vWindow.y)*.65;
+              }`);
             const rough=close ? 'mix(mix(mix(.69,.86,hairMask),.86+.07*eyeCoat,skinMask),.93,knitMask)' : '.76';
             s.fragmentShader = FABRIC + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vCloth.a>20.)diffuseColor=vec4(fabric(),1.);'+(close?portraitFragment:'')).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vCloth.a>20.?.93:'+rough+';')
             if(close) s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
@@ -485,7 +516,9 @@ if(shoes>0. && position.y<.85){
     const chest=lod<2 && !actor.carry && actor.chest ? 64+Math.round(Math.max(-.69,Math.min(.69,actor.chest))*90) : 0
     const seated=pose===9 && actor.drop ? 9+(actor.drop.offer||0) : pose
     m.userData.w.setXYZW(i,chest+phase%1,still,seated,offset+(umbrella?this.rainOffset:0)+(actor.shoes||0))
-    m.userData.c.setXYZW(i,cloth.r,cloth.g,cloth.b,actor.look||0)
+    // Head yaw always lies within +/- pi. Store the window in the
+    // high bits of that channel to stay within mobile attribute limits.
+    m.userData.c.setXYZW(i,cloth.r,cloth.g,cloth.b,(actor.look||0)+8*(actor.windowLight||0))
     if(m.userData.act) {
       const id=this.p.extras ? actor.face||0 : 0
       const cap=pose!==9 && id>0 && (id%5===1 || id%13===0)

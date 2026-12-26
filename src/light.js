@@ -1,3 +1,4 @@
+import { headlamp } from './headlamp.js';
 // The sky visibility and two diffuse bounces from façades and ground are independent.
 // Both are sampled in world space, including on passing traffic and people.
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ function field(image,red=false) {
 }
 
 export async function skyLight() {
+  headlamp(THREE);
   const [sky,walls]=await Promise.all([
     bitmap('sky.webp',false),
     THRIFT ? null : bitmap('daylight.webp',false).catch(()=>null)

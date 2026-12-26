@@ -1930,13 +1930,15 @@ if(only.includes('streetBench')) jobs.streetBench=async()=>{
         post.render(scene,cam,sky);
         const colour=ride.info();
         const heavy=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
-        return {png,colour,full,heavy,playerDepth:counts["depth player"],shadow:full.triangles-colour.triangles,radius:sky.r};
+        const carDepth=(counts['depth parked car shadow']||0)+(counts['depth traffic shadow']||0);
+        return {png,colour,full,heavy,carDepth,playerDepth:counts["depth player"],shadow:full.triangles-colour.triangles,radius:sky.r};
       },{x,z,yaw,hour});
       const {png,...details}=result;
-      const baseline={market:1027173,boulevard:891186,medina:609366}[label];
+      const baseline={market:780462,boulevard:689672,medina:395126}[label];
+      if(label!=='medina')ok(label+' phone casts low-detail vehicle shadows',details.carDepth>0 && details.carDepth<16000);
       ok(label+' measured both passes',details.shadow>0 && details.colour.triangles>0 &&
         details.playerDepth>0 && details.playerDepth<2500 && details.radius===60 &&
-        details.full.triangles<baseline*.92,JSON.stringify(details));
+        details.full.triangles<baseline*.98,JSON.stringify(details));
       if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
     }
   }finally{await p.close()}
@@ -2006,17 +2008,20 @@ if(only.includes('streetLight'))jobs.streetLight=async()=>{
   }finally{await p.close()}
 };
 if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
-  const p=await page({viewport:{width:1080,height:608},isMobile:true,hasTouch:true},false);
+  const high=process.env.STUDY_HIGH==='1';
+  const options=high ? {viewport:{width:1280,height:720}} : {viewport:{width:1080,height:608},isMobile:true,hasTouch:true};
+  const p=await page(options,false);
   try{
     await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:60000,polling:50});
-    await p.evaluate(()=>ride.level(0));
+    await p.evaluate(n=>ride.level(n),high?2:0);
     await p.click('[data-mode=ride]');
     for(const [label,x,z,yaw,hour,tilt] of [
       ['arcade',420,-40,1.8,16,.035],['market',742,-32,2.95,8.5,.072],
       ['medina',100,-700,2.6,17.5,0],['stone',420,-40,1.43,15,-.25],
       ['evening',420,-40,1.8,19.74,.04]
     ]){
-      const r=await p.evaluate(({x,z,yaw,hour,tilt})=>{
+      if(high && !['market','evening','stone'].includes(label))continue;
+      const r=await p.evaluate(async({x,z,yaw,hour,tilt})=>{
         const {act,G,gaze,step}=ride, {bike,sky,renderer,post,scene,cam}=G;
         act.set('flow',false);act.set('cam','first');act.set('clearView',true);
         act.hour(hour);
@@ -2028,10 +2033,53 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
         renderer.shadowMap.needsUpdate=true;
         post.render(scene,cam,sky);
         const png=renderer.domElement.toDataURL('image/png').split(',')[1];
-        return {...ride.info(),png,camera:cam.position.toArray(),quaternion:cam.quaternion.toArray(),exposure:renderer.toneMappingExposure};
+        const summary={...ride.info(),png,camera:cam.position.toArray(),quaternion:cam.quaternion.toArray(),exposure:renderer.toneMappingExposure};
+        // Freeze everything but a 10 micrometre translation. A large
+        // change exposes coplanar faces or unstable material sampling.
+        const gl=renderer.getContext(), w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+        const pixels=()=>{
+          const a=new Uint8Array(4*w*h);
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);
+          return a;
+        };
+        const before=pixels(),delta=()=>{
+          post.mOut.uniforms.uShut.value=0;
+          post.mOut.uniforms.uSeed.value=13;
+          renderer.shadowMap.needsUpdate=false;
+          post.render(scene,cam,sky);
+          const after=pixels();
+          let sum=0,large=0,lit=0,peak=0;
+          for(let i=1;i<before.length;i+=4) {
+            const d=after[i]-before[i];
+            sum+=Math.abs(d);
+            if(Math.abs(d)>30)large++;
+            if(d>3)lit++;
+            peak=Math.max(peak,d);
+          }
+          return {mean:sum/(w*h),large:large/(w*h),lit,peak};
+        };
+        const from=cam.position.z;
+        cam.position.z+=.00001;
+        cam.updateMatrixWorld(true);
+        summary.shift=delta();
+        cam.position.z=from;
+        cam.updateMatrixWorld(true);
+        if(hour>19){
+          const {beamBlockers}=await import('./src/headlamp.js');
+          beamBlockers(bike,[]);
+          summary.blocked=delta();
+          beamBlockers(bike,G.life.cast);
+          let windows=0;
+          for(const person of G.life.cast)for(const m of person.meshes)
+            for(let i=0;i<m.count;i++)windows+=+(m.userData.c.getW(i)>4);
+          summary.windows=windows;
+        }
+        return summary;
       },{x,z,yaw,hour,tilt});
       const {png,...info}=r;
       ok(label+' streamed street view',r.triangles>5000 && r.camera.every(Number.isFinite),JSON.stringify(info));
+      ok(label+' stable at ten micrometres',r.shift.mean<.5 && r.shift.large<.002);
+      if(label==='evening')ok('people receive shop light and interrupt the headlamp',r.windows>0 && r.blocked.lit>20 && r.blocked.peak>8);
       if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
     }
   }finally{await p.close()}

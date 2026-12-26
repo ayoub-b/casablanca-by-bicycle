@@ -65,3 +65,44 @@ export function thresholds(scene,items,night,open) {
   result.mesh.renderOrder=8;
   return result;
 }
+
+// Same hash and opening fraction as the glass behind the pier. Match
+// shader precision before taking the fractional part of a large product.
+function windowSeed(bay,seed) {
+  const f=Math.fround;
+  let x=f((bay+seed*311)*f(.1031))%1, y=f(seed*77*f(.103))%1;
+  const d=f(f(x*f(y+f(33.33)))+f(y*f(x+f(33.33))));
+  x=f(x+d);y=f(y+d);
+  return f(f(x+y)*x)%1;
+}
+
+// Use the wall transforms already gathered for the visible pavement.
+// The light tapers out over a few metres and narrows behind a pier.
+// 6 bits of azimuth, 6 of intensity and one for the colour temperature.
+export function windowLight(mesh,x,z,night,open) {
+  let best=0,bearing=0,cool=0;
+  const a=mesh.instanceMatrix.array;
+  for(let i=0;i<mesh.count*16;i+=16){
+    const count=Math.floor(a[i+5]),profile=a[i+5]-count;
+    if(profile<.4)continue;
+    const dx=x-a[i+12],dz=z-a[i+14];
+    const span=Math.hypot(a[i],a[i+2]),u=a[i]/span,v=a[i+2]/span;
+    const depth=dx*v-dz*u;
+    if(depth<0 || depth>5.5)continue;
+    const along=dx*u+dz*v,width=span/count;
+    const bay=(along+span*.5)/width;
+    if(bay<0 || bay>=count)continue;
+    const seed=Math.round((Math.hypot(a[i+8],a[i+10])-2)*256)/256;
+    const hue=windowSeed(Math.floor(bay),seed);
+    if(hue>open+(profile>.6?.06:0))continue;
+    const offset=(.5-bay%1)*width;
+    const energy=night*(.65+.35*(hue*112.7%1))*(1-depth/5.5)**2*
+      Math.min(1,(width*.5-Math.abs(offset))/.65);
+    if(energy<=best)continue;
+    best=energy;
+    bearing=Math.atan2(offset*v+depth*u,offset*u-depth*v);
+    cool=hue*51.31%1>.56?4096:0;
+  }
+  const strength=Math.round(Math.min(1,best)*63);
+  return strength ? cool+64*strength+(Math.round(bearing*32/Math.PI)&63) : 0;
+}

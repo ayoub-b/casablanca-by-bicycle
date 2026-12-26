@@ -1,3 +1,5 @@
+import { PHONE } from './device.js';
+import { carShadow } from './silhouette.js';
 import { HALF, GREEN, AMBER } from './traffic.js';
 // Palms, trees, lamps, signals, bus stops and parked cars.
 import * as THREE from 'three';
@@ -78,7 +80,13 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     ...[0, 1].flatMap(k => { const l = trees.filter((_, i) => i % 2 === k); return [S(l, ficus(330, .62, k), leaf, { max: 45, cap: 90, shadow: true, step: 8 }), S(l, ficus(110, 1.0, k), leaf, { min: 45, max: 170, cap: 450, shadow: true }), S(l, ficus(40, 1.5, k), leaf, { min: 170, max: 1200, cap: 2000 }), S(l, ficusTrunk(9, k), bark, { max: 42, cap: 90, shadow: true, step: 8 }), S(l, ficusTrunk(5, k, 3), bark, { min: 42, max: 140, cap: 300, shadow: true })]; }), S(flat, ficus(380, .56, 2), leaf, { max: 42, cap: 50, shadow: true, step: 8 }), S(flat, ficus(120, .95, 2), leaf, { min: 42, max: 160, cap: 200, shadow: true }), S(flat, ficus(44, 1.45, 2), leaf, { min: 160, max: 1100, cap: 900 }), S(flat, ficusTrunk(8, 2, 5), bark, { max: 34, cap: 40, shadow: true, step: 8 }), S(flat, ficusTrunk(4, 2, 2), bark, { min: 34, max: 260, cap: 300, shadow: true }), S(trees, new THREE.CylinderGeometry(.13, .2, 3, 5).translate(0, 1.5, 0), bark, { min: 120, max: 700, cap: 2000 }),
     S(lamps, lamp, plain, { max: 320, cap: 900 }), S(lamps, head, headM, { max: 700, cap: 2500 }), S(lamps, pool, poolM, { max: 420, cap: 1200 }),
     S(beside(city.signals, .5), sig, lampsMaterial, { max: 260 }), S(beside(city.stops, 1.3), stop, plain, { max: 300, shadow: true }),
-...models.flatMap(([k, g]) => { const l = cars.filter(c => c.model === k).map(c => ({ ...c, s: 1 })); return [S(l, g[0], carMat(g[0], night), { max: 34, cap: 40, shadow: true, step: 6 }), S(l, g[1], carMat(g[1], night, false), { min: 34, max: 75, cap: 200, shadow: true, step: 6 }), S(l, g[2], carMat(g[2], night, false), { min: 75, max: 480, cap: 1200 })]; }), S(cars, ...underShade(1.75, 4.2), { max: 220, cap: 500 })];
+    ...models.flatMap(([k,g])=>{
+      const l=cars.filter(c=>c.model===k);
+      const near=S(l,g[0],carMat(g[0],night),{max:34,cap:40,shadow:true,step:6});
+      const mid=S(l,g[1],carMat(g[1],night,false),{min:34,max:75,cap:200,shadow:true,step:6});
+      if(PHONE)for(const row of [near,mid])carShadow(row.mesh,g[2],row);
+      return [near,mid,S(l,g[2],carMat(g[2],night,false),{min:75,max:480,cap:1200})];
+    }), S(cars, ...underShade(1.75, 4.2), { max: 220, cap: 500 })];
   const hedges = [], wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);

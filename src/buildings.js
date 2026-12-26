@@ -1,4 +1,4 @@
-import {threshold,thresholds} from './thresholds.js';
+import {threshold,thresholds,windowLight} from './thresholds.js';
 // 12,500 buildings. The walls are plain rectangles; the windows, shutters, shopfronts and balconies are worked out per pixel from the size of each wall.
 // Balconies and awnings close to the rider are real shapes, placed by the same rules (see bays() and the shader).
 import * as THREE from 'three';
@@ -474,7 +474,9 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;
   const stock = displays(scene,streets.stores);
-  all.push(...stock.list,thresholds(scene,aprons,sky.night,more.uOpen));
+  const apron=thresholds(scene,aprons,sky.night,more.uOpen);
+  all.push(...stock.list,apron);
+  city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,sky.night.value,more.uOpen.value);
   city.shops = streets.stores;
   all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }

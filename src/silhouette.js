@@ -60,3 +60,24 @@ export function riderShadow(r) {
     m.instanceMatrix.needsUpdate=true;
   };
 }
+
+// A phone sun texel covers about 12 cm. Reuse the distant vehicle's
+// silhouette, wheels and the visible car's exact instance transforms.
+// Parked rows retain the behind-camera casters gathered by Scatter.
+const depthOnly=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+export function carShadow(m,body,row) {
+  const geo=new THREE.BufferGeometry().setAttribute('position',body.attributes.position).setIndex(body.index);
+  const proxy=sunOnly(new THREE.InstancedMesh(geo,depthOnly,1));
+  proxy.name=row?'parked car shadow':'traffic shadow';
+  proxy.instanceMatrix=m.instanceMatrix;
+  proxy.count=0;
+  const start=proxy.onBeforeShadow,end=proxy.onAfterShadow;
+  proxy.onBeforeShadow=()=>{
+    start();
+    proxy.count=!row?m.count:row.short?row.all:Math.min(m.count,row.close);
+  };
+  proxy.onAfterShadow=()=>{end();proxy.count=0;};
+  m.add(proxy);
+  m.castShadow=false;
+  if(row)row.caster=proxy;
+}

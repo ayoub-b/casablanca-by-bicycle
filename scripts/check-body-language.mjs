@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { converse, giveWay, plantFeet } from '../src/body-language.js';
+import { converse, giveWay, plantFeet, passShopper } from '../src/body-language.js';
 
 // Reconstruct both shoe positions using the values that reach the GPU.
 for(const hz of [24,30,60,120]) for(const side of [-1,1]) for(const yaw of [0,.83,-1.47]) for(const build of [.92,1,1.08]) {
@@ -104,4 +104,23 @@ for(const [name,[off,len,leg]] of Object.entries(rigs)) {
 assert.ok(bodies===16 && worstAfter<.0001);
 console.log('Flat stance fore-aft drift on straight paths (mm)',{bodies,before:1000*worstBefore,after:1000*worstAfter});
 console.log('Courier wrist displacement across all eight bodies (cm)',minReach*100,maxReach*100);
+
+// Approach from both sides with an open path and with a wall on the right.
+for(const wall of [true,false])for(const lateral of [-.08,.12])for(const hz of [24,60,120]){
+  const walker={X:0,Z:1.9,dx:0,dz:-1,avoid:0}, paused={X:lateral,Z:0};
+  const city={clearance:x=>wall?.6-x:4};
+  let min=10,peak=0;
+  for(let i=0;i<hz*3;i++) {
+    const target=passShopper(walker,paused,walker.Z,paused.X-walker.X,city);
+    walker.avoid+=(target-walker.avoid)*4.5/hz;
+    walker.X+=(walker.avoid-walker.X)*(1-Math.exp(-4/hz));
+    walker.Z-=1.4/hz;
+    peak=Math.max(peak,walker.X);
+    min=Math.min(min,Math.hypot(walker.X-paused.X,walker.Z));
+  }
+  assert.ok(min>.52,'shoulder clearance '+min);
+  assert.ok(Math.abs(walker.X)<.065);
+  if(wall)assert.ok(peak<.25);
+}
+console.log('Passing stationary shoppers and clearing a wall at 24–120 Hz passed');
 process.exit(0);

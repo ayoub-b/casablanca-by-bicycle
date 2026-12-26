@@ -127,3 +127,20 @@ export function plantFeet(body,anim,stride) {
     }
   }
 }
+
+// A walker on the right of a footway should go around a group at a
+// shop rather than keep steering towards the centre of the group.
+// Work in the walker's local frame. Keep the chosen side until clear.
+export function passShopper(q,other,front,lateral,city) {
+  if(front<-.65 || front>1.85 || Math.abs(lateral)>.97)return 0;
+  if(q.passing!==other) {
+    if(front<-.1 || Math.abs(lateral)>.7)return 0;
+    const side=lateral>.06?-1:1;
+    const offset=side*.75;
+    q.passSide=city.clearance(other.X-q.dz*offset,other.Z+q.dx*offset,.4)>.32?side:-side;
+    q.passing=other;
+  }
+  const along=Math.max(0,Math.min(1,(1.85-front)*1.32,(front+.65)*2.1));
+  const lane=(q.avoid||0)+lateral;
+  return Math.max(-.88,Math.min(.88,lane+q.passSide*.74))*along;
+}

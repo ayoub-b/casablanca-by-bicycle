@@ -166,7 +166,7 @@ The lighting follows the [Afterlight article](https://developers.openai.com/blog
 
 Run `node scripts/daylight.mjs` with g++ (C++17 and OpenMP) and ImageMagick installed to regenerate `assets/daylight.webp` after changing building footprints, heights or the wall palette. Each 8 m cell has up to four outdoor sample points. At each point the baker casts 16 horizontal rays to find nearby walls, then tests sun visibility along the height of each wall. A second set of rays samples reflected light from other façades and the pavement, including their sun visibility. Both diffuse bounces share one linear RGB field with a square root encoding. Pass an output path to the script to test a bake without replacing the production texture. This approximates the light at street level. Individual signs, windows, trees and passing cars are absent from the bake. A phone decodes a reduced copy and fades out the extra lighting samples between 42 and 76 metres. Recovery mode retains the sky visibility map alone.
 
-Run `node scripts/check.mjs screenshots daylight` with an existing output folder to render Marché Central and the Medina with the wall light switched off and on. Both captures use the same camera, geometry, exposure, grain and shadow map. The test checks the pixel response and draw counts. Run `node scripts/check.mjs screenshots streetStudy` for five repeatable, fully loaded street views with a fixed seed and exposure per viewpoint on the mobile Low preset.
+Run `node scripts/check.mjs screenshots daylight` with an existing output folder to render Marché Central and the Medina with the wall light switched off and on. Both captures use the same camera, geometry, exposure, grain and shadow map. The test checks the pixel response and draw counts.
 
 ## Traffic contact and rider recovery
 
@@ -180,7 +180,11 @@ Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/
 
 The shop atlas, market stalls and continuous terrazzo surface in assets/tex are original AI-generated material sources. Their smaller copies load first. The images depict fictional interiors for eight trades and four market counters. Arabic and French signs, columns, counters and sun response are separate. The paving shader forms seams and bevels at 30 cm intervals and varies gloss with wear.
 
-Use `node scripts/check.mjs screenshots streetStudy` to capture the arcade, Marché Central, Medina, pavement and evening light. The test waits for the streamed materials and records camera pose, exposure and submitted geometry for every view.
+Use `node scripts/check.mjs screenshots streetStudy` to capture the arcade, Marché Central, Medina, pavement and evening light. The test waits for the streamed materials and records camera pose, exposure and submitted geometry for every view. Each Low frame also gets a second capture after a 10 micrometre camera shift, with the same grain, exposure and shadow map. Use `STUDY_HIGH=1` for three 1280 × 720 desktop views.
+
+At night a pedestrian samples the brightest nearby bay in the visible wall strips. The cloth shader uses its direction, intensity and colour temperature. Up to four people crossing the bicycle or motorbike headlamp cast soft shadows from approximate leg and upper body profiles. The evening test renders again with the shadows disabled and checks for newly illuminated pixels. These profiles approximate the moving body at street scale. A seated figure, outstretched arm or umbrella can differ from its shadow.
+
+Each side of Marché Central switches its trays and canopies independently at 57 m. On touch devices the closest vehicles reuse their distant body and wheel geometry for sun shadows while keeping the detailed mesh visible. The test measures submitted geometry. A hardware frame-time comparison needs the same device, quality setting, route and thermal state.
 
 ## Ground contact and rain
 
@@ -192,7 +196,7 @@ With Playwright installed and a screenshots folder, run `node scripts/check.mjs 
 
 ## People and performance
 
-Pedestrians shift weight in two steps to make space, look for traffic and turn their shoulders during greetings. The voice envelope drives gesture accents. The walk animation corrects drift when a shoe is planted. Run `node scripts/check-body-language.mjs` to exercise these movements.
+Walkers steer around people who have stopped outside shops, keeping to one side until clear. Pedestrians shift weight in two steps to make space, look for traffic and turn their shoulders during greetings. The voice envelope drives gesture accents. The walk animation corrects drift when a shoe is planted. Run `node scripts/check-body-language.mjs` to exercise these movements.
 
 Yellow and orange delivery riders carry insulated boxes from the fictional Daba fleet. They look for space on both sides of a queue, lean as they weave and merge when space opens. Some take priority at unsignalled junctions and start up to 1.6 seconds before green on dry roads. Predicted conflicts with the rider, other vehicles, pedestrians and trams still slow them down. Run `node scripts/check-couriers.mjs` for traffic scenarios and `node scripts/check.mjs '' courierVisit` to check a market visit.
 

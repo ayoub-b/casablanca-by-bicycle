@@ -188,12 +188,19 @@ function marketGate(g,mesh,painted,clock,name,lit) {
   name(g,3,0,10.16,-31.96,9.9,.92);
   shape.cyl(.72,.72,.24,32,{at:[0,11.02,-32.41],rot:[pi/2,0,0],color:'#32484b'});
   mesh(g,new THREE.CircleGeometry(.6,32),clock,0,11.02,-32.55,pi);
+  mesh(g,shape.build(),painted);
+  marketTrays(g,mesh,painted);
+}
+
+function marketTrays(g,mesh,painted) {
+  const {shape,box}=builder(), coarse=builder();
   // Produce in sloping wooden trays between the tiled piers.
   const fruit=new THREE.IcosahedronGeometry(1,0);
   for(const s of [-1,1]) for(let i=0;i<3;i++) {
     const x=s*(14.05+i*5.62);
     // Individually striped fabric and a weighted hem over each opening.
     const canvas=['#2f695e','#983e22','#275477'][i];
+    coarse.shape.box(3.82,.095,1.66,{at:[x,3.3,-30.12],rot:[-.21,0,0],color:canvas});
     for(let n=0;n<18;n++) {
       const strip=n%2?'#e1cba5':canvas, u=x+(n-8.5)*.212;
       shape.box(.212,.029,1.66,{at:[u,3.33,-30.12],rot:[-.21,0,0],color:strip});
@@ -206,6 +213,8 @@ function marketGate(g,mesh,painted,clock,name,lit) {
     for(let j=0;j<3;j++) {
       const X=x+(j-1)*.92,kind=(i+j+(s<0?1:0))%3;
       const tones=[['#b22517','#dc4824','#9d1c11'],['#638132','#a5b84b','#496221'],['#fb8819','#ea6512','#ffc038']][kind];
+      coarse.box('#925e32',.88,.75,.86,X,.4,-30.04);
+      coarse.shape.box(.87,.16,.79,{at:[X,.86,-30.07],rot:[-.41,0,0],color:tones[0]});
       box('#392516',.838,.66,.80,X,.39,-30.04);
       for(const y of [.19,.4,.61])box('#97613b',.855,.17,.052,X,y,-30.469);
       for(const xSide of [-.38,.38])box('#b48554',.066,.79,.05,X+xSide,.43,-30.503);
@@ -223,5 +232,13 @@ function marketGate(g,mesh,painted,clock,name,lit) {
     }
 
   }
-  mesh(g,shape.build(),painted);
+  // The two street fronts switch independently. Retain the canopy
+  // silhouette and bands of colour when a piece of fruit is subpixel.
+  const row=new THREE.LOD();
+  row.position.set(0,1.5,-30);
+  for(const [detail,d] of [[shape,0],[coarse.shape,57]]) {
+    const m=mesh(row,detail.build().translate(0,-1.5,30),painted);
+    row.addLevel(m,d,.1);
+  }
+  g.add(row);
 }

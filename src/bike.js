@@ -1,3 +1,4 @@
+import { groceries } from './groceries.js';
 import { sunOnly } from './silhouette.js';
 // The bicycle, its rider, and how they move.
 import * as THREE from 'three';
@@ -97,9 +98,8 @@ export class Bike {
     // a wooden crate: oranges, mint, a folded newspaper
     const wood = std({ roughness: .8, map: grain() }), box = new THREE.Group(); box.position.set(0, -.055, 0); this.front.add(box); const slat = (w, y, d, x, yy, z, col) => { const b = new THREE.BoxGeometry(w, y, d), n = b.attributes.position.count; b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => new THREE.Color(col).toArray()).flat(), 3)); const e = M(b, wood, box); e.position.set(x, yy, z); return e; };
     for (let j = 0; j < 3; j++) { const y = -.02 + j * .06, col = ['#d1a368', '#c4935a', '#d9ae75'][j]; for (const s of [-1, 1]) { slat(.36, .05, .009, 0, y, -.27 + .125 * s, col); slat(.009, .05, .24, .177 * s, y, -.27, col); } } for (const a of [-1, 1]) for (const b of [-1, 1]) slat(.02, .185, .02, a * .162, .04, -.27 + b * .109, '#a9763f'); slat(.35, .008, .24, 0, -.04, -.27, '#a9763f');
-    const load = new Shape(), or = [[-.12, .03, -.19], [-.045, .03, -.2], [-.12, .03, -.27], [-.04, .03, -.275], [-.115, .03, -.345], [-.08, .088, -.235], [-.04, .035, -.35], [-.095, .086, -.31], [-.02, .08, -.31]]; or.forEach((o, i) => load.ball(.0385, { at: o, color: ['#e8741a', '#ee8420', '#e36c12'][i % 3] }, PHONE?14:22).cyl(.004, .004, .004, 6, { at: [o[0] + .01, o[1] + .037, o[2]], color: '#5d6b2a' }));
-    for (let i = 0; i < 170; i++) { const a = i * 2.39996, r = .008 + .062 * Math.sqrt(i / 170), y = .13 + (i * 7 % 11) * .008 - r * .5; const leaf = new THREE.CircleGeometry(.015, 6); load.add(leaf, { at: [.095 + Math.cos(a) * r, y, -.24 + Math.sin(a) * r], rot: [-1.1 + Math.sin(i) * .9, a, Math.cos(i * 1.7)], scale: [.62, 1.15, 1], color: ['#4c9440', '#5fae4c', '#3b7d35', '#74bb58'][i % 4] }); } for (let i = 0; i < 14; i++) { const a = i * 2.4, r = .02; load.cyl(.0022, .0022, .13, 5, { at: [.095 + Math.cos(a) * r, .06, -.24 + Math.sin(a) * r], rot: [Math.sin(a) * .2, 0, -Math.cos(a) * .2], color: '#5b8a45' }); }
-    load.box(.1, .014, .19, { at: [.1, .07, -.335], rot: [.5, 0, .1], color: '#ece8dc' }); soft.side = THREE.DoubleSide; this.crate = M(load.build(), soft, box);
+    soft.side=THREE.DoubleSide;
+    this.crate=M(groceries(PHONE),soft,box);
     this.wheelF = W(this.front); this.wheelF.position.set(0, -.585, -.255);
     this.lamp = new THREE.SpotLight('#ffe2b0', 0, 38, .5, .7, 1.3); this.lamp.position.set(0, .87, -.835); this.lamp.target.position.set(0, -.68, -8.3); this.beam = new THREE.Group(); this.beam.add(this.lamp, this.lamp.target); this.lamp.layers.enable(1); scene.add(this.beam); this.rider = null; this.first = true; this.lack = finish;
     // one material tells paint, chrome, rubber and leather apart by point; what moves together is one mesh

@@ -4,7 +4,7 @@ import { customerStep, cancelStop } from './curbside.js';
 import { rideDelivery, followDelivery, tramBlocked } from './couriers.js';
 import { bagColors, jackets, deliveryBox, bank } from './delivery-box.js';
 import { staffShops, errand, followExit } from './errands.js';
-import { converse, giveWay } from './body-language.js';
+import { converse, giveWay, passShopper } from './body-language.js';
 import { contact } from './foley.js';
 import { obstructed } from './soundscape.js';
 import { signalSpeed, bendSpeed, crossingSpeed, pullAway } from './traffic.js';
@@ -260,6 +260,7 @@ export class Life {
         y+1.27*q.size,q.Z+Math.sin(yaw)*x+Math.cos(yaw)*z,yaw,q.size*side,q.size,q.size);
       this.cover.setColorAt(i,q.umbrella);
     }
+    q.windowLight=de<21 && this.night.value>.01 ? this.city.windowLight?.(q.X,q.Z) : 0;
     place(ONE, 0, q.X, y, q.Z, yaw, sx, q.size, sz);
     if(pose===9 && q.delivery) bank(ONE,0,q.lean);
     w.add(de < (k < 1 ? 5 : 11) * k ? 0 : de < 26 * k ? 1 : de < 50 * k ? 2 : 3, ONEM, q.ph, pose < 0 ? 0 : 1, q.color, Math.max(0, pose), covered, q, this.time.value); this.contacts.person(q,w,yaw,pose,sx,sz,de); }
@@ -533,10 +534,10 @@ export class Life {
       this.show(q,eye,q.yaw,pose);
       return;
     }
-    const W = this.city.walks; if (!q.paid && !q.off && this.spare(q, this.on.people, this.want.people, p, 45)) { q.off = true; this.on.people--; return; } if (q.off || Math.hypot(q.X - p.x, q.Z - p.z) > 105) { if (!q.off) { q.off = true; this.on.people--; } if (this.on.people >= this.want.people) return; const a = this.r() * 6.28, l = first ? 8 : 42, d = l + this.r() * (95 - l), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, i = W.pick(x, z, () => this.r()); if (i < 0 || this.level[2][this.kind(i)] < this.top * this.r()) return; W.put(q, i, () => this.r()); const g = W.pts, X = g[q.from * 2] + q.dx * q.s, Z = g[q.from * 2 + 1] + q.dz * q.s, D = Math.hypot(X - p.x, Z - p.z); if (D > 100 || D < (first ? 5 : 38)) return; q.off = false; q.carry=false; q.notice=q.gaze=q.look=q.avoid=0; q.voice = null; this.on.people++; q.keep = .12 + this.r() * .3; q.X = X - q.dz * q.keep; q.Z = Z + q.dx * q.keep; q.yaw = Math.atan2(q.dx, -q.dz); }
+    const W = this.city.walks; if (!q.paid && !q.off && this.spare(q, this.on.people, this.want.people, p, 45)) { q.off = true; this.on.people--; return; } if (q.off || Math.hypot(q.X - p.x, q.Z - p.z) > 105) { if (!q.off) { q.off = true; this.on.people--; } if (this.on.people >= this.want.people) return; const a = this.r() * 6.28, l = first ? 8 : 42, d = l + this.r() * (95 - l), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, i = W.pick(x, z, () => this.r()); if (i < 0 || this.level[2][this.kind(i)] < this.top * this.r()) return; W.put(q, i, () => this.r()); const g = W.pts, X = g[q.from * 2] + q.dx * q.s, Z = g[q.from * 2 + 1] + q.dz * q.s, D = Math.hypot(X - p.x, Z - p.z); if (D > 100 || D < (first ? 5 : 38)) return; q.off = false; q.carry=false; q.passing=null; q.notice=q.gaze=q.look=q.avoid=0; q.voice = null; this.on.people++; q.keep = .12 + this.r() * .3; q.X = X - q.dz * q.keep; q.Z = Z + q.dx * q.keep; q.yaw = Math.atan2(q.dx, -q.dz); }
     const dx = q.X - p.x, dz = q.Z - p.z, d = Math.hypot(dx, dz), w = this.react(q, p, dt, d, bell), over = W.over[q.link], g = W.pts; let pose = w;
     if (over && q.wait > 0) { q.wait += dt; q.ask = (q.ask || 0) - dt; if (q.ask <= 0) { q.ask = .3; if (q.wait > .6 && this.gap(q, p, fx, fz)) q.wait = 0; else if (q.wait > 14) { q.tired = true; const t = q.from; q.from = q.to; q.to = t; q.dx *= -1; q.dz *= -1; W.next(q, () => this.r()); } } }
-    let pace = this.wet && !q.umbrella ? 1.24 : 1, stepAside = 0;
+    let pace = this.wet && !q.umbrella ? 1.24 : 1, stepAside = 0, shopping=0, nearest=2;
     if (d < 50) {
       const key = Math.floor(q.X / 2) * 65536 + Math.floor(q.Z / 2);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
@@ -544,6 +545,18 @@ export class Life {
           if (other === q || other.off) continue;
           const x = other.X - q.X, z = other.Z - q.Z;
           const front = x * q.dx + z * q.dz, lateral = z * q.dx - x * q.dz;
+          if(other.standing) {
+            if(!over && !q.wait && front>=-.65 && front<nearest && Math.abs(lateral)<.97) {
+              const shift=passShopper(q,other,front,lateral,this.city);
+              if(shift) {
+                shopping=shift;
+                nearest=front;
+                if(front>0 && front<1.18 && Math.abs(lateral)<.5)
+                  pace=Math.min(pace,.56+Math.abs(lateral)*.87);
+              }
+            }
+            continue;
+          }
           if (front < -.65 || front > 1.65 || Math.abs(lateral) > .76) continue;
           const together = other.dx * q.dx + other.dz * q.dz > .6;
           if (together && front > 0 && Math.abs(lateral) < .57) {
@@ -575,7 +588,9 @@ export class Life {
     const room=!over && q.notice>0 && q.notice<1.63 && d<11 && Math.abs(lateral)<2.1;
     const yieldSide = room ? q.makeRoom*.70*Math.min(1,q.notice*3) : pass ? (lateral < 0 ? -1 : 1) * (fx * q.dx + fz * q.dz) * .46 : 0;
     // Take a shorter step if a full one would hit a wall or a stall.
+    if(!shopping)q.passing=null;
     let desired=yieldSide+Math.max(-.4,Math.min(.4,stepAside));
+    if(shopping)desired=Math.max(-.88,Math.min(.88,shopping+desired*.35));
     if(!over && d<12 && Math.abs(desired)>.05) {
       const along=Math.min(q.len,q.s+.26);
       const x=g[q.from*2]+q.dx*along-q.dz*q.keep;
@@ -670,6 +685,17 @@ export class Life {
       q.behind = cells.get(key);
       cells.set(key, q);
     }
+    // Shoppers and café regulars do not walk the street graph. Include
+    // them in the same local avoidance grid while they are present.
+    const I=Math.floor(p.x/60),J=Math.floor(p.z/60);
+    for(let i=I-1;i<=I+1;i++)for(let j=J-1;j<=J+1;j++)
+      for(const q of this.cell.get(i*4096+j)||NONE) {
+        if(!q.here || Math.abs(q.X-p.x)>24 || Math.abs(q.Z-p.z)>24)continue;
+        q.standing=true;
+        const key=Math.floor(q.X/2)*65536+Math.floor(q.Z/2);
+        q.behind=cells.get(key);
+        cells.set(key,q);
+      }
     if(bell && !this.ringing && !this.waved) this.ring(p);
     this.ringing=bell;
     this.bags.count=0; this.cover.count = 0; this.over.length = 0; for (const q of this.people) this.walk(q, dt, p, eye, bell, first, fx, fz);

@@ -154,7 +154,7 @@ export class Scatter {
     if(!geo.boundingSphere) geo.computeBoundingSphere();
     this.extent=geo.boundingSphere.radius+geo.boundingSphere.center.length();
     Object.assign(this, { min, max, step, cell, cast }); const live = items === 'live', P = live ? null : Pack.of(items, cell), col = live || !!P.tint; this.packs = new Map(live ? [] : [[0, P]]); this.live = live;
-    this.cap = live ? cap : Math.min(cap, P.n); this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, this.cap)); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = shadow; this.mesh.count = 0; this.mesh.renderOrder = 10;
+    this.cap = live ? cap : Math.min(cap, P.n); this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, this.cap)); this.mesh.frustumCulled = false; this.caster=this.mesh; this.mesh.castShadow = shadow; this.mesh.receiveShadow = shadow; this.mesh.count = 0; this.mesh.renderOrder = 10;
     if (col) this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     // only the copies close enough to matter are drawn into the shadow map; update() puts those first
     const m = this.mesh; let all = 0; this.all = 0; m.onBeforeShadow = () => { all = m.count; m.count = this.short ? this.all : Math.min(all, this.close); }; m.onAfterShadow = () => { m.count = all; }; this.close = 0;
@@ -172,7 +172,7 @@ export class Scatter {
     const local=K<=.6 ? this.lowCast ?? (this.facade?23:this.extent<3?22:this.extent<7?30:48) : Infinity;
     const min=K<=.6 ? this.lowMin ?? this.min : this.min;
     const max=K<=.6 ? this.lowMax ?? this.max : this.max;
-    const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.mesh.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + .32), late = this.late ||= []; let n = 0; late.length = 0;
+    const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + .32), late = this.late ||= []; let n = 0; late.length = 0;
     const mobileTrim=this.facade && K<1;
     const set = (D7, tint, k) => { const q = k * 7; place(e, n, D7[q], D7[q + 1], D7[q + 2], D7[q + 3], D7[q + 4], D7[q + 5], D7[q + 6]); if (col && tint) { const c = k * 3; col[n * 3] = SQ[tint[c]]; col[n * 3 + 1] = SQ[tint[c + 1]]; col[n * 3 + 2] = SQ[tint[c + 2]]; } n++; };
     for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, tint = P.tint, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -189,12 +189,12 @@ export class Scatter {
           if (!this.twoSided && d>8 &&
               X*Math.sin(D7[q+3])-Z*Math.cos(D7[q+3])>6) continue;
         } else if (d<lo) continue; // A cell can straddle the view edge. Keep a travel margin between updates.
-        if (yaw !== null && (far || short || !this.mesh.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + 5)) {
-          if (short && this.mesh.castShadow) late.push(P, k);
+        if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + 5)) {
+          if (short && this.caster.castShadow) late.push(P, k);
           continue;
         } set(D7, tint, k); }
     } } if (!far) this.close = n; }
-    const seen = n; if (this.mesh.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i].data, late[i].tint, late[i + 1]);
+    const seen = n; if (this.caster.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i].data, late[i].tint, late[i + 1]);
     const m = this.mesh; this.all = n; m.count = short ? seen : n; m.visible = n > 0 && !this.hidden; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; if (col) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true; } return true;
   }
 }
