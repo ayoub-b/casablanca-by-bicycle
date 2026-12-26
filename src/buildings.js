@@ -455,6 +455,10 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     for(let i=0;i<levels.length;i++) {
       const item=levels[i]
       item.facade=true
+      // Even at the middle level, neighbouring buildings shade the
+      // trim. Casting its fine silhouette is a separate decision.
+      if(kind==='pier'||kind==='capital'||kind==='pilaster'||kind==='frieze')
+        item.mesh.receiveShadow=true
       // The middle rail has 312 triangles, the silhouette just 42.
       // Switch both at exactly the same projected distance.
       if(kind==='rail' && levels.length===3){

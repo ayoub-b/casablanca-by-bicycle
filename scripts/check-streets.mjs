@@ -231,3 +231,47 @@ rialto.update(arrival);
 assert.equal(rialto.scene.topic,'cinema');
 assert.ok(movie.includes(fresh.voice.person));
 console.log('Rialto dialogue remains available after the arrival cooldown');
+
+// A purchase only begins after the buyer has asked for two kilos.
+// Leaving before that line must never cause a silent sale later.
+import { oranges, fruitPose, weigh } from '../src/fruit-sale.js';
+function purchase(stop) {
+  const sale=oranges(q=>Object.assign(q,{X:q.x,Z:q.z,here:true,size:1}),{x:741,z:-13.6,yaw:.227});
+  const pair=sale.buyer.pair;
+  pair.distance=3;
+  const spoken=[], clock={currentTime:0};
+  const sound={buffers:{neighbours:true},c:clock,utter:(bank,start,duration,q)=>spoken.push([start,q.who])};
+  const event=new Conversations();
+  const life={pairs:[pair],time:{value:0}},bike={x:740,z:-18,yaw:3};
+  const customer={h:{audio:{on:true,street:sound},set:{lang:'en'},G:{sky:{hour:11},life,bike}},bubble(){}};
+  for(let i=0;i<3;i++) {
+    if(i===2 && stop)bike.x=800;
+    life.time.value=clock.currentTime=event.next+.02;
+    event.update(customer);
+    if(i<2)assert.equal(sale.at,Infinity);
+  }
+  if(stop) {
+    assert.equal(sale.at,Infinity);
+    assert.equal(spoken.length,2);
+    return;
+  }
+  assert.deepEqual(spoken,[[16.9482,0],[18.1275,3],[19.9658,0]]);
+  assert.ok(Number.isFinite(sale.at));
+  let prev;
+  for(let i=0;i<240;i++) {
+    const T=sale.at+i/60;
+    for(const q of pair) {
+      q.handTime=T;q.handX=q.x;q.handY=1.2;q.handZ=q.z;
+      const pose=fruitPose(q,3,T);
+      assert.ok(pose>=3 && pose<=5);
+    }
+    const bag=weigh(sale,T);
+    if(!i)assert.equal(bag.x,sale.scale.x);
+    if(prev)assert.ok(Math.hypot(bag.x-prev.x,bag.y-prev.y,bag.z-prev.z)<.06);
+    prev=bag;
+  }
+  assert.ok(Math.hypot(prev.x-sale.buyer.x,prev.z-sale.buyer.z)<.001);
+}
+purchase(false);
+purchase(true);
+console.log('Market voice order, interrupted sale, scale and continuous handoff passed');

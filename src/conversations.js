@@ -115,6 +115,15 @@ export class Conversations {
         if(this.behind && (pair[0].stall || pair[0].cinema)) continue;
         if (this.behind ? pair.distance<6 || pair.distance>20 : pair.distance>14) continue;
         if (pair.until > now || pair.some(q => !q.here || q.wave || q.hop)) continue;
+        if(pair[0].sale) {
+          const score=pair.distance-23;
+          if(!this.behind && market && score<best && pair[0].sale.at===Infinity &&
+             !(this.recent.get('oranges')>now)) {
+            best=score;
+            this.scene={pair,people:pair,lines:[11,12,13],topic:'oranges',turn:0};
+          }
+          continue;
+        }
         if (pair.store) {
           if (!sound.buffers.shops) continue;
           const lines = orderFor(pair), topic = 'order'+lines[0], score = pair.distance-10;
@@ -196,6 +205,8 @@ export class Conversations {
     const yaw = life.listenerYaw ?? bike.yaw;
     this.scene.previous=person;
     sound.utter(order ? 'shops' : fish ? 'stall' : bank || 'neighbours', start, duration, person, (x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(3,d), d/24, this.behind, this.scene.clip);
+    if(this.scene.topic==='oranges' && turn===2)
+      person.sale.at=life.time.value+duration*.71;
     person.talking = duration;
     const partner=people[1-turn%2];
     person.partner=partner;

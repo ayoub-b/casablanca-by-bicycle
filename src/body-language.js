@@ -13,7 +13,7 @@ function startStep(q,x,z,returning) {
 }
 
 export function giveWay(q,rider,dt,d,city) {
-  if(q.sits || q.shop || q.vendor || q.stall) return;
+  if(q.sits || q.shop || q.vendor || q.stall || q.sale) return;
   if(!q.step && !q.ox && !q.oz && d>8) return;
   const fx=Math.sin(rider.yaw),fz=-Math.cos(rider.yaw);
   const dx=q.x-rider.x,dz=q.z-rider.z;

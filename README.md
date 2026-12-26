@@ -194,6 +194,12 @@ The [Afterlight lighting breakdown](https://developers.openai.com/blog/building-
 
 With Playwright installed and a screenshots folder, run `node scripts/check.mjs screenshots streetBench` for three seeded Low views at 844 × 390. Each view measures submitted triangles with the sun pass on and off at the same instant. Run `node scripts/check.mjs screenshots streetLight` for fixed-camera comparisons of local contacts, the environment probe and the extra rain camera. The rain camera has its own cost, logged separately from the main view. Sustained frame rate still needs a device run.
 
+## Buying oranges at Marché Central
+
+[Ride to the market](https://ayoub-b.github.io/casablanca-by-bicycle/?place=market) during opening hours, from 06:00 to 20:00. With sound enabled, approach the green awning beside the gate and stay near the counter. Let the nearby conversations finish. The buyer asks for a price, the seller answers and the buyer orders two kilos. The last line cues the bag on the scale. A single bag moves from the metal pan to the two animated grips.
+
+Run `node scripts/check-streets.mjs` to check the order of the Darija lines and what happens if the rider leaves before the order. Run `SALE_STUDY=1 node scripts/check.mjs screenshots streetStudy` to stage the animation independently of audio playback and measure the rendered bag position during the exchange.
+
 ## People and performance
 
 Walkers steer around people who have stopped outside shops, keeping to one side until clear. Pedestrians shift weight in two steps to make space, look for traffic and turn their shoulders during greetings. The voice envelope drives gesture accents. The walk animation corrects drift when a shoe is planted. Run `node scripts/check-body-language.mjs` to exercise these movements.

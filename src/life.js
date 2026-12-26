@@ -1,3 +1,4 @@
+import { oranges, fruitPose, weigh } from './fruit-sale.js';
 import { Contacts } from './contact.js';
 import { beginTraffic, resolveTraffic, insideTraffic, closePass, clearImpact } from './impact.js';
 import { customerStep, cancelStop } from './curbside.js';
@@ -170,6 +171,10 @@ export class Life {
     }
     // Shoppers by the two stalls flanking the clock, clear of the tramway.
     for (const side of [-1,1]) {
+      if(side<0 && this.marks.trays?.length) {
+        this.oranges=oranges(put,this.marks.trays[0]);
+        continue;
+      }
       const x = 757.4 + side * 16.4, z = -17.5 + side * 3.8;
       if (c.clearance(x,z,2) < 1.5 ||
           cell.get(Math.floor(x/60)*4096+Math.floor(z/60))?.some(q => Math.hypot(x-q.x,z-q.z)<1.9)) continue;
@@ -229,7 +234,7 @@ export class Life {
     const sx=q.size*(q.build||1), sz=(q.size+sx)*.5;
     const order=q.order;
     const receiving=order && (order.stage==='pass' || order.stage==='meet');
-    if ((q.carry || receiving) && de<30 && this.bags.count<this.bags.instanceMatrix.count) {
+    if ((q.carry || receiving || q.sale) && de<30 && this.bags.count<this.bags.instanceMatrix.count) {
       const n=w.p.frames, f=pose<0 ? q.ph%1*n : n+pose;
       const a=Math.floor(f), b=pose<0 ? (a+1)%n : Math.ceil(f);
       const wrist=w.alternate(q)?w.otherWrist:w.wrist;
@@ -251,7 +256,9 @@ export class Life {
         Z=u*Z+(1-u)*(c.Z+dx*side+dz*fwd);
         angle=c.yaw+Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw))*u;
       }
-      place(this.bags.instanceMatrix.array,this.bags.count++,X,Y,Z,angle,q.size);
+      if(q.sale){
+        q.handX=X;q.handY=Y;q.handZ=Z;q.handTime=this.time.value;
+      } else place(this.bags.instanceMatrix.array,this.bags.count++,X,Y,Z,angle,q.size);
     }
     if (covered) {
       const i=this.cover.count++, side=w.handSide;
@@ -386,9 +393,21 @@ export class Life {
       if(d<21 || q.talking>0 || q.listener>0)
         pose=converse(q,p,pose,dt,T);
       else if(q.chest) {q.chest=0; q.gesture=undefined;}
+      if(q.sale)pose=fruitPose(q,pose,T);
       if(q.listener>0) q.listener-=dt;
       if(q.talking>0) q.talking-=dt;
       this.show(q,eye,q.yaw,w>=0?w:pose,q.sits ? .03 : q.hop ? Math.sin(q.hop/.45*Math.PI)*.16 : 0);
+    }
+    const sale=this.oranges;
+    if(sale && sale.at<=T) {
+      if(!sale.buyer.here || Math.hypot(sale.buyer.X-p.x,sale.buyer.Z-p.z)>28) {
+        sale.at=Infinity;
+        sale.buyer.yaw=sale.yaw+Math.PI-.09;
+        sale.seller.yaw=sale.yaw-.09;
+      }else if(this.bags.count<this.bags.instanceMatrix.count) {
+        const bag=weigh(sale,T);
+        if(bag)place(this.bags.instanceMatrix.array,this.bags.count++,bag.x,bag.y,bag.z,bag.yaw,bag.size);
+      }
     }
     const f = this.pitch; if (f && Math.hypot(f.x - p.x, f.z - p.z) < 170) this.football(f, p, dt, eye); if (this.ball) this.ball.visible = !!f && Math.hypot(f.x - p.x, f.z - p.z) < 170;
   }

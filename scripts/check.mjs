@@ -2082,6 +2082,39 @@ if(only.includes('streetStudy'))jobs.streetStudy=async()=>{
       if(label==='evening')ok('people receive shop light and interrupt the headlamp',r.windows>0 && r.blocked.lit>20 && r.blocked.peak>8);
       if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
     }
+    if(process.env.SALE_STUDY==='1'){
+      await p.evaluate(()=>{
+        const {act,G,gaze,step}=ride;
+        act.hour(11);
+        Object.assign(G.bike,{x:736,z:-16.9,yaw:2.06,v:0,steer:0,lean:0});
+        Object.assign(gaze,{yaw:0,up:-.044,hold:20});
+        for(let i=0;i<110;i++)step(.02,i*20);
+        G.life.oranges.at=G.life.time.value;
+      });
+      for(const [label,steps] of [['weigh',42],['pass',81],['carry',81]]){
+        const r=await p.evaluate(steps=>{
+          const {step,G}=ride,{life,cam,scene,sky,renderer,post}=G;
+          for(let i=0;i<steps;i++)step(.02,life.time.value*1000);
+          const sale=life.oranges;
+          renderer.shadowMap.needsUpdate=true;
+          post.render(scene,cam,sky);
+          const png=renderer.domElement.toDataURL('image/png').split(',')[1];
+          const row=life.bags.instanceMatrix.array, i=16*(life.bags.count-1);
+          const target=label=>{
+            const {buyer:b,scale:s}=sale;
+            return label==='weigh'?[s.x,1.502,s.z]:[b.handX,b.handY,b.handZ];
+          };
+          const bag=Array.from(row.subarray(i+12,i+15));
+          const error=name=>Math.hypot(...target(name).map((v,j)=>v-bag[j]));
+          return {png,bag,onPan:error('weigh'),atWrist:error('carry'),
+            seconds:life.time.value-sale.at,heading:sale.seller.yaw,visible:sale.seller.here && sale.buyer.here};
+        },steps);
+        const {png,...info}=r;
+        ok('oranges '+label,r.visible && r.bag.length===3 && (label==='pass'?
+            r.onPan>.1 && r.atWrist>.01 : (label==='weigh'?r.onPan:r.atWrist)<.001),JSON.stringify(info));
+        if(out)await(await import('node:fs/promises')).writeFile(join(out,label+'.png'),Buffer.from(png,'base64'));
+      }
+    }
   }finally{await p.close()}
 };
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }

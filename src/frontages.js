@@ -218,6 +218,18 @@ function marketTrays(g,mesh,painted) {
       box('#392516',.838,.66,.80,X,.39,-30.04);
       for(const y of [.19,.4,.61])box('#97613b',.855,.17,.052,X,y,-30.469);
       for(const xSide of [-.38,.38])box('#b48554',.066,.79,.05,X+xSide,.43,-30.503);
+      if(i===0 && s<0 && j===0) {
+        // Enamel fruit scale, painted index, brass pointer and metal pan.
+        const u=X-.21, v=-30.21;
+        box('#a97b46',.87,.05,.82,X,.733,-30.04);
+        box('#1b5649',.34,.265,.255,u,.89,v);
+        for(const [r,y,z,color] of [[.117,.90,-.14,'#32383a'],[.104,.90,-.15,'#f1e0bb']])
+          shape.cyl(r,r,.017,16,{at:[u,y,v+z],rot:[Math.PI/2,0,0],color});
+        shape.box(.012,.091,.012,{at:[u-.018,.934,v-.164],rot:[0,0,.51],color:'#962d1a'});
+        shape.cyl(.17,.11,.08,14,{at:[u,1.067,v],color:'#b2b6af'});
+        box('#b48a52',.86,.13,.06,X,.71,-30.475);
+        continue;
+      }
       shape.box(.85,.09,.76,{at:[X,.81,-30.07],rot:[-.41,0,0],color:tones[0]});
       box('#b48a52',.86,.13,.06,X,.71,-30.475);
       // The rear rows sit higher in the sloped trays. Keep produce 9–13 cm across.
