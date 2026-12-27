@@ -63,6 +63,18 @@ try {
     },process.env.START);
     console.log('arrival',landing);
   }
+  if(process.env.FORECOURT)console.log('forecourt',await page.evaluate(async()=>{
+    const {customers}=await import('./src/mall-walk.js'),{city}=ride.G;
+    const paths=new Set(customers(q=>q).map(q=>q.mall.route.path));
+    let samples=0,min=1,closest;
+    for(const path of paths)for(let s=0;s<path.length;s+=.05){
+      const {x,z}=path.at(s),gap=city.clearance(x,z,1);
+      if(gap<min){min=gap;closest=[x,z]}
+      samples++;
+    }
+    if(paths.size<4||min<.34)throw Error('Obstructed shopping route '+JSON.stringify({min,closest}));
+    return {paths:paths.size,samples,min,closest};
+  }));
   if(process.env.PROFILE)await page.evaluate(()=>{
     const {scene,cam,renderer,scatters}=ride.G;
     window.profile=[];

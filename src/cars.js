@@ -53,6 +53,49 @@ export function carShape(name, lod = 0, taxi = '', parked = false) {
   const k = name + lod + taxi, a = made.get(k) || makeCar(name, lod, taxi), g = new THREE.BufferGeometry(); made.set(k, a); for (const q in a.attributes) g.setAttribute(q, a.attributes[q]); g.setIndex(a.index); Object.assign(g.userData, a.userData);
   const { who, glass } = a.userData, n = a.index.count, from = parked ? who : 0; if (glass && !lod) { g.addGroup(from, n - glass - from, 0); g.addGroup(n - glass, glass, 1); } else if (from) g.setDrawRange(from, n - from); return g;
 }
+// The last row of parked vehicles occupies only a few pixels. Preserve the
+// wheelbase, glazing, paint shader, taxi sign and roofline of each model.
+export function parkedSilhouette(source){
+  const {car:c,taxi}=source.userData;
+  const m=new Mesh3(),x=c.W/2,z=c.L/2,belt=c.mirror[0],h=c.H;
+  const [a,b,u,v]=c.cab;
+  const ring=(w,y,front,rear,cut)=>[
+    [-w+cut,y,front],[w-cut,y,front],[w,y,front+cut],[w,y,rear-cut],
+    [w-cut,y,rear],[-w+cut,y,rear],[-w,y,rear-cut],[-w,y,front+cut]
+  ];
+  function surface(lo,hi,k=K.paint){
+    const p=[];
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8;
+      p.push(...lo[i],...hi[i],...hi[j],...lo[i],...hi[j],...lo[j]);
+    }
+    const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.computeVertexNormals();
+    m.add(g,k,'#fff',null,0,g.attributes.normal.array);
+  }
+  const sill=ring(x-.04,.24+c.lift,-z+.08,z-.09,.147);
+  const waist=ring(x,belt-.11,-z,z,.152);
+  const cabin=ring(x-.056,belt,a,b,.095);
+  const top=ring(x-.161,h-.055,u,v,.106);
+  const lid=ring(x-.23,h,u+.095,v-.066,.085);
+  surface(sill,waist);surface(waist,cabin);surface(cabin,top,10);surface(top,lid);
+  const roof=new THREE.PlaneGeometry(2*x-.46,v-u-.16).rotateX(-Math.PI/2).translate(0,h,(u+v)/2);
+  m.add(roof,K.paint,'#fff',null,0,roof.attributes.normal.array);
+  for(const d of [-1,1]){
+    for(const axle of c.ax){
+      const tyre=new THREE.CircleGeometry(c.R+.018,8).rotateY(d*PI/2).translate(d*(x+.004),c.R,axle);
+      m.add(tyre,K.dark,'#17181a');
+      m.add(new THREE.CircleGeometry(c.R*.57,6).rotateY(d*PI/2).translate(d*(x+.009),c.R,axle),
+        K.metal,'#a5a7a5');
+    }
+    for(const side of [-1,1])m.add(new THREE.PlaneGeometry(.31,.155).rotateY(side<0?PI:0)
+      .translate(d*(x-.269),belt-.209,side*(z+.003)),side<0?K.metal:12,side<0?'#d6d5bd':'#d51c19');
+  }
+  if(taxi)m.box(taxi==='petit'?.94:.48,.16,.12,K.dark,'#e1ba51',0,h+.08,.14);
+  const geo=m.build();
+  Object.assign(geo.userData,{car:c,taxi});
+  return geo;
+}
 function makeCar(name, lod, taxi) {
   const c = MODELS[name], B = BODY[name + lod], m = new Mesh3(), hw = c.W / 2, Ra = c.R + .055, black = c.clad || c.boxy || taxi, shell = black ? [K.dark, '#1b1c1d'] : [K.paint, '#fff'];
   const who=B.who ? seatDriver(m,c) : 0;

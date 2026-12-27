@@ -1,5 +1,6 @@
 // What stands along a street of villas: hedges grown over the walls, bougainvillea, gates between their posts, railings, a guard on his chair, and the gardens behind.
 import * as THREE from 'three';
+import {Grid} from './city.js';
 import { Shape, Scatter, paint } from './kit.js';
 import { tone } from './villas.js';
 import { ficus, norfolk, over, falls, flowering, CITRUS, SHRUB, CYPRESS } from './plants.js';
@@ -28,6 +29,7 @@ export function buildGardens(scene, city, { leaf, bloom, lit, clutter }) {
       if (pink && l > 3) for (let u = 1.5 + h * 2; u < l - 1; u += 3.4 + hash(u, x) * 6) { const p = at(u); boug.push({ x: p[0], z: p[1], y: w.tall + (green ? .35 : .05), yaw, s: 1 + hash(z, u) * .35, sy: .85 + hash(u, z) * .5, sz: .9 + hash(u, x) * .4, color: hue }); } } }
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), G = k => { const s = new Shape(); leafOf[k](s); return s.build(); }, fence = new Shape(); for (let i = 0; i < 16; i++) fence.box(.018, .86, .018, { at: [0, .43, -.94 + i * .125], tint: 1 }); for (const y of [.06, .80]) fence.box(.03, .035, 2, { at: [0, y, 0], tint: 1 });
   return { guards, scatters: [
+    ...porticos(scene,city),
     S(hedge, over(120), leaf, { max: 34, cap: 160, shadow: true, step: 6 }), S(hedge, over(34, .46), leaf, { min: 34, max: 120, cap: 700, shadow: true }), S(hedge, over(12, .75), leaf, { min: 120, max: 460, cap: 2600 }),
     S(boug, falls(120), bloom, { max: 36, cap: 90, shadow: true, step: 6 }), S(boug, falls(30, .42), bloom, { min: 36, max: 420, cap: 900, shadow: true }),
     S(sets[0], norfolk(17, 7), leaf, { max: 90, cap: 60, shadow: true }), S(sets[0], norfolk(9, 5), leaf, { min: 90, max: 1300, cap: 700 }), S(sets[1], ficus(230, .34, CYPRESS), leaf, { max: 50, cap: 60, shadow: true, step: 8 }), S(sets[1], ficus(50, .62, CYPRESS), leaf, { min: 50, max: 700, cap: 700 }),
@@ -35,4 +37,47 @@ export function buildGardens(scene, city, { leaf, bloom, lit, clutter }) {
     S(sets[4], flowering(110, .26), bloom, { max: 32, cap: 70, step: 8 }), S(sets[4], flowering(22, .55), bloom, { min: 32, max: 230, cap: 700 }), S(ban, banana(), leafy, { max: 150, cap: 260, shadow: true }),
     ...gates.map((l, k) => S(l, G(k), metal, { max: 260, cap: 260, shadow: true })), S(rail, fence.build(), metal, { max: 170, cap: 420, shadow: true }),
     S(posts, new Shape().box(.36, 2.3, .36, { at: [0, 1.15, 0], tint: 1 }).box(.46, .10, .46, { at: [0, 2.33, 0], tint: 1 }).build(), plain, { max: 300, cap: 700, shadow: true }), S(slabs, new Shape().box(1.15, .16, 1, { at: [.12, .08, 0], tint: 1 }).build(), plain, { max: 300, cap: 300, shadow: true }), S(globes, new THREE.SphereGeometry(.14, 12, 9), lit, { max: 260, cap: 260 })] };
+}
+
+// Narrow pedestrian openings between adjacent garden walls. Keep both
+// jambs inside the existing walls so the opening remains rideable.
+function porticos(scene,city){
+  const ends=new Grid(5),rows=[];
+  for(const w of city.walls){
+    const p=w.pts;
+    if(w.seed===undefined||p[1]<4450)continue;
+    ends.addSegment(p[0],p[1],p[0],p[1],w);
+  }
+  for(const w of city.walls){
+    const p=w.pts;
+    if(w.seed===undefined||p[1]<4450||w.gate)continue;
+    const x=p.at(-2),z=p.at(-1),a=Math.atan2(x-p.at(-4),p.at(-3)-z);
+    let next;
+    ends.near(x,z,2.4,v=>{
+      const q=v.pts,l=Math.hypot(q[0]-x,q[1]-z);
+      if(v===w||v.gate||l<1.28||l>2.36)return;
+      const yaw=Math.atan2(q[0]-x,z-q[1]);
+      if(Math.cos(a-yaw)<.99 || Math.cos(yaw-Math.atan2(q[2]-q[0],q[1]-q[3]))<.99)return;
+      next={x:(x+q[0])*.5,z:(z+q[1])*.5,yaw,sz:l,s:1,sy:1,color:new THREE.Color(tone(w.seed))};
+    });
+    if(next)rows.push(next);
+  }
+  const s=new Shape(),dark='#2d302f',brass='#a37841';
+  for(const d of [-1,1]){
+    s.box(.34,2.38,.158,{at:[0,1.19,d*.58],tint:1});
+    s.box(.38,.48,.163,{at:[0,.24,d*.58],color:'#978d7e'});
+    for(const y of [.51,2.2])s.box(.37,.072,.168,{at:[0,y,d*.58],color:'#d2b88e'});
+    s.box(.09,.27,.078,{at:[d*.197,1.46,d*.58],color:dark});
+    for(let i=0;i<4;i++)s.box(.011,.013,.046,{at:[d*.244,1.51+i*.024,d*.58],color:brass});
+    s.box(.023,.055,.053,{at:[d*.25,1.395,d*.58],color:'#d4d1c4'});
+    s.box(.094,.29,.092,{at:[d*.21,1.942,d*.58],color:'#ecd998'});
+    for(const y of [1.78,2.10])s.box(.154,.065,.114,{at:[d*.216,y,d*.58],color:dark});
+    for(const k of [-1,1])s.box(.017,.29,.012,{at:[d*.26,1.94,d*.58+k*.042],color:dark});
+  }
+  s.box(.58,.235,1.42,{at:[0,2.416,0],tint:1});
+  s.box(.685,.09,1.47,{at:[0,2.58,0],color:'#345c53'});
+  for(let i=-6;i<=6;i++)s.cyl(.068,.062,.77,7,{at:[0,2.639,.112*i],rot:[0,0,Math.PI/2],color:i%3?'#285740':'#426d53'});
+  const doors=new Scatter(scene,rows,s.build(),paint(),{max:120,cap:75,shadow:true,step:4,cast:26});
+  doors.mesh.name='villa porticos';
+  return [doors];
 }

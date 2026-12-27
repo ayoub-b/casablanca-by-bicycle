@@ -226,6 +226,9 @@ function produce() {
 
 function marketTrays(g,mesh,painted) {
   const {shape,box}=builder(), coarse=builder();
+  // A single atlas for woven valances and hand-lettered prices.
+  const ticket=marketSigns(g);
+  frameBays(shape,box,ticket);
   // Produce in sloping wooden trays between the tiled piers.
   const fruit=new THREE.OctahedronGeometry(1,0);
   const dirs=fruit.attributes.position.clone();
@@ -243,7 +246,14 @@ function marketTrays(g,mesh,painted) {
     for(let n=0;n<18;n++) {
       const strip=n%2?'#e1cba5':canvas, u=x+(n-8.5)*.212;
       shape.box(.212,.029,1.66,{at:[u,3.33,-30.12],rot:[-.21,0,0],color:strip});
-      box(strip,.212,.172,.037,u,3.085,-30.934);
+      const hem=.274+.044*Math.cos(n*.65+s)+.01*Math.sin(n*2);
+      box(strip,.214,hem,.037,u,3.15-hem/2,-30.934);
+      shape.cyl(.104,.104,.038,8,{at:[u,3.15-hem,-30.934],rot:[Math.PI/2,0,0],color:strip});
+      if(n===4||n===12){
+        box(iron,.024,.52,.025,u,2.88,-30.48);
+        shape.cone(.17,.14,9,{at:[u,2.61,-30.48],color:bronze});
+        shape.ball(.073,{at:[u,2.54,-30.48],color:'#ffe7a7'},6);
+      }
     }
     for(const side of [-1,1]) {
       const u=x+side*1.77;
@@ -251,6 +261,11 @@ function marketTrays(g,mesh,painted) {
     }
     for(let j=0;j<3;j++) {
       const X=x+(j-1)*.92,kind=(i+j+(s<0?1:0))%3;
+      if(j!==1 && !(i===0&&s<0&&j===0)){
+        const u=X+.12*s;
+        box('#ad8049',.026,.55,.033,u,1.14,-30.26);
+        ticket(u,1.35,-30.286,.48,.276,kind);
+      }
       const tones=[['#b22517','#dc4824','#9d1c11'],['#638132','#a5b84b','#496221'],['#fb8819','#ea6512','#ffc038']][kind];
       coarse.box('#925e32',.88,.75,.86,X,.4,-30.04);
       coarse.shape.box(.87,.16,.79,{at:[X,.86,-30.07],rot:[-.41,0,0],color:tones[0]});
@@ -297,6 +312,7 @@ function marketTrays(g,mesh,painted) {
     fruitLevel.addLevel(new THREE.Group(),6.8,.12);
     g.add(fruitLevel);
   }
+  ticket.finish();
   // The two street fronts switch independently. Retain the canopy
   // silhouette and bands of colour when a piece of fruit is subpixel.
   const row=new THREE.LOD();
@@ -306,4 +322,86 @@ function marketTrays(g,mesh,painted) {
     row.addLevel(m,d,.1);
   }
   g.add(row);
+}
+
+// Prices are part of the stall geometry. One small texture and one draw
+// for the entire row, including the lettering inside the deeper arches.
+function marketSigns(parent) {
+  const c=document.createElement('canvas');
+  c.width=1024;c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#192e2a';g.fillRect(0,0,1024,512);
+  g.textAlign='center';g.textBaseline='middle';
+  for(let i=0;i<3;i++){
+    const u=i*340;
+    g.strokeStyle='#cbac71';g.lineWidth=7;g.strokeRect(u+7,10,326,222);
+    g.font='64px Lalezar';g.fillStyle='#fff9dc';
+    g.fillText(['مطيشة','تفاح','ليمون'][i],u+170,66,280);
+    g.font='bold 54px Alexandria';g.fillStyle='#ffda76';
+    g.fillText(['6 DH/kg','14 DH/kg','8 DH/kg'][i],u+170,163,290);
+  }
+  g.fillStyle='#29534a';g.fillRect(0,254,1024,258);
+  g.font='96px Lalezar';g.fillStyle='#fff0c1';
+  g.fillText('خضر وفواكه',513,329,900);
+  g.font='bold 57px Alexandria';g.fillText('FRUITS   &   LÉGUMES',513,436,935);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  const pos=[],uv=[],geo=new THREE.BufferGeometry();
+  const prices=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map,roughness:.79,
+    emissiveMap:map,emissive:'#ffedc5',emissiveIntensity:.23}));
+  prices.receiveShadow=true;prices.renderOrder=10;parent.add(prices);
+  function put(x,y,z,w,h,k){
+    const l=x+w/2,r=x-w/2,b=y-h/2,t=y+h/2;
+    const u=k===3?.002:k*340/1024+.002,U=k===3?.998:u+.328;
+    const v=k===3?.007:.532,V=k===3?.49:.996;
+    pos.push(l,b,z,r,b,z,r,t,z,l,b,z,r,t,z,l,t,z);
+    uv.push(u,v,U,v,U,V,u,v,U,V,u,V);
+  }
+  put.finish=()=>{
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.computeVertexNormals();
+  };
+  return put;
+}
+
+function frameBays(shape,box,ticket){
+  for(const s of [-1,1])for(let n=2;n<=8;n++){
+    const x=s*n*118/21;
+    for(const k of [-1,1])box('#59412d',.079,2.77,.14,x+k*1.45,1.4,-29.17);
+    box('#432c1d',3,.11,.44,x,2.76,-29.12);
+    if(n===5||n===8){
+      box('#bb9756',2.92,.67,.085,x,2.51,-29.34);
+      ticket(x,2.51,-29.388,2.84,.6,3);
+      // The stall is set back from the kerb, behind the arch. Stacked
+      // crates in front of the recessed shelves retain depth from the side.
+      for(let j=-1;j<=1;j++){
+        const X=x+j*.928,c=['#d6852a','#7f9832','#b63a24'][j+1];
+        box('#673d24',.91,.73,.68,X,.38,-28.98);
+        for(let l=0;l<4;l++)box('#a27141',.89,.113,.039,X,.15+.17*l,-29.34);
+        shape.box(.85,.138,.72,{at:[X,.81,-28.99],rot:[-.3,0,0],color:c});
+        const fruit=new THREE.IcosahedronGeometry(1,0);
+        for(let a=0;a<7;a++)for(let b=0;b<4;b++){
+          const t=Math.sin(23*a+7*b+n),r=.056+.005*t;
+          shape.add(fruit,{at:[X+.12*(a-3)+.009*t,.833+.059*b+.018*t,-29.26+.151*b],
+            color:new THREE.Color(c).multiplyScalar(1+t*.28),scale:r});
+        }
+        if(j)ticket(X,.827,-29.367,.43,.239,(j+2)%3);
+      }
+    }
+    // A mix of woven baskets and bunches of dried peppers hung from hooks.
+    for(const d of [-1,1]){
+      const u=x+d*1.16;
+      box('#735632',.014,.79,.016,u,2.37,-29.19);
+      if((n+d+s)%3===0){
+        shape.torus(.232,.048,{at:[u,2,-29.25],color:'#c48f4b'},4,14);
+        shape.cyl(.20,.139,.11,11,{at:[u,2,-29.232],color:'#916234',rot:[Math.PI/2,0,0]});
+      }else{
+        for(let i=0;i<8;i++){
+          const a=i*2.39;
+          shape.cone(.054,.232,5,{at:[u+.062*Math.cos(a),2.41-i*.077,-29.23+.065*Math.sin(a)],
+            rot:[.18,0,Math.PI+.39*Math.cos(a)],color:i%2?'#9b2518':'#c44c24'});
+        }
+      }
+    }
+  }
 }

@@ -14,7 +14,7 @@ import { Clutter } from './clutter.js';
 import { buildStreet } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
 import { buildGardens } from './gardens.js';
-import { carsReady, carShape, carMat, underShade } from './cars.js';
+import { carsReady, carShape, carMat, underShade, parkedSilhouette } from './cars.js';
 
 /** Half car, half memory of every car parked in Casablanca. */
 export const CARS = ['#dcdcd8', '#e6e5e1', '#a4a8aa', '#565c60', '#141618', '#1b1d20', '#6d1713', '#16294a', '#8d8068', '#2c4438', '#7f8c94', '#0f2230'].map(c => new THREE.Color(c));
@@ -118,7 +118,8 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       const mid=S(l,g[1],carMat(g[1],night,false),{min:34,max:75,cap:200,shadow:true,step:6});
       if(PHONE)for(const row of [near,mid])carShadow(row.mesh,g[2],row);
       // Keep every LOD boundary on the same frame through turns and braking.
-      const far=S(l,g[2],carMat(g[2],night,false),{min:75,max:480,cap:1200,step:6});
+      const shell=PHONE?parkedSilhouette(g[2]):g[2];
+      const far=S(l,shell,carMat(shell,night,false),{min:75,max:480,cap:1200,step:6});
       near.nextDetail=mid; mid.nextDetail=far; mid.follows=far.follows=true;
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;

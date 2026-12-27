@@ -43,14 +43,15 @@ footer p{max-width:91ch;margin:3px 0 7px}
 </figure>
 <div class="meta"><div class="group" id="modes">
 <button id="before">Before</button><button id="both">Compare</button><button id="after">After</button></div><a id="visit">Ride here</a><a id="download" download>Save image ↓</a></div>
-<small>Six fixed views</small><nav id="core" aria-label="Before and after"></nav>
-<small>South Casablanca</small><nav id="south" aria-label="New places"></nav>
+<small id="centre-title">City centre</small><nav id="core" aria-label="Before and after"></nav>
+<small>South Casablanca</small><nav id="south" aria-label="South Casablanca"></nav>
 <footer><p>Drag across a picture or tap Before and After. Rotate your phone for a larger view.</p>
-<p>The six comparisons use the same camera position, rotation, weather and time of day. The street simulation stays active, so people and traffic can change. The four southern destinations are new.</p>
-<p>Lossless 844 × 390 captures from the WebGL renderer in Chromium with mobile emulation. The originals use the previous phone renderer. The new views use three frames of temporal sampling. No editing or colour filters were applied to the captures.</p></footer>
+<p id="method">The camera, hour and weather match across each pair. The simulation keeps running, so people and traffic can change. Both versions use three frames of temporal sampling.</p>
+<a id="series" href="?series=light">View the earlier lighting comparison</a>
+<p>Lossless 844 × 390 captures from the WebGL renderer in Chromium with mobile emulation. No editing or colour filters were applied to the captures.</p></footer>
 </main>
 <script>
-const frames=[
+const originals=[
   {
     "name": "Hassan II Mosque",
     "short": "Sunset",
@@ -143,6 +144,25 @@ const frames=[
   }
 ];
 const el=id=>document.getElementById(id);
+const archive=new URLSearchParams(location.search).get('series')==='light';
+const scenes=[
+  ['market','Look under the striped awnings for price boards, hanging produce and deeper stalls.'],
+  ['wet','Compare the shadows at the feet of the people waiting in the rain.'],
+  ['night','Look at the paving repairs and the people at the shop counters.'],
+  ['californie','Look for the garden entrances, branches and shadows along the villa walls.'],
+  ['ain-chock','Look above Le Cahier Bleu for the window grilles and washing on the line.'],
+  ['marjane','Compare the shopping trolley shelters, entrance doors and the paths through the forecourt.']
+];
+const frames=archive?originals:scenes.map(([slug,caption])=>({
+  ...originals.find(o=>o.slug===slug),caption,
+  before:'comparison/street-before-'+slug+'.webp',after:'comparison/street-after-'+slug+'.webp'
+}));
+if(archive){
+  el('centre-title').textContent='Six fixed views';
+  el('series').textContent='View the latest street comparison';
+  el('series').href='compare.html';
+  el('method').textContent='The six pairs use the same camera, weather and time of day. Four southern locations were added in this release.';
+}
 let index=0;
 function split(n){
   el('frame').style.setProperty('--at',n+'%');
@@ -163,7 +183,7 @@ function select(i){
   el('latest').src=q.after;el('latest').alt=q.name+' in the new ride';
   el('earlier').hidden=el('modes').hidden=el('slide').hidden=!pair;
   if(pair){el('earlier').src=q.before;el('earlier').alt=q.name+' in the original ride'}
-  el('visit').hidden=pair;
+  el('visit').hidden=pair && !['marjane','californie','ain-chock','market'].includes(q.slug);
   el('visit').href='./?place='+q.slug;
   el('new').textContent=pair?'After':'New district';
   document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(index===j)));
@@ -172,6 +192,6 @@ function select(i){
 el('slide').oninput=e=>split(Number(e.target.value));
 el('before').onclick=()=>split(100);el('after').onclick=()=>split(0);el('both').onclick=()=>split(50);
 el('prev').onclick=()=>select(index-1);el('next').onclick=()=>select(index+1);
-frames.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q.short;b.onclick=()=>select(i);el(q.before?'core':'south').appendChild(b)});
+frames.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q.short;b.onclick=()=>select(i);el((archive?q.before:i<3)?'core':'south').appendChild(b)});
 select(0);
 </script></html>

@@ -125,7 +125,7 @@ The 14 shop bays share a 3.12 m recessed passage. Four have modeled displays or 
 
 The six trades in `src/commerce.js` have 48 invented Arabic and French signs. The city assigns signs once when the walls are built, in order of how many different names each shop already has nearby. At the current 4,308 assigned locations no two identical names are less than 100 metres apart in straight-line distance. Background windows use a separate set of signs. Five additional café names come from nearby Overture points in `data/places.json` and appear once each on a suitable wall within 17 metres of the point. Their displays and hours are illustrative. Sidewalk width determines whether there is room for wares, a seller and a queue.
 
-Passing walkers can join the queue and continue on foot with their purchases. All 840 staffed shops have an exit. The 94 connectors in `src/approaches.js` cover frontages beyond a direct pavement link. Three include a kerb wait and use the same gap and driver yielding checks as other crossings. Run the `district` browser check after changing the street geometry. It walks the connectors, checks clearance against the loaded scene and verifies each handoff to the pavement network. The counter remains visible beyond the range of its detailed stock on Low.
+Passing walkers can join the queue and continue on foot with their purchases. All 1,453 staffed shops have an exit. On 613 narrow or deep pavements only one customer at a time approaches the counter. Each path is checked against the installed buildings, furniture, kerbs, tracks and walk network. The original two-person queues keep their surveyed exits. The 94 connectors in `src/approaches.js` cover frontages beyond a direct pavement link. Three include a kerb wait and use the same gap and driver yielding checks as other crossings. Run the `district` browser check after changing the street geometry. It walks the connectors, checks clearance against the loaded scene and verifies each handoff to the pavement network. The counter remains visible beyond the range of its detailed stock on Low.
 
 At unsignalled junctions drivers compare their arrival times and road priority. A queue of stopped cars pulls away in stages. On the bike, the three-speed hub briefly eases pedal force during shifts. A northwesterly breeze changes drag and wind noise, with shelter from nearby buildings.
 
@@ -277,6 +277,7 @@ node scripts/skyview.mjs scratch/sky.pgm
 convert scratch/sky.pgm -define webp:lossless=true assets/sky.webp
 node scripts/daylight.mjs
 node scripts/check-south.mjs
+node scripts/check-short-visit.mjs
 ```
 
 ### Lighting and motion
@@ -303,7 +304,12 @@ RIDE_ROOT=/path/to/old node scripts/check-light.mjs /tmp/old market rialto ocean
 POSES=/tmp/old SAMPLES=3 CHECK=1 node scripts/check-light.mjs /tmp/current market rialto ocean bread wet night
 ```
 
-[Compare the ride at six fixed cameras and visit four new destinations](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html).
+[Compare six matched street views](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html) or [review the original lighting comparison](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html?series=light).
+
+Californie Mall has four shopping routes. People wait for gaps at two marked crossings, slow to collect bags under the canopy and separate at the waiting area or trolley returns. Run `FORECOURT=1` with the camera check to test the routes every 5 cm against the installed props. The south test also simulates eight minutes of merging at 24, 60 and 120 Hz. These are simulation time steps, independent of GPU performance.
+
+`PROFILE=1` adds per-mesh camera counters to each JSON file. The top-level totals include other render work on that sample. The phone preset uses simpler distant parked cars, palm fronds and trunks while retaining the near models. Mobile emulation cannot measure sustained frame rate or thermal limits on a handset.
+
 The gallery loads its lossless screenshots independently from the game.
 Run `node scripts/check-south.mjs` to check the four destinations, road and pavement links, local building mix and shopping routes.
 Run `node scripts/check-replies.mjs` to test the pause between speakers, including interrupted conversations.

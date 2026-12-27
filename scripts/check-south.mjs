@@ -70,3 +70,33 @@ for(const rate of [24,60,120]){
   assert.ok(cast.every(q=>!q.here));
   console.log('Californie Mall',rate,'Hz, completed circuit, waited for traffic and closed');
 }
+
+// Eight minutes of merging at each cadence. Give the shoppers different
+// speeds and dwell times. Test body spacing, stationary feet, departures
+// and bag collection at the doors, including the return from a kerb.
+for(const rate of [24,60,120]){
+  const life={hour:16,over:[],gap:()=>true,stride:()=>1.4};
+  life.shoppers=customers(o=>({
+    X:o.x,Z:o.z,ox:0,oz:0,ph:0,wake:.12+(o.mall?.id||0)*.112,...o
+  }));
+  assert.equal(new Set(life.shoppers.map(q=>q.mall.route)).size,4);
+  let min=10;
+  for(let n=0;n<480*rate;n++){
+    life.over.length=0;
+    for(const q of life.shoppers){
+      const bag=q.carry,phase=q.ph;
+      shopping(q,life,rider,1/rate);
+      if(q.mall.pause>.6)assert.ok(q.ph-phase<.02);
+      if(bag!==q.carry){
+        assert.ok(!q.walking && !q.mall.crossing);
+        if(q.carry)q.loaded=true;
+        else q.delivered=true;
+      }
+    }
+    for(const q of life.shoppers)for(const p of life.shoppers)if(p.mall.id>q.mall.id)
+      min=Math.min(min,(q.x-p.x)**2+(q.z-p.z)**2);
+  }
+  assert.ok(life.shoppers.every(q=>q.loaded&&q.delivered&&q.ph>200));
+  assert.ok(min>.65**2);
+  console.log('Four destinations',rate,'Hz, minimum spacing',Math.sqrt(min).toFixed(2),'m');
+}

@@ -1,6 +1,7 @@
 // Two fitted entrances, at the mapped commercial footprints on the south
 // forecourt of Californie Mall and the west face of Marjane Mers Sultan.
 import * as THREE from 'three';
+import {entrance,cartReturns} from './forecourt.js';
 import {Shape,paint} from './kit.js';
 function sign(){
   const c=document.createElement('canvas');
@@ -20,6 +21,7 @@ function sign(){
   return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:.42,roughness:.43});
 }
 export function malls(scene,city) {
+  cartReturns(scene,city);
   const logo=sign(),skin=paint({roughness:.61}),window=new THREE.MeshStandardMaterial({
     color:0x284456,roughness:.13,metalness:.48,envMapIntensity:1.32
   });
@@ -62,6 +64,7 @@ export function malls(scene,city) {
       }
     }
     const letters=new THREE.Mesh(new THREE.PlaneGeometry(25,4.17),logo);letters.position.set(0,8.47,1.56);
+    entrance(group,s);
     const frame=new THREE.Mesh(s.build(),skin);
     frame.castShadow=frame.receiveShadow=true;
     const glass=new THREE.Mesh(panes.build(),window);glass.receiveShadow=true;
