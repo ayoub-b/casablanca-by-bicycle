@@ -211,6 +211,53 @@ const jobs = {
       return {found:benches.length,used};
     });
     ok('sit down and ride on from both Marjane benches',rest.found===2 && rest.used===2,JSON.stringify(rest));
+    const touch=await p.evaluate(()=>{
+      const {G,act,step}=ride,b=G.bike;
+      act.hour(16);
+      Object.assign(b,{x:-1893.5,z:5695,yaw:0,v:0});
+      for(let i=0;i<60;i++)step(.02,i*20);
+      const q=G.life.attendant,cart=q.trolley;
+      if(!cart.visible || !q.walking)return {missing:true};
+      const {x,z}=cart.position;
+      Object.assign(b,{x,z:z-.55,yaw:Math.PI});
+      const hit=b.collide(.42),gap=z-b.z;
+      step(.02,1200);
+      return {hit,gap,braked:q.speed===0};
+    });
+    ok('rider hits the moving trolley and the worker brakes',touch.hit>.99 && touch.gap>.70 && touch.braked,JSON.stringify(touch));
+    const sounds=await p.evaluate(async()=>{
+      // Render the live cart synthesis offline so panning, mute and
+      // distance can be measured without relying on a host sound card.
+      const {Audio}=await import('./src/audio.js');
+      const audio=new Audio(),rate=24000,c=new OfflineAudioContext(2,rate*3,rate);
+      audio.c=c;audio.world=c.destination;audio.echo=c.createGain();
+      audio.gain=(value,to)=>{const a=c.createGain();a.gain.value=value;a.connect(to);return a};
+      audio.noise=c.createBuffer(1,rate*4,rate);
+      const data=audio.noise.getChannelData(0);
+      for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1;
+      const rider={x:0,z:0};
+      let t=0;
+      for(const key of ['tone','hiss']){
+        const original=audio[key].bind(audio);
+        audio[key]=(f,delay,...args)=>original(f,t+delay,...args);
+      }
+      const play=(x,sound)=>{
+        const q={x,z:0,here:true,trolley:{visible:true,position:{x,z:0}},sound,speed:1};
+        audio.cart(q,rider,0,true);
+        if(q.sound)throw Error('Repeated cart sound');
+        t+=.5;
+      };
+      play(-1.5,'wheel');play(1.5,'wheel');play(1.5,'dock');play(-1.5,'lock');
+      play(16,'wheel');audio.on=false;play(1,'dock');
+      const buf=await c.startRendering();
+      return Array.from({length:6},(_,i)=>[0,1].map(k=>{
+        const a=buf.getChannelData(k).subarray(i*rate/2,(i+1)*rate/2);
+        return +Math.sqrt(a.reduce((s,v)=>s+v*v,0)/a.length).toFixed(6);
+      }));
+    });
+    ok('directional caster rattle, docking impact, lock and silent limits',
+      sounds[0][0]>sounds[0][1] && sounds[1][1]>sounds[1][0] && sounds[2][1]>sounds[1][1]
+      && sounds[3][0]>0 && sounds.slice(4).flat().every(v=>v===0),JSON.stringify(sounds));
     await p.close();
   },
   async systems() {

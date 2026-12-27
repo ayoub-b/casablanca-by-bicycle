@@ -545,13 +545,13 @@ if(shoes>0. && position.y<.85){
         actor.plant+=Math.max(-dt*5.5,Math.min(dt*5.5,still-actor.plant))
         if(still) actor.hold+=(pose-actor.hold)*Math.min(1,dt*12)
       }
-      if(actor.trolley && !still)actor.hold=3
+      if(actor.trolley && !still)actor.hold=actor.grip?3:4
       still=actor.plant
       pose=actor.hold
     }
     this.drawPose=pose
     this.drawPlant=still
-    const offset=actor.trolley && this.p.name==='karim'?this.cartOffset:pose!==9 && this.alternate(actor)?this.rigOffset:0
+    const offset=actor.grip && this.p.name==='karim'?this.cartOffset:pose!==9 && this.alternate(actor)?this.rigOffset:0
     // Keep the vertex attribute count unchanged. Only the fractional gait
     // phase and the integer animation row are read by the skinning shader.
     const chest=lod<2 && !actor.carry && actor.chest ? 64+Math.round(Math.max(-.69,Math.min(.69,actor.chest))*90) : 0

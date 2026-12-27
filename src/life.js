@@ -237,7 +237,8 @@ export class Life {
     let spot = null; for (let i = 0; i < 1500 && !spot; i++) { const x = -424 + (r() - .5) * 260, z = 640 + (r() - .5) * 300; if (c.clearance(x, z, 10) >= 10 && !c.nearestStreet(x, z, e => e.kind <= 4, 14)) spot = { x, z }; }
     if (spot) { this.pitch = { ...spot, b: { x: spot.x, z: spot.z, vx: 2, vz: 1, h: .11, vy: 0 }, team: Array.from({ length: 8 }, (_, i) => ({ X: spot.x + Math.cos(i * .785) * 6, Z: spot.z + Math.sin(i * .785) * 6, yaw: 0, who: [0, 3, 0, 7, 3, 0, 7, 3][i] % N, color: cloth[i % 2 ? 2 : 1], size: .84, ph: r(), v: 0, a: i })) }; const g = new Shape().ball(.11, { color: '#f4f2ec' }, 14); for (let i = 0; i < 8; i++) g.ball(.045, { at: [Math.sin(i * 2.4) * .078, .078 * Math.cos(i * 1.1), Math.cos(i * 2.4) * .078 * Math.sin(i * 1.1 + 1)], color: '#1b1b1b' }, 6); this.ball = new THREE.Mesh(g.build(), paint()); this.ball.castShadow = true; this.ball.renderOrder = 10; this.scene.add(this.ball); }
     if(c.mallCart){
-      const worker=put({...trolleyPose(0),who:0,trolley:c.mallCart,travel:0,speed:0,linger:0});
+      const worker=this.attendant=put({...trolleyPose(0),who:0,trolley:c.mallCart,travel:0,speed:0,linger:0});
+      this.returns=[worker,c.mallCart];
       worker.size=1;worker.color=new THREE.Color('#33528c');
     }
   }
@@ -417,10 +418,9 @@ export class Life {
         q.ph+=attend(q,p,dt,this.hour)/this.stride(q);
         if(q.here){
           this.react(q,p,dt,Math.hypot(q.x-p.x,q.z-p.z),false);
-          const t=Math.min(1,Math.max(0,(q.linger-.25)*1.8));
-          this.show(q,eye,q.yaw,q.walking?-1:3+t);
+          this.show(q,eye,q.yaw,q.walking?-1:q.grip?3+q.release:3);
           const pos=q.trolley.position;
-          if(q.trolley.visible)this.contacts.patch(pos.x,pos.z,q.yaw,.54,.79,.51);
+          if(q.trolley.visible)this.contacts.trolley(pos.x,pos.z,-q.trolley.rotation.y,eye);
         }
         continue;
       }

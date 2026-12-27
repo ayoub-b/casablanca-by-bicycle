@@ -110,8 +110,10 @@ export function cartReturns(scene,city){
     shed.renderOrder=10;shed.layers.enable(1);
     const label=sign.clone();label.position.set(0,2.63,1.752);shed.add(label);
     scene.add(shed);
-    for(let i=0;i<4;i++)for(let j=0;j<(i===1?2:3);j++){
-      const dx=x+(i-1.5)*.8,dz=z-.64+.56*j+.12*Math.sin(i+z);
+    // Leave the third lane one cart short. The loose cart fills it
+    // with the same handle spacing when the attendant reaches the bay.
+    for(let i=0;i<4;i++)for(let j=0;j<(i===2?2:3);j++){
+      const dx=x+(i-1.5)*.8,dz=z+(i===2?.272:-.288)+.56*j+(i===2?0:.1*Math.sin(i+z));
       trolleys.setMatrixAt(trolleys.count++,m.makeTranslation(dx,0,dz));
     }
     for(const d of [-1,1])city.addSolid(x+d*1.77,z-1.48,x+d*1.77,z+1.48,.105);

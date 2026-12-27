@@ -15,7 +15,12 @@ button:hover{background:#e2e4da}button[aria-pressed=true]{background:#134a44;col
 #prev,#next{border-radius:100%;font-size:22px;width:44px;height:44px;padding:0}
 figure{aspect-ratio:844/390;position:relative;overflow:hidden;margin:0;background:#252b2a;--at:50%;border-radius:5px}
 img{display:block;width:100%;height:100%;position:absolute;object-fit:contain;inset:0;pointer-events:none}
-#earlier{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+#clip{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+figure.detail img{transform:scale(2);transform-origin:var(--focus) var(--high)}
+@media(max-width:680px) and (orientation:portrait){
+  figure.detail{aspect-ratio:1}
+  figure.detail img{transform:none;object-fit:cover;object-position:var(--focus) 50%}
+}
 #line{position:absolute;top:0;bottom:0;left:var(--at);width:2px;background:#fff;box-shadow:0 0 6px #0007}
 #line b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#152f2c;font:700 20px/38px system-ui;border-radius:50%;text-align:center;width:38px;box-shadow:0 1px 5px #0003}
 .tag{position:absolute;top:10px;left:10px;background:#111b18c4;border-radius:4px;color:#fff;padding:6px 11px;font-size:.81rem;font-weight:650}#new{left:auto;right:10px}
@@ -36,16 +41,16 @@ footer p{max-width:91ch;margin:3px 0 7px}
 <div class="group"><button id="prev" aria-label="Previous view">←</button><button id="next" aria-label="Next view">→</button></div></div>
 <p id="caption"></p>
 <figure id="frame">
-<img id="latest" alt=""><img id="earlier" alt="">
+<img id="latest" alt=""><span id="clip"><img id="earlier" alt=""></span>
 <span id="old" class="tag">Before</span><span id="new" class="tag">After</span>
 <div id="line"><b>↔</b></div>
 <input id="slide" type="range" min="0" max="100" step="0.5" value="50" aria-label="Percentage of original view">
 </figure>
 <div class="meta"><div class="group" id="modes">
-<button id="before">Before</button><button id="both">Compare</button><button id="after">After</button></div><a id="visit">Ride here</a><a id="download" download>Save image ↓</a></div>
+<button id="before">Before</button><button id="both">Compare</button><button id="after">After</button></div><button id="detail" aria-pressed="false">Detail</button><a id="visit">Ride here</a><a id="download" download>Save image ↓</a></div>
 <small id="centre-title">City centre</small><nav id="core" aria-label="Before and after"></nav>
 <small>South Casablanca</small><nav id="south" aria-label="South Casablanca"></nav>
-<footer><p>Drag across a picture or tap Before and After. Rotate your phone for a larger view.</p>
+<footer><p>Drag the divider or tap Before and After. Tap Detail for a closer look at the same spot in both images.</p>
 <p id="method">The camera, hour and weather match across each pair. The simulation keeps running, so people and traffic can change. Both versions use three frames of temporal sampling.</p>
 <a id="series" href="?series=light">View the earlier lighting comparison</a>
 <p>Lossless 844 × 390 captures from the WebGL renderer in Chromium with mobile emulation. No editing or colour filters were applied to the captures.</p></footer>
@@ -150,8 +155,8 @@ const scenes=[
   ['wet','Compare the shadows at the feet of the people waiting in the rain.'],
   ['night','Look at the paving repairs and the people at the shop counters.'],
   ['californie','Look for the garden entrances, branches and shadows along the villa walls.'],
-  ['ain-chock','Look above Le Cahier Bleu for the window grilles and washing on the line.'],
-  ['marjane','Compare the shopping trolley shelters, entrance doors and the paths through the forecourt.']
+  ['ain-chock','Look for the projecting shop signs, iron window grilles and washing on the line.'],
+  ['marjane','Look for the timber benches, trolley shelters and shopping paths across the forecourt.']
 ];
 const frames=archive?originals:scenes.map(([slug,caption])=>({
   ...originals.find(o=>o.slug===slug),caption,
@@ -178,6 +183,10 @@ function split(n){
 function select(i){
   index=(i+frames.length)%frames.length;
   const q=frames[index],pair=!!q.before;
+  const [focus,high]=({market:[79,53],wet:[51,69],night:[33,55],californie:[97,51],
+    'ain-chock':[9,30],marjane:[48,53]})[q.slug]||[50,50];
+  el('frame').style.setProperty('--focus',focus+'%');
+  el('frame').style.setProperty('--high',high+'%');
   el('count').textContent=String(index+1).padStart(2,'0')+' / '+frames.length+'   ·   '+q.time;
   el('name').textContent=q.name;el('caption').textContent=q.caption;
   el('latest').src=q.after;el('latest').alt=q.name+' in the new ride';
@@ -193,5 +202,12 @@ el('slide').oninput=e=>split(Number(e.target.value));
 el('before').onclick=()=>split(100);el('after').onclick=()=>split(0);el('both').onclick=()=>split(50);
 el('prev').onclick=()=>select(index-1);el('next').onclick=()=>select(index+1);
 frames.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q.short;b.onclick=()=>select(i);el((archive?q.before:i<3)?'core':'south').appendChild(b)});
-select(0);
+el('detail').onclick=()=>{
+  const active=el('frame').classList.toggle('detail');
+  el('detail').setAttribute('aria-pressed',String(active));
+  el('detail').textContent=active?'Full view':'Detail';
+};
+const params=new URLSearchParams(location.search);
+select(Math.max(0,frames.findIndex(q=>q.slug===params.get('view'))));
+if(params.get('detail')==='1')el('detail').click();
 </script></html>

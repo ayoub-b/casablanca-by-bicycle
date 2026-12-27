@@ -4,7 +4,7 @@ import {City} from '../src/city.js';
 import {Finder} from '../src/find.js';
 import {Walks} from '../src/walks.js';
 import {customers,shopping,promenade} from '../src/mall-walk.js';
-import {attend,trolleyPose} from '../src/trolley.js';
+import {attend,trolleyPose,touchTrolley} from '../src/trolley.js';
 import {south,southernPlace} from '../src/south.js';
 const get=async name=>JSON.parse(await readFile(new URL('../data/'+name+'.json',import.meta.url)));
 const city=new City(await get('city')), finder=new Finder(city), walks=new Walks(await get('walks'));
@@ -121,17 +121,52 @@ for(const rate of [24,60,120]){
   assert.ok(cart.position.x-passer.x>1.17);
   assert.equal(tick(),0);
   passer.z=5696;
-  for(let n=0;n<rate*12;n++){
+  let dock=0,lock=0,wheel=0;
+  for(let n=0;n<rate*60;n++){
+    q.sound=null;
     const step=tick();
     assert.ok(step>=0 && step*rate<=1.091);
+    if(q.sound==='dock')dock++;
+    if(q.sound==='lock')lock++;
+    if(q.sound==='wheel')wheel++;
     const p=trolleyPose(q.travel);
     assert.ok(Math.abs(Math.hypot(p.x-p.cx,p.z-p.cz)-.818)<.00001);
     if(q.linger>0)assert.ok(Math.abs(p.x+1895.6)<.00001);
   }
-  assert.ok(q.linger>2 && !q.walking);
+  assert.ok(q.linger>2 && q.task>=4);
+  assert.ok(dock===1 && lock>1 && wheel>16);
   assert.ok(Math.abs(cart.position.z-5688.792)<.00001);
   assert.ok(Math.abs(cart.rotation.y)<.00001);
   attend(q,passer,1/rate,23);
   assert.ok(!q.here && !cart.visible && q.travel===0);
   console.log('Trolley stopped for rider, parked and closed',rate,'Hz');
 }
+
+// Front, flank and shallow glancing passes, with a rotating basket.
+for(const rate of [24,60,120])for(const yaw of [0,.45,-Math.PI/2]){
+  const cart={visible:true,position:{x:0,z:0,set(x,y,z){Object.assign(this,{x,y,z})}},rotation:{y:-yaw}};
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const radius of [.32,.42,.51,.76,.77,.68,.46,.39])for(const side of [true,false]){
+    const x=side?.244+radius:0,z=side?0:.39+radius;
+    const p={x:x*c-z*s,z:x*s+z*c,yaw:yaw-(side?Math.PI/2:0)};
+    assert.ok(touchTrolley(p,radius,cart)>.99);
+    assert.ok(Math.abs(Math.hypot(p.x,p.z)-Math.hypot(x,z)-.045)<.00001);
+    p.x=x*c-z*s;p.z=x*s+z*c;p.yaw+=1.46;
+    const skim=touchTrolley(p,radius,cart);
+    assert.ok(skim>.08&&skim<.14);
+    // Reproduce the substeps of a fast direct impact.
+    const n=Math.ceil(19/rate/.25);
+    for(let i=0;i<rate*n/4;i++){
+      p.x-=19*c/(rate*n);p.z-=19*s/(rate*n);
+      touchTrolley(p,radius,cart);
+      if(side)assert.ok(p.x*c+p.z*s>.244+radius+.0449);
+    }
+  }
+  const q={travel:3,speed:1,linger:0,trolley:cart},passer={x:-1891,z:5696};
+  for(let n=0;n<rate*.41;n++)assert.equal(attend(q,passer,1/rate,16),0);
+  for(let n=0;n<rate*.8;n++)attend(q,passer,1/rate,16);
+  assert.ok(q.travel>3.1);
+  cart.visible=false;
+  assert.equal(touchTrolley({x:q.x,z:q.z,yaw:0},.51,cart),0);
+}
+console.log('Turning trolley, all ride widths, flank contacts, scrapes, braking and restart passed');

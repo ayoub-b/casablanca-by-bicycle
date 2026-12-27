@@ -3,6 +3,7 @@ import { sunOnly } from './silhouette.js';
 // The bicycle, its rider, and how they move.
 import * as THREE from 'three';
 import { drive as driveVehicle, collideCart } from './drive.js';
+import { touchTrolley } from './trolley.js';
 import { beginRide } from './impact.js';
 import { drivetrain } from './air.js';
 import { PHONE } from './device.js';
@@ -179,7 +180,8 @@ export class Bike {
     if(this.onFoot)return 0;
     if(R===undefined && this.vehicle==='carrossa')return collideCart(this);
     R??=this.vehicle==='skateboard'?.32:this.vehicle==='motorbike'?.51:.42; // returns how head-on the contact was, 0 to 1
-    let hit = 0; for (let k = 0; k < 2; k++) { let best = null, D = 0; this.city.solid.near(this.x, this.z, 1.6, s => { const c = closest(this.x, this.z, s[0], s[1], s[2], s[3]), p = R + s[4] - c.d; if (p > D) { D = p; best = c; } }); if (!best) break; const nx = (this.x - best.x) / (best.d || 1), nz = (this.z - best.z) / (best.d || 1); this.x += nx * D; this.z += nz * D; hit = Math.max(hit, Math.abs(nx * Math.sin(this.yaw) - nz * Math.cos(this.yaw))); } return hit;
+    let hit = touchTrolley(this,R,this.city.mallCart);
+    for (let k = 0; k < 2; k++) { let best = null, D = 0; this.city.solid.near(this.x, this.z, 1.6, s => { const c = closest(this.x, this.z, s[0], s[1], s[2], s[3]), p = R + s[4] - c.d; if (p > D) { D = p; best = c; } }); if (!best) break; const nx = (this.x - best.x) / (best.d || 1), nz = (this.z - best.z) / (best.d || 1); this.x += nx * D; this.z += nz * D; hit = Math.max(hit, Math.abs(nx * Math.sin(this.yaw) - nz * Math.cos(this.yaw))); } return hit;
   }
   pose(dt = 0) {
     this.group.position.set(this.x + Math.sin(this.yaw) * .5 - Math.sin(this.yaw + this.slide) * .5, this.h, this.z - Math.cos(this.yaw) * .5 + Math.cos(this.yaw + this.slide) * .5); this.group.rotation.y = -this.yaw - this.slide; this.beam.position.copy(this.group.position); this.beam.rotation.y = -this.yaw - this.steer * 1.15; this.pitch = (this.pitch || 0) * Math.exp(-dt * 19);

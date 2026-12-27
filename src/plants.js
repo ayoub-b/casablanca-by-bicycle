@@ -142,6 +142,20 @@ export function over(n, size = .30) {
 /** Bougainvillea falling over a wall: three metres of it, flowers with green between them. */
 export function falls(n, size = .24) {
   const g = new Cards(), r = seeded(12); for (let i = 0; i < n; i++) { const u = (r() + r() - 1) * 1.5, k = Math.max(0, 1 - (u / 1.55) ** 2), a = -1.25 + r() * 3.6, out = Math.cos(a), top = Math.sin(a), hang = top < 0 ? .82 + .25 * Math.sin(u * 4.1) : .75, o = V(-.10 + out * (.30 + .28 * k), .10 + top * hang * (.3 + .7 * k), u), N = V(out, Math.max(0, top) + .2, (r() - .5) * .6).normalize(), green = r() < .54; spray(g, r, o, N, size * (.75 + r() * .6), (green ? 5 : 0) + .3, .8 + .4 * r()); }
+  // A spine of overlapping leaves follows each cascade down the
+  // exposed face. The low sprays stay connected to the growing tips.
+  // The mapped segments can run in either direction. Drape both
+  // sides so the negative-X face has cover too.
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+    const u=-.92+.46*i;
+    const length=.32+.48*(.5+.5*Math.sin(4.1*u));
+    const steps=n>70?5:3;
+    for(let j=0;j<steps;j++){
+      const t=j/steps;
+      spray(g,r,V(side*(.44+.048*Math.sin(t*5)),.24-t*length,u+.062*Math.cos(t*7)),
+        V(side,.17,0),size*(1.16-.17*t),j%3===2?.22:5.24,.79+.23*r());
+    }
+  }
   // Trailing sprays bend round the coping. Keep leaf tips on the same
   // side as their stems so fragments cannot reappear through the wall.
   for(let i=0;i<g.p.length;i+=18) {
@@ -149,6 +163,8 @@ export function falls(n, size = .24) {
     for(let j=i;j<i+18;j+=3){cx+=g.p[j];cy+=g.p[j+1]}
     if(cy>2.7)continue;
     for(let j=i;j<i+18;j+=3) {
+      // Bend the deepest tips back up toward the sprays above.
+      if(g.p[j+1]<-.23)g.p[j+1]=-.23+(g.p[j+1]+.23)*.46;
       const t=Math.max(0,Math.min(1,(.29-g.p[j+1])*3.6));
       const d=cx<0?Math.min(-.32,g.p[j]):Math.max(.32,g.p[j]);
       g.p[j]+=(d-g.p[j])*t;

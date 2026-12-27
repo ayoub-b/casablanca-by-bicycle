@@ -62,7 +62,7 @@ export function near(x, z, deadline = Infinity, cursor = { batch:0, item:0 }) {
       const on = d2 < (R+q)**2 && d2*tiny*tiny < q*q &&
         !(useWalls && b.userData.blocks && d2>300**2 && occludedBlock(X-x,Z-z,q,top,d2));
       if (b.getVisibleAt(i) !== on) b.setVisibleAt(i,on);
-      if (!(cursor.item%128) && performance.now()>=deadline) return cursor;
+      if (!(cursor.item%64) && performance.now()>=deadline) return cursor;
     }
     cursor.item = 0;
   }
@@ -128,7 +128,7 @@ export function streetHorizon(city,x,z,enabled) {
     prevX=x; prevZ=z;
     rayCursor=0;
   }
-  const end=jumped ? rays : rayCursor+32;
+  const end=jumped ? rays : Math.min(rays,rayCursor+16);
   for(;rayCursor<end;rayCursor++){
     const dx=rayX[rayCursor], dz=rayZ[rayCursor];
     wall[rayCursor]=255;
@@ -188,10 +188,25 @@ export class Scatter {
     const max=K<=.6 ? this.lowMax ?? this.max : this.max;
     const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + (K<=.6?.245:.32)), late = this.late ||= []; let n = 0; late.length = 0;
     const mobileTrim=this.facade && K<1;
+    const h=half+.24,cosH=Math.cos(h),sinH=Math.sin(h);
+    const r2=r*r,s2=S*S,cell2=C*C,outer=(r+C)**2;
+    const inner=Math.max(0,Math.max(S,lo)-C)**2;
     const set = (D7, tint, k) => { const q = k * 7; place(e, n, D7[q], D7[q + 1], D7[q + 2], D7[q + 3], D7[q + 4], D7[q + 5], D7[q + 6]); if (col && tint) { const c = k * 3; col[n * 3] = SQ[tint[c]]; col[n * 3 + 1] = SQ[tint[c + 1]]; col[n * 3 + 2] = SQ[tint[c + 2]]; } n++; };
     for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, tint = P.tint, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const l = P.cells.get(i * 4096 + j); if (!l) continue; if (far) { const X = (i + .5) * c - x, Z = (j + .5) * c - z, D = Math.hypot(X, Z); if (D - C > r || D + C < S || D + C < lo) continue; if (yaw !== null && D > C) { const a = Math.atan2(X, -Z) - yaw; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > half + .24 + Math.asin(Math.min(1, C / D))) continue; } }
-      for (let k = l[0]; k < l[1]; k++) { const q = k * 7, X = D7[q] - x, Z = D7[q + 2] - z, d = Math.sqrt(X * X + Z * Z); if (d > r || n >= this.cap || (d > S) !== (far === 1)) continue;
+      const l=P.cells.get(i*4096+j);
+      if(!l || n>=this.cap)continue;
+      if(far){
+        const X=(i+.5)*c-x,Z=(j+.5)*c-z,d2=X*X+Z*Z;
+        if(d2>outer || d2<inner)continue;
+        // Dot product against the cone widened by the cell's angular
+        // radius. For a wide lens keep any cell wrapping past 180°.
+        if(yaw!==null && d2>cell2 && (h<=Math.PI*.5 || (h<Math.PI && d2*sinH*sinH>cell2))
+           && X*fx+Z*fz < cosH*Math.sqrt(d2-cell2)-sinH*C)continue;
+      }
+      for(let k=l[0];k<l[1] && n<this.cap;k++){
+        const q=k*7,X=D7[q]-x,Z=D7[q+2]-z,d2=X*X+Z*Z;
+        if(d2>r2 || (d2>s2)!==(far===1))continue;
+        const d=Math.sqrt(d2);
         if (K<1 && useWalls && d>34 && d<170 && Math.abs(D7[q+1])<8 &&
             this.extent*Math.max(Math.abs(D7[q+4]),D7[q+5],Math.abs(D7[q+6]))<6 && hiddenByWall(X,Z,d)) continue;
         if (mobileTrim) {

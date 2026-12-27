@@ -15,12 +15,15 @@ export class Motion {
     const {w,h,data,screen,from,to}=this;
     data.fill(0);
     this.count=0;
-    for(const group of [life?.cars,life?.mopeds,life?.people,life?.departures,life?.shoppers]){
+    for(const group of [life?.cars,life?.mopeds,life?.people,life?.departures,life?.shoppers,life?.returns]){
       if(!group)continue;
       const car=group===life.cars, bike=group===life.mopeds;
       for(const q of group){
-        const x=q.X,z=q.Z;
-        if(q.off || (q.mall && !q.here) || !Number.isFinite(x+z) || (x-cam.position.x)**2+(z-cam.position.z)**2>65*65){
+        // Track the turning cart separately from its attendant. The
+        // wheels follow a wider arc and stay put after the release.
+        const basket=group===life.returns && q.isMesh;
+        const x=basket?q.position.x:q.X,z=basket?q.position.z:q.Z;
+        if(q.off || ((q.mall || q.trolley) && !q.here) || (basket && !q.visible) || !Number.isFinite(x+z) || (x-cam.position.x)**2+(z-cam.position.z)**2>65*65){
           this.last.delete(q);continue;
         }
         let old=this.last.get(q);
@@ -29,14 +32,14 @@ export class Motion {
         old.x=x;old.z=z;
         const ds=(X-x)**2+(Z-z)**2;
         if(cut||ds<1e-6||ds>3.5**2)continue;
-        const bus=q.model==='bus',y=bus?1.57:car?.78:.86;
+        const bus=q.model==='bus',y=bus?1.57:car?.78:basket?.52:.86;
         screen.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);
         const d=-screen.z;
         if(d<.3)continue;
         screen.applyMatrix4(cam.projectionMatrix);
         const u=(screen.x*.5+.5)*w,v=(screen.y*.5+.5)*h;
         const px=cam.projectionMatrix.elements[5]*h*.5/d;
-        const spread=car?(bus?4.7:2):bike?.92:.36;
+        const spread=car?(bus?4.7:2):bike?.92:basket?.52:.36;
         const dx=1+px*spread*w/h/cam.aspect,dy=1+px*y*1.08;
         if(u+dx<0||u-dx>w||v+dy<0||v-dy>h)continue;
         from.set(X,y,Z).applyMatrix4(prev);

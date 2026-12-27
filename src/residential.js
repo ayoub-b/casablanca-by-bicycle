@@ -82,3 +82,58 @@ export function casements(scene,rows){
   };
   return [build(rows,trim,117),build(rows.filter((_,i)=>i%3===0),iron,76)];
 }
+
+// Woven throws folded over the top of solid balcony rails. Use real
+// folds for the lip and hem, and a single repeated warp and weft map.
+export function blankets(scene,rows,seconds){
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  c.width=384;c.height=288;
+  g.fillStyle='#fffbf5';g.fillRect(0,0,384,288);
+  for(let i=0;i<384;i+=3){
+    g.fillStyle='#382b192a';g.fillRect(i,0,1,288);g.fillRect(0,i,384,1);
+  }
+  g.strokeStyle='#392635';g.lineWidth=7;
+  for(const x of [70,192,314])for(const y of [83,215]){
+    g.save();g.translate(x,y);
+    for(const a of [1,.72,.24]){
+      g.beginPath();g.moveTo(-54*a,0);g.lineTo(0,-62*a);g.lineTo(54*a,0);
+      g.lineTo(0,62*a);g.closePath();g.stroke();
+    }
+    g.restore();
+  }
+  for(const v of [3,12,276,285]){
+    g.fillStyle='#403039';g.fillRect(0,v,384,4);
+    g.fillRect(v*4/3,0,4,288);
+  }
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.PlaneGeometry(1,1,15,12);
+  const p=mesh.attributes.position;
+  for(let j=0;j<=12;j++)for(let i=0;i<=15;i++){
+    const u=i/15,v=Math.max(0,j-3)/9;
+    const z=[-.73,-.84,-.99][j]??-1.026-.045*v;
+    const y=[.79,.98,.982][j]??.945-.84*v;
+    p.setXYZ(i+j*16,(u-.5)*1.48,y-.041*v*Math.cos(u*11),
+      z-v*(.057*Math.sin(29*u+v)+.03*Math.sin(9*u)));
+  }
+  mesh.computeVertexNormals();
+  const cloth=new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:.96});
+  cloth.onBeforeCompile=s=>{
+    s.uniforms.air=seconds;
+    s.vertexShader='uniform float air;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.z-=.028*pow(1.-uv.y,2.)*(1.+sin(air*2.7+position.x*5.+instanceMatrix[3].x));');
+  };
+  cloth.customProgramCacheKey=()=> 'balcony textiles';
+  const colors=['#b44334','#ce9c57','#eae1c9','#387b7b','#df733d'].map(c=>new THREE.Color(c));
+  const drops=[];
+  for(const b of rows){
+    if(b.y>15 || b.s<2)continue;
+    const h=Math.abs(Math.sin(b.x*29.31+b.z*3.1+b.y*6.45)*11671.21);
+    if(h%1>.28)continue;
+    const x=(h%3-1.5)*.24;
+    drops.push({x:b.x+x*Math.cos(b.yaw),z:b.z+x*Math.sin(b.yaw),
+      yaw:b.yaw,y:b.y,color:colors[Math.floor(h)%colors.length]});
+  }
+  const group=new Scatter(scene,drops,mesh,cloth,{cap:74,max:116,step:6});
+  group.mesh.receiveShadow=true;group.mesh.name='woven throws';
+  return group;
+}

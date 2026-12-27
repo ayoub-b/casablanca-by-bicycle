@@ -312,8 +312,10 @@ Californie Mall has four shopping routes. People wait for gaps at two marked cro
 
 The gallery loads its lossless screenshots independently from the game.
 
+In the outer districts, projecting Arabic and French signs use the trade and hours of their shop. Woven throws hang over solid balcony rails, leaving balconies with laundry free. Run `node scripts/check-visibility.mjs` to check the mobile visibility pass across 900 camera positions, including ultrawide angles and shadow updates. Run `node scripts/check-optics.mjs` to check that the attendant and trolley move independently in temporal reprojection.
+
 Rebuild the mid-distance carved frames with `blender -b -t 2 --python-exit-code 1 -P scripts/blender/street_trim.py`. The output is `assets/street-trim.bin`. On phones, each intermediate window uses 242 triangles. The full model remains available for close views.
 
-At Marjane, ride past the waiting area towards the trolley shelter. The attendant brakes if you cross in front of the cart. Both benches use the normal rest control. Run `FORECOURT=1 node scripts/check-light.mjs screenshots marjane return` to check the forecourt and see the attendant up close.
+At Marjane, ride past the waiting area towards the trolley shelter. The attendant brakes if you cross in front of the cart. After docking it, he walks along the rows to check the locks. The rattle follows each 22 cm of travel and stops when the cart stops. The metal impact and lock clicks use the same spatial mixer as the street. Both benches use the normal rest control. Run `FORECOURT=1 node scripts/check-light.mjs screenshots marjane return` to check the forecourt and see the attendant up close.
 Run `node scripts/check-south.mjs` to check the four destinations, road and pavement links, local building mix and shopping routes.
 Run `node scripts/check-replies.mjs` to test the pause between speakers, including interrupted conversations.

@@ -1,4 +1,4 @@
-import {counterCards} from './counter-cards.js';
+import {counterCards,hangingSigns} from './counter-cards.js';
 import {Color} from 'three';
 import { Shape, Scatter, paint } from './kit.js';
 import { trades, isTrading } from './commerce.js';
@@ -135,7 +135,7 @@ export function displays(scene, stores,night,raised) {
     s.clear=()=>{ for(const q of rows)if(q.sold)q.changeStock(0); };
     return s;
   });
-  return {list:[counters,...wares,counterCards(scene,items,night,raised)], hours(h,flags,raised) {
+  return {list:[counters,...wares,counterCards(scene,items,night,raised),hangingSigns(scene,stores,night,raised)], hours(h,flags,raised) {
     for (let i=0;i<wares.length;i++) {
       const open = isTrading(trades[i],h);
       const [start,end]=trades[i].hours;

@@ -67,7 +67,16 @@ try {
   if(process.env.FORECOURT)console.log('forecourt',await page.evaluate(async()=>{
     const {customers}=await import('./src/mall-walk.js'),{city}=ride.G;
     const paths=new Set(customers(q=>q).map(q=>q.mall.route.path));
-    const {trolleyPose}=await import('./src/trolley.js');
+    const {trolleyPose,roundPoint}=await import('./src/trolley.js');
+    let a=trolleyPose(8.46);
+    for(let i=0;i<21;i++){
+      const b=roundPoint(i);
+      for(let j=0;j<=60;j++){
+        const x=a.x+(b.x-a.x)*j/60,z=a.z+(b.z-a.z)*j/60;
+        if(city.clearance(x,z,1)<.34)throw Error('Obstructed handle check '+i);
+      }
+      a=b;
+    }
     for(let d=0;d<8.46;d+=.05){
       const {x,z,cx,cz}=trolleyPose(d);
       if(city.clearance(x,z,1)<.34 || city.clearance(cx,cz,1)<.42)

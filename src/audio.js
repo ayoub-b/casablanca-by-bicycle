@@ -71,6 +71,39 @@ export class Audio {
       this.hiss(2550, .003, .075, .047 * k, 1.8);
     }
   }
+  // Swivel casters excite the basket wires on uneven paving. The
+  // nesting impact and lock use a heavier, more damped version.
+  cart(q,p,yaw,live) {
+    const event=q.sound;
+    q.sound=null;
+    if(!this.on || !live || !q.here || !q.trolley.visible)return;
+    const source=event==='lock'?q:q.trolley.position;
+    const x=source.x-p.x,z=source.z-p.z,d=Math.hypot(x,z);
+    if(d>14)return;
+    const pan=(x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(1.6,d);
+    const dock=event==='dock',lock=event==='lock';
+    const level=(dock?.78:lock?.43:.29*Math.min(1,q.speed))*(1-d/14)/(1+d*.33);
+    if(level<.006)return;
+    const to=this.chain(level,pan,d/21);
+    const t=R()*.017;
+    // Each wheel crosses the joint at a slightly different time.
+    // Low tyre vibration overlaps the short steel transients.
+    if(!dock && !lock){
+      const offset=R()*.035+.042;
+      this.hiss(198+R()*90,t,.39,.66,.72,to);
+      this.hiss(670+R()*580,t+offset,.115,.41,1.22,to);
+      this.hiss(2540+R()*1140,t+offset+.014,.093,.22,.85,to);
+    }
+    this.hiss(dock?460:lock?3070:980+R()*720,t,dock?.22:.092,.47+R()*.25,.78,to);
+    this.hiss(2360,t+.021,.057,.35,1.4,to);
+    this.tone(769+R()*38,t+.005,.123,dock?.16:.085,'sine',to,.98);
+    this.tone(1924+R()*70,t+.013,.095,.054,'sine',to);
+    if(dock){
+      this.tone(213,t,.21,.23,'sine',to,.86);
+      this.hiss(1670,.084,.162,.52,1.25,to);
+      this.tone(1197,.094,.27,.11,'sine',to);
+    }
+  }
   kerb() { this.hiss(210, 0, .09, .34, 1); this.tone(92, 0, .1, .2, 'sine', this.world, .6); this.tone(2730, .01, .12, .012); }
   /** A locked back wheel: rubber singing on the road, falling as it slows. */
   skid(x) { const t = this.c?.currentTime; if (!t || t < (this.skd || 0)) return; this.skd = t + .07; this.hiss(620 + x * 520 + R() * 160, 0, .13, .13 * x + .02, 7); this.hiss(2300, 0, .1, .05 * x, 1.2); }

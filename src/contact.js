@@ -58,6 +58,13 @@ export class Contacts {
     if(d<.008 || this.n>=this.mesh.instanceMatrix.count)return;
     place(this.mesh.instanceMatrix.array,this.n++,x,.036,z,yaw,w,d,l);
   }
+  trolley(x,z,yaw,eye){
+    this.patch(x,z,yaw,.59,.93,.56);
+    if((eye.x-x)**2+(eye.z-z)**2>13**2)return;
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    for(const a of [-.25,.25])for(const b of [-.31,.31])
+      this.patch(x+c*a-s*b,z+s*a+c*b,yaw,.123,.16,.9);
+  }
   begin(p,eye) {
     this.n=0;
     if(p.body && !p.onFoot && p.group.visible)this.player(p);

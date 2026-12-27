@@ -11,7 +11,7 @@ import { arcadeFront, passage } from './arcade.js';
 import { displays } from './wares.js';
 import { open } from './mood.js';
 import { approaches } from './approaches.js';
-import { washing, casements } from './residential.js';
+import { washing, casements, blankets } from './residential.js';
 import { villa, tone as limeOf } from './villas.js';
 
 // A baked intermediate relief keeps the festoons at phone resolution.
@@ -576,9 +576,10 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       item.twoSided=kind==='rail' || kind==='bracket' || kind==='pier'
     }
   }
+  const lines=some(bal,.24,b=>b),hung=new Set(lines);
   const all = [...parts, S(bi, near.build(), metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, iron.build(), pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, full.build(), pm, { max: 190, cap: 4000, shadow: true }),
     S(awn.filter((q, i) => q.striped ?? i % 5 < 2), awning(true), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), awning(false), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
-    ...washing(scene,some(bal,.24),sky.time), ...casements(scene,framed), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
+    ...washing(scene,lines.map(b=>({...b})),sky.time), blankets(scene,bs.filter(b=>!hung.has(b)),sky.time), ...casements(scene,framed), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;
