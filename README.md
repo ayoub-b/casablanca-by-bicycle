@@ -85,6 +85,14 @@ On supported devices the sound section of the menu offers **Off**, **Light** and
 
 Open **Menu → Settings** after riding to see average fps and the 95th and 99th percentile frame times. Samples exclude menus and hidden tabs. The extra rows count uninterrupted riding above 5.4 km/h in daylight, darkness or rain. Use **Save performance report** to download a local JSON summary with frame counts, timings, startup, quality, resolution, decoded audio size and available vibration interfaces. Nothing is transmitted. A detected interface does not verify physical feedback. In a console, `ride.resetPerf()` clears the sample and `ride.perf()` reports startup time, active quality, decoded street audio bytes and frame statistics. Timing is local to the page.
 
+### Tablet startup
+
+On iPad the opening view loads first and other materials compile when they are first needed. Safari can report a Mac user agent and a fine primary pointer with a trackpad. The ride checks touch capability as well so the tablet keeps its touch controls and mobile rendering budget. The app imports the vendored renderer directly, including on browsers without import maps.
+
+After 15 seconds without visible progress or 35 seconds of loading, **Try lighter startup** and **Diagnostics** appear. The same [lighter start](./?startup=light) is available directly. It temporarily reduces texture sizes, shadows and extra effects for that session. It preserves saved settings and the selected destination. A normal open uses the usual settings after a successful start.
+
+Run `node scripts/check-tablet.mjs` with Playwright for the fallback controls and flat-road shading regression. Use `WEBKIT=1` for WebKit. It checks the darkest row of a uniformly lit plane with the full postprocessing passes at several viewport sizes. The half-resolution occlusion filter must use depth samples and view rays from matching pixel centres.
+
 ### Recovering a ride
 
 If WebGL reports a lost context, rendering and sound stop. **Save report** downloads a JSON file before **Restart ride** reloads the scene. The GPU had the only remaining copy of some meshes and textures, so context restoration by itself cannot continue the scene. A same-tab reload with a recent unfinished session pauses before rebuilding the city when the browser retains the relevant records. Use **Load city** to proceed. No graphics loss handler or timer reloads the page.

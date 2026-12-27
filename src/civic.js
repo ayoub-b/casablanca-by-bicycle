@@ -1,6 +1,6 @@
 import {uploadOnce} from './upload.js';
 // The civic heart, the old town wall and the harbour, modelled after photographs of the real places on their mapped footprints.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, paint } from './kit.js';
 import { slab, strip, rect, move, hip, arch, spandrel, column, eave } from './mosque.js';
 import { Parts, surface } from './surface.js';

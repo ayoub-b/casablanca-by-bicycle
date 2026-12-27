@@ -1,5 +1,5 @@
 // Sun, sky, clouds and the colour of the air, for any hour of the day.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 const C = h => new THREE.Color(h), V = THREE.Vector3;
 //        elevation: zenith, horizon, sunlight, sun strength, sky fill, fill strength, exposure
 const KEYS = [

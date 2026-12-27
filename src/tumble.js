@@ -1,4 +1,4 @@
-import { Euler, Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from '../vendor/three.module.js';
 import { ease } from './fall.js';
 
 // Work in metres relative to the axle, before the vehicle's roll. Keep

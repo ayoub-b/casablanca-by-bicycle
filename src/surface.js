@@ -1,13 +1,58 @@
 import {uploadOnce,releaseImage,uploadQueue} from './upload.js';
 // Materials made from pictures: colour with roughness in its alpha, and a normal map. Texture coordinates are in metres.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { grab } from './kit.js';
 import { PHONE, THRIFT } from './device.js';
 const SIDE = [PHONE ? 1024 : 0, 512, 256][THRIFT]; // phones get pictures of half the size: a quarter of the memory
 const cache = new Map(); export const waiting = [], later = [];
 const at = f => new URL('../assets/' + f, import.meta.url).href, OPT = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /** Decodes a picture away from the main thread. */
-export async function bitmap(file, flip = true) { const r = await grab(at(file)), b = await r.blob(), half = SIDE && !file.startsWith('small/') && !file.startsWith('people/rider') ? { resizeWidth: file==='sky.webp' ? 2048 : file==='daylight.webp' ? 1536 : file.startsWith('people/') ? SIDE * .75 : SIDE, resizeQuality: 'high' } : {}; return createImageBitmap(b, flip ? { ...OPT, ...half } : { ...OPT, ...half, imageOrientation: 'none' }).catch(() => new Promise((y, n) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); const k = half.resizeWidth ? Math.min(1, half.resizeWidth / i.width) : 1; c.width = i.width * k; c.height = i.height * k; const g = c.getContext('2d'); if (flip) { g.translate(0, c.height); g.scale(1, -1); } g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); y(c); }; i.onerror = n; i.src = URL.createObjectURL(b); })); }
+export async function bitmap(file, flip = true) {
+  const blob=await (await grab(at(file))).blob();
+  const resize=SIDE && !file.startsWith('small/') && !file.startsWith('people/rider');
+  const width=resize ? file==='sky.webp' ? 2048 : file==='daylight.webp' ? 1536 :
+    file.startsWith('people/') ? SIDE*.75 : SIDE : 0;
+  if(typeof createImageBitmap==='function'){
+    const options={...OPT,imageOrientation:flip?'flipY':'none'};
+    if(width)Object.assign(options,{resizeWidth:width,resizeQuality:'high'});
+    let expired=false,timer;
+    try{
+      const decoded=createImageBitmap(blob,options).then(image=>{
+        if(expired){releaseImage(image);return null;}
+        return image;
+      });
+      const result=await Promise.race([decoded,new Promise(resolve=>{
+        timer=setTimeout(()=>{expired=true;resolve(null)},12000);
+      })]);
+      if(result)return result;
+    }catch{ /* Older WebKit can reject bitmap resizing or orientation. */ }
+    finally{clearTimeout(timer)}
+  }
+  // An exception in an image onload callback previously left startup
+  // waiting forever if WebKit refused another canvas allocation.
+  const img=new Image(),url=URL.createObjectURL(blob);
+  let timer;
+  try{
+    await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(new DOMException('Texture decode timed out','TimeoutError')),12000);
+      img.onload=resolve;
+      img.onerror=()=>reject(new Error('Texture decode failed'));
+      img.src=url;
+    });
+    const canvas=document.createElement('canvas'),k=width?Math.min(1,width/img.width):1;
+    canvas.width=img.width*k;
+    canvas.height=img.height*k;
+    const g=canvas.getContext('2d');
+    if(!g)throw new DOMException('Texture canvas unavailable','QuotaExceededError');
+    if(flip){g.translate(0,canvas.height);g.scale(1,-1)}
+    g.drawImage(img,0,0,canvas.width,canvas.height);
+    return canvas;
+  }finally{
+    clearTimeout(timer);
+    img.onload=img.onerror=null;
+    URL.revokeObjectURL(url);
+  }
+}
 export function fill(t, img) { t.flipY = false; t.dispose(); releaseImage(t.image); t.image = img; uploadOnce(t); t.needsUpdate = true; }
 /** A picture that appears small at once and is replaced by the full one later. */
 export function picture(file, srgb) {

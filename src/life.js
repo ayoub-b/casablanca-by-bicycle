@@ -14,7 +14,7 @@ import { contact } from './foley.js';
 import { obstructed } from './soundscape.js';
 import { signalSpeed, bendSpeed, crossingSpeed, pullAway } from './traffic.js';
 // Everything that moves on its own: traffic, trams, people, pigeons, gulls and the fountain.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, paint, place, hiddenByWall } from './kit.js';
 import { FLEET, pick, mopedShape, mopedMat, helmet, MOPEDS } from './props.js';
 import { carShape, coachShape, carMat, underShade } from './cars.js';

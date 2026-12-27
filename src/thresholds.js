@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Scatter } from './kit.js';
 
 // A sub-metre detail layer on the pavement. The city lighting grid can't

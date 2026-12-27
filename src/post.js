@@ -1,6 +1,6 @@
 // What happens to the picture after the city is drawn: contact shade in the corners, glow round bright things, haze towards the sun, and the final grade.
 import {Motion, temporal, reproject, halton} from './temporal.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', HF = THREE.HalfFloatType;
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qs = new THREE.Scene(); quad.frustumCulled = false; qs.add(quad);
 const pass = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
@@ -27,12 +27,24 @@ export class Post {
       #define SCALES 2
       #endif
       float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-      void main(){float d0=texture2D(tDepth,vUv).x;if(d0>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=pos(vUv);
-        vec3 r=pos(vUv+vec2(uPx.x,0.))-p,l=p-pos(vUv-vec2(uPx.x,0.)),u=pos(vUv+vec2(0.,uPx.y))-p,b=p-pos(vUv-vec2(0.,uPx.y));
+      // This pass runs at half size. Its UVs can fall exactly between two
+      // full-resolution depth texels. Roundoff used to flip neighbouring
+      // reads between rows, creating false creases across flat pavement.
+      // Reconstruct each point on the ray through the depth texel centre.
+      vec2 depthCentre(vec2 uv){
+        return (floor(uv*vec2(textureSize(tDepth,0))+.002)+.5)*uPx;
+      }
+      void main(){
+        vec2 centre=clamp(depthCentre(vUv),1.5*uPx,1.-1.5*uPx);
+        float d0=texture2D(tDepth,centre).x;
+        if(d0>=.99999){gl_FragColor=vec4(1.);return;}
+        vec3 p=pos(centre);
+        vec2 dx=vec2(uPx.x,0.),dy=vec2(0.,uPx.y);
+        vec3 r=pos(centre+dx)-p,l=p-pos(centre-dx),u=pos(centre+dy)-p,b=p-pos(centre-dy);
         vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(u.z)<abs(b.z)?u:b));
         float occ=0.,ph=ign(gl_FragCoord.xy);for(int s=0;s<SCALES;s++){float R=SCALES==1?1.32:(s==0?.52:2.6);float px=clamp(R*uProj/-p.z,3.*uPx.y,.32);float o=0.;
           for(int i=0;i<4;i++){float a=(float(i)+ph)*1.5707963;vec2 dir=vec2(cos(a)*uPx.x/uPx.y,sin(a));float h=0.;
-            for(int j=1;j<=TAPS;j++){float t=(float(j)-.45+ph*.48)/float(TAPS);vec3 q=pos(vUv+dir*px*t*t)-p;float q2=dot(q,q);float c=dot(q,n)/sqrt(q2+1e-6)-.09;h=max(h,c*max(0.,1.-q2/(R*R)));}
+            for(int j=1;j<=TAPS;j++){float t=(float(j)-.45+ph*.48)/float(TAPS);vec3 q=pos(depthCentre(centre+dir*px*t*t))-p;float q2=dot(q,q);float c=dot(q,n)/sqrt(q2+1e-6)-.09;h=max(h,c*max(0.,1.-q2/(R*R)));}
             o+=h;}
           occ+=o*(SCALES==1?.40:(s==0?.23:.26));}
         // Trace a short segment toward the directional light to catch tire,
@@ -44,7 +56,7 @@ export class Post {
           for(int i=1;i<=4;i++) {
             float t=(float(i)-.6*ph)*.25;
             vec3 b=a+uSunV*(range*t*t);
-            vec2 uv=vUv+(b.xy/(-b.z)-p.xy/(-p.z))*uProj*vec2(uPx.x/uPx.y,1.);
+            vec2 uv=centre+(b.xy/(-b.z)-p.xy/(-p.z))*uProj*vec2(uPx.x/uPx.y,1.);
             float dz=-b.z-lin(texture2D(tDepth,uv).r);
             float hit=smoothstep(.012,.036,dz)*(1.-smoothstep(.085,.24,dz));
             contact=max(contact,hit*(1.-t*.52));

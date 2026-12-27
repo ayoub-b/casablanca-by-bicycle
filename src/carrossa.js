@@ -1,6 +1,6 @@
 // The axle, shafts, harness and animal share one skeleton, material and draw.
 // Model space is metres from the leading edge of the cart. Forward is -Z.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape } from './kit.js';
 
 const PI=Math.PI, turn=PI*2, both=[-1,1];

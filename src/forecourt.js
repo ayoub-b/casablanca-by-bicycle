@@ -2,7 +2,7 @@ import {uploadOnce} from './upload.js';
 // The glass vestibules use the city's existing shop atlas. Offsetting
 // the shelves, clerestory, door pulls and overhead signs gives motion
 // parallax when passing under the canopy.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Shape,paint} from './kit.js';
 import {picture} from './surface.js';
 

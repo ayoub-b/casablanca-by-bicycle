@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from '../vendor/three.module.js';
 
 // Camera reprojection is per pixel. For independent movers a small depth-tested
 // grid carries the difference between their current and previous world centres.

@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // What a big city hangs on its walls and stands on its pavements: painted billboards on blind walls, lit panels, press kiosks, arrows on the road. Every brand is invented.
 import { PHONE } from './device.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, Scatter, Flat, paint } from './kit.js';
 import { groundMat } from './ground.js';
 import { seeded } from './city.js';

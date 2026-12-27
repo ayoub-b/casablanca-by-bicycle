@@ -1,5 +1,5 @@
 // What there is to find: thirty cats, things for the bike, and what people call after you.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, Scatter, paint, place } from './kit.js';
 import { seeded } from './city.js';
 import { startReaction } from './feedback.js';

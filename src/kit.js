@@ -1,5 +1,5 @@
 // Small tools for making things out of code: merged shapes with painted corners, ribbons, instances near the rider.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 /** Collects primitive shapes into one geometry. `tint` = 1 lets the instance colour replace the paint. */
 export class Shape {
@@ -69,8 +69,21 @@ export function near(x, z, deadline = Infinity, cursor = { batch:0, item:0 }) {
   return null;
 }
 
-/** fetch() that does not give up at the first hiccup. */
-export async function grab(url, tries = 3) { for (let i = 1; ; i++) { try { const r = await fetch(url); if (r.ok) return r; throw new Error(url + ': ' + r.status); } catch (e) { if (i >= tries) throw e; await new Promise(f => setTimeout(f, 350 * i * i)); } } }
+/** Bound stalled requests as well as downloads stalled after the headers.
+ * Native timeout signals release themselves once the response is gone. */
+export async function grab(url, tries = 3) {
+  for(let i=1;;i++){
+    try{
+      const signal=globalThis.AbortSignal?.timeout?.(45000);
+      const r=await fetch(url,{signal});
+      if(r.ok)return r;
+      throw new Error(url+': '+r.status);
+    }catch(e){
+      if(i>=tries || e.name==='TimeoutError')throw e;
+      await new Promise(f=>setTimeout(f,350*i*i));
+    }
+  }
+}
 
 /** Reads the shapes made in Blender (scripts/blender) from one packed file. */
 export async function models(url) {
@@ -297,6 +310,21 @@ export class Store {
   tri(a, b, c) { const i = this.i, m = this.m; i[m] = a; i[m + 1] = b; i[m + 2] = c; this.m = m + 3; }
   /** Four corners just placed, seen from their front. */
   quad() { const b = this.n - 4; this.tri(b, b + 2, b + 1); this.tri(b, b + 3, b + 2); }
-  build() { const g = new THREE.BufferGeometry(), n = this.n, a = (name, v, k, w) => g.setAttribute(name, new THREE.BufferAttribute(v.slice(0, n * k), k, w)); a('position', this.p, 4); a('normal', this.d, 4, true); a('color', this.c, 4, true); for (const q of this.more) a(q.name, q.a, q.k); g.setIndex(new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(this.i.subarray(0, this.m)) : this.i.slice(0, this.m), 1)); return g; }
+  build(transient=false) {
+    // BatchedMesh copies these arrays immediately. Borrow their populated
+    // ranges there and keep compact, owned arrays for live detail meshes.
+    const g=new THREE.BufferGeometry();
+    const add=(name,v,k,normalized=false)=>{
+      const data=transient?v.subarray(0,this.n*k):v.slice(0,this.n*k);
+      g.setAttribute(name,new THREE.BufferAttribute(data,k,normalized));
+    };
+    add('position',this.p,4);
+    add('normal',this.d,4,true);
+    add('color',this.c,4,true);
+    for(const q of this.more)add(q.name,q.a,q.k);
+    const idx=this.i.subarray(0,this.m);
+    g.setIndex(new THREE.BufferAttribute(transient?idx:this.n<65536?Uint16Array.from(idx):idx.slice(),1));
+    return g;
+  }
   put(mesh) { mesh.position.set(this.ox, 0, this.oz); mesh.scale.setScalar(.01); mesh.updateMatrix(); return mesh; }
 }

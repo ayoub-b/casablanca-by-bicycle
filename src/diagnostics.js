@@ -2,7 +2,7 @@
 // may deliver no JS event at all. An unfinished record is evidence of
 // an interruption, never proof that Safari ran out of memory.
 const CURRENT='casa.health.v1', PREVIOUS='casa.incident.v1', TAB='casa.active.v1';
-export const BUILD='ride-recovery-1';
+export const BUILD='tablet-start-2';
 const read=(key)=>{
   try{
     const item=JSON.parse(localStorage.getItem(key));

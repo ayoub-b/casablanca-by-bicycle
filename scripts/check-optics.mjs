@@ -20,10 +20,7 @@ finishes(T);
 const map=T.ShaderLib.standard.uniforms.tFinish.value;
 assert.equal(map,T.ShaderLib.physical.uniforms.tFinish.value);
 assert.ok(map.generateMipmaps && map.image.data.some(x=>x>200));
-// Resolve the browser import map in Node using the same vendored build.
-const url=new URL('../vendor/three.module.js',import.meta.url);
-const code=(await readFile(new URL('../src/temporal.js',import.meta.url),'utf8')).replace("'three'","'"+url+"'");
-const {Motion,halton}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {Motion,halton}=await import('../src/temporal.js');
 assert.equal(new Set(halton.map(q=>q.join(','))).size,8);
 const c=new T.PerspectiveCamera(64,2,.1,9000);
 c.position.set(0,1.6,0);

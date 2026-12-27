@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // Close street details for the apartment elevations. The vertical rhythms
 // and rails follow the actual window and balcony layout in buildings.js.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Shape, Scatter, paint} from './kit.js';
 
 function clothesline(style){

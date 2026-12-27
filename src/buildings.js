@@ -2,7 +2,7 @@ import {uploadOnce} from './upload.js';
 import {threshold,thresholds,windowLight} from './thresholds.js';
 // 12,500 buildings. The walls are plain rectangles; the windows, shutters, shopfronts and balconies are worked out per pixel from the size of each wall.
 // Balconies and awnings close to the rider are real shapes, placed by the same rules (see bays() and the shader).
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { seeded } from './city.js';
 import { Shape, Scatter, paint, Pack, Store, due, rest, models, batch, release } from './kit.js';
 import { picture } from './surface.js';
@@ -513,8 +513,14 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
-  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
-    wrap(); for (const t of lows.values()) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); lows.clear(); wrap(850);
+  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / (PHONE ? 8 : 4)), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(true), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
+    wrap();
+    for(const [k,t] of lows){
+      lows.delete(k);
+      list.push([t.build(true),new THREE.Matrix4().makeScale(.01,.01,.01).setPosition(t.ox,0,t.oz)]);
+      if(PHONE && list.length>=some){wrap(850);await rest();}
+    }
+    wrap(850);
     /** Mouldings and stonework are only there where they can be made out: made square by square as the rider comes near, dropped behind.
      * A few milliseconds a call, or `all` at once. Returns whether there is more to do. */
     let job = null; const gap = (y, x, z) => Math.max(Math.abs(x - y.x), Math.abs(z - y.z)) - T / 2, work = until => { // the houses of one square, as many as the time allows

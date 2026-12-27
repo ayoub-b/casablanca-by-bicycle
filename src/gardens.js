@@ -1,5 +1,5 @@
 // What stands along a street of villas: hedges grown over the walls, bougainvillea, gates between their posts, railings, a guard on his chair, and the gardens behind.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Grid} from './city.js';
 import { Shape, Scatter, paint } from './kit.js';
 import { tone } from './villas.js';

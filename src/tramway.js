@@ -1,5 +1,5 @@
 // The tramway as it stands in the photographs: beige bed with grey edging, two-tone masts, wires, lattice fences, platforms and rusty planters.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, Scatter, paint } from './kit.js';
 import { seeded } from './city.js';
 

@@ -73,12 +73,47 @@
   <main id="title">
     <div class="plaque sign"><h1><span lang="ar" dir="rtl">الدار البيضاء</span><span lang="fr" dir="ltr">Casablanca</span></h1></div>
     <p id="intro">The real streets, from the mosque on the Atlantic to the white boulevards. Take the bike.</p>
-    <div id="loading"><span id="loadText">Building the city</span><i><b id="bar"></b></i></div>
+    <div id="loading">
+      <span id="loadText">Building the city</span> <span id="loadPercent" dir="ltr"></span>
+      <i><b id="bar"></b></i>
+      <div id="loadHelp" hidden>
+        <a id="lightStart" href="?startup=light">Try lighter startup</a>
+        <a id="loadReport" href="diagnostics.html">Diagnostics</a>
+      </div>
+    </div>
     <div id="modes" hidden></div>
     <p id="keys"></p>
   </main>
 </div>
 <noscript>This ride needs JavaScript and WebGL 2.</noscript>
-<script type="module" src="src/main.js"></script>
+<script>
+// Keep a usable exit even if a script fails before the 3D app can start.
+(()=>{
+  const byId=id=>document.getElementById(id);
+  const loading=byId('loading'),help=byId('loadHelp'),bar=byId('bar');
+  const url=new URL(location.href);
+  url.searchParams.set('startup','light');
+  byId('lightStart').href=url.href;
+  let previous='',idle=0,elapsed=0;
+  const timer=setInterval(()=>{
+    if(loading.hidden || !help.hidden){clearInterval(timer);return;}
+    if(document.hidden)return;
+    const value=bar.style.width;
+    idle=value===previous?idle+1:0;
+    previous=value;
+    if(++elapsed>=35 || idle>=15){
+      help.hidden=false;
+      window.dispatchEvent(new Event('ride-loading-delay'));
+    }
+  },1000);
+  window.addEventListener('error',e=>{
+    if(e.target===byId('rideJS')){
+      byId('loadText').textContent='The ride could not start.';
+      help.hidden=false;
+    }
+  },true);
+})();
+</script>
+<script type="module" id="rideJS" src="src/main.js"></script>
 </body>
 </html>

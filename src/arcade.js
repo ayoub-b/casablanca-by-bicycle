@@ -1,6 +1,6 @@
 // Covered passage on the west face of the block between the boulevard and
 // the market. Local X runs along the row. Positive Z goes into the building.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape } from './kit.js';
 import { seeded } from './city.js';
 

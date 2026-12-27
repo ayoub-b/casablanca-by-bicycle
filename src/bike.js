@@ -2,7 +2,7 @@ import {uploadOnce} from './upload.js';
 import { groceries } from './groceries.js';
 import { sunOnly } from './silhouette.js';
 // The bicycle, its rider, and how they move.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { drive as driveVehicle, collideCart } from './drive.js';
 import { touchTrolley } from './trolley.js';
 import { beginRide } from './impact.js';

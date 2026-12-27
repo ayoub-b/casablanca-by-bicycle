@@ -1,5 +1,5 @@
 // Small pleasures with no purpose: mint tea at a cafe table, a bench, orange juice or warm bread from a cart.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, paint } from './kit.js';
 
 const lathe = (s, pts, o, n = 20) => s.add(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n), o);

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape } from './kit.js';
 import { Rider } from './rider.js';
 

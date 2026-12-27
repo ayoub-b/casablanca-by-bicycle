@@ -4,7 +4,7 @@ import { PHONE } from './device.js';
 import { carShadow } from './silhouette.js';
 import { HALF, GREEN, AMBER } from './traffic.js';
 // Palms, trees, lamps, signals, bus stops and parked cars.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { grab, Shape, Scatter, paint, due, rest } from './kit.js';
 import { seeded, Grid, closest, insideRings } from './city.js';
 import { Kerbs } from './kerbs.js';

@@ -3,7 +3,7 @@ import { finishes } from './finish.js';
 import { headlamp } from './headlamp.js';
 // The sky visibility and two diffuse bounces from façades and ground are independent.
 // Both are sampled in world space, including on passing traffic and people.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { bitmap } from './surface.js';
 import { PHONE, THRIFT } from './device.js';
 const W = 2048, H = 2406, CELL = 4, X0 = -5054, Z0 = -2218;

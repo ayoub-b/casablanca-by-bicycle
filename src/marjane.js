@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // Two fitted entrances, at the mapped commercial footprints on the south
 // forecourt of Californie Mall and the west face of Marjane Mers Sultan.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {entrance,cartReturns} from './forecourt.js';
 import {Shape,paint} from './kit.js';
 function sign(){

@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // Hand-lettered specials at the street counters. One small atlas, one
 // instanced draw. No per-shop canvases, raycasts or extra light sources.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Scatter} from './kit.js';
 
 const specials=[

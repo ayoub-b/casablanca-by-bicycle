@@ -1,5 +1,5 @@
 // Kerbstones that really stand up, wherever a pavement meets the road and nothing crosses it; red and white near the junctions. A street gets its stones when the rider first comes near.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Grid } from './city.js';
 import { Shape, paint, place, Scatter } from './kit.js';
 const RED = new THREE.Color('#a8261c'), PALE = new THREE.Color('#d9d4c8'), STONE = new THREE.Color('#b3ada2'), REACH = 75, CAP = 1400;

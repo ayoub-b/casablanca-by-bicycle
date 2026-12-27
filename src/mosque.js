@@ -1,5 +1,5 @@
 // The Hassan II Mosque, built bay by bay: walls with real openings, lobed arches, columns, tiled eaves, and the net of arches round the minaret.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Parts, surface } from './surface.js';
 const PI = Math.PI, v2 = (x, y) => new THREE.Vector2(x, y);
 

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 // Wrap in world space so the rider can move through the shower.
 export function showers(scene, sky, calm) {

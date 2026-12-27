@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // Cars, vans, taxis, buses and trams. Car bodies come from Blender; panel gaps, plates and lettering are worked out per pixel,
 // so they stay sharp however close the rider gets. Coaches are filleted boxes with everything drawn per pixel.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { grab } from './kit.js';
 import { seatDriver } from './driver.js';
 const PI = Math.PI, { lerp, smoothstep: ss, clamp } = THREE.MathUtils;

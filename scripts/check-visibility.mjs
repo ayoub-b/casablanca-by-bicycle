@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from '../vendor/three.module.js';
 
-// Resolve the browser's import map without replacing the production code.
 // The idle loader's MessageChannel must not keep this Node check alive.
 const three=new URL('../vendor/three.module.js',import.meta.url);
 const source=(await readFile(new URL('../src/kit.js',import.meta.url),'utf8'))
-  .replace("'three'","'"+three+"'")+'\nmc.port1.unref();';
+  .replace("'../vendor/three.module.js'","'"+three+"'")+'\nmc.port1.unref();';
 const {Scatter}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const scene=new T.Scene(),g=new T.BoxGeometry(.8,2,.75),mat=new T.MeshBasicMaterial();
 let seed=17,checks=0;

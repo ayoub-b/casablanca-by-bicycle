@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js'
 import {bakeSoles} from './contact.js'
 // People: real bodies (MakeHuman, CC0) with skin weights and a baked walking cycle.
-import * as THREE from 'three'
+import * as THREE from '../vendor/three.module.js'
 import {plantFeet} from './body-language.js'
 
 const POSES = 9 // stand, wave 1-2, stand, talk 4-5, sit 6, drink 7, phone 8; made here from 6: ride 9, offer 10

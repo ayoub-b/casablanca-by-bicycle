@@ -1,5 +1,5 @@
 import {counterCards,hangingSigns} from './counter-cards.js';
-import {Color} from 'three';
+import {Color} from '../vendor/three.module.js';
 import { Shape, Scatter, paint } from './kit.js';
 import { trades, isTrading } from './commerce.js';
 

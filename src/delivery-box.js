@@ -1,5 +1,5 @@
 import {uploadOnce} from './upload.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Shape,paint} from './kit.js';
 
 export const bagColors=[null,new THREE.Color('#ffdb22'),new THREE.Color('#ff6418')];

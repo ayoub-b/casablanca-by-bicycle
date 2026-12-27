@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 // One repeating height field, bilinearly sampled by tyres and road material.
 // Half a texel places the sampled world origin at the centre of texel zero.

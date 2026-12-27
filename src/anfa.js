@@ -1,6 +1,6 @@
 import {uploadOnce} from './upload.js';
 // The tower of Casablanca Finance City, drawn by Morphosis: 25 floors in a sunscreen after Moroccan lattice, cut like a crystal at the foot and at the crown.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 const H = 121, FOOT = 17, NECK = 93; // where the screen begins and ends
 
 export function buildAnfa(root, city, night) {

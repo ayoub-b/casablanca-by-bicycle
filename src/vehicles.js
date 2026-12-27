@@ -1,5 +1,5 @@
 // Assemble alternate vehicles during menu idle time. Reuse them on later rides.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import {Shape} from './kit.js';
 import {assembleCart} from './carrossa.js';
 

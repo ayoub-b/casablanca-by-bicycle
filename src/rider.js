@@ -2,7 +2,7 @@ import { PHONE } from './device.js';
 import { riderShadow } from './silhouette.js';
 import { tumble } from './tumble.js';
 // The rider: a skinned body whose hands really hold the grips. Bones are posed directly, in the bicycle's space.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { grip } from './bike.js';
 import { clothGLSL } from './people.js';
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE, X = new V(1, 0, 0), rad = Math.PI / 180;

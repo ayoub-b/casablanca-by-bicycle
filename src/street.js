@@ -1,5 +1,5 @@
 // What stands in front of the shops: fruit, clothes on rails, rugs, spices, buckets; the vendors' carts; flags on the avenues; hedges with leaves.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { approaches } from './approaches.js';
 import { atShop } from './commerce.js';
 import { Grid, seeded, closest } from './city.js';

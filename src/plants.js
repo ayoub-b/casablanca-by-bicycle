@@ -1,5 +1,5 @@
 // Trees with leaves: cards cut out of drawn sprays and fronds, trunks with bark, light that comes through from behind.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { picture } from './surface.js';
 import { seeded } from './city.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);

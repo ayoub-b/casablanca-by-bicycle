@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { PHONE } from './device.js';
 
 // Reproject the last local reflection with its own view/projection.

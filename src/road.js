@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Grid, seeded } from './city.js';
 import { Scatter, Shape } from './kit.js';
 

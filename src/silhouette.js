@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 // Depth only. Three passes the main camera's layer mask to the shadow
 // pass too, so select the index range for the duration of that pass.

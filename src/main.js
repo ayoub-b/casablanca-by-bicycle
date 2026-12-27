@@ -16,7 +16,7 @@ import { MarketRun, clock, courses, medal, plaza } from './run.js';
 import { FrameStats, CoastTiming, pressure } from './perf.js';
 import { Feedback, advanceReaction } from './feedback.js';
 import { clearImpact } from './impact.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { skyLight } from './light.js';
 import { Walks } from './walks.js';
 import { City, Grid, Path } from './city.js';
@@ -46,7 +46,7 @@ import { Play } from './play.js';
 import { Stops } from './stops.js';
 import { LORE } from './talk.js';
 import { STATIONS } from './radio.js';
-import { PHONE, THRIFT, falls, fell, mark, landed, left, retry } from './device.js';
+import { PHONE, IPAD, LIGHT_START, THRIFT, falls, fell, mark, landed, left, retry } from './device.js';
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, guess = (navigator.language || 'en').slice(0, 2);
@@ -661,6 +661,16 @@ function step(dt, now, catchUp = false) {
 /** Draws one triangle of everything, seen or not, by day and in shadow, so that all shaders and shapes are on the card before the ride. */
 async function b0(wait) {
   const { scene, cam, renderer, bike, probe, sky, post } = G, back = [], own = new Set([guide, G.spray.mesh]); bike.group.traverse(o => own.add(o)); own.add(G.life.ball);
+  // Don't queue the entire city's hidden shader variants before the
+  // first frame on iPad. Three compiles visible materials on demand.
+  // Keep the CPU buffer cleanup for each mesh when it first uploads.
+  if(IPAD || LIGHT_START){
+    scene.traverse(o=>{
+      if((o.isMesh || o.isPoints || o.isLineSegments) && !own.has(o) && !o.geometry.attributes.aWalk)
+        release(o.geometry);
+    });
+    return;
+  }
   // the card may do this on the side. A few effects at a time: all at once is more than a phone can hold
   { const kinds = new Map(); scene.traverse(o => { if (!o.material) return; const m = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : o.isBatchedMesh ? 'b' : '') + !!o.receiveShadow; if (!kinds.has(m)) kinds.set(m, o); }); const all = [...kinds.values()], step = PHONE || THRIFT ? 3 : 12;
     for (let i = 0; i < all.length; i += step) { renderer.setRenderTarget(post.main); const some = all.slice(i, i + step), done = renderer.compileAsync({ traverse: f => some.forEach(f), traverseVisible() {} }, cam, scene); renderer.setRenderTarget(null); await done; await wait(.97 + .01 * Math.min(1, i / all.length)); } }
@@ -669,11 +679,11 @@ async function b0(wait) {
   for (const [o] of back) o.visible = true; mode = 'ride'; paintAll(); mode = 'title'; if (level > 1) for (let i = 0; i < 6; i++) { probe.rest = 0; probe.update(bike.x, bike.z, sky.hour); }
   for (const [o, vis, cull, n, g, q] of back) { o.visible = vis; o.frustumCulled = cull; if (o.isInstancedMesh) o.count = n; g.setDrawRange(0, q); } bike.group.visible = v;
 }
-let broken=false, stage=0;
+let broken=false, stage=0, phase='modules';
 function snapshot() {
   const renderer=G?.renderer, info=renderer?.info, b=G?.bike;
   return {
-    stage,mode,menu:open,hidden:document.hidden,phone:PHONE,thrift:THRIFT,
+    stage,phase,mode,menu:open,hidden:document.hidden,phone:PHONE,ipad:IPAD,thrift:THRIFT,
     quality:set.quality,stepAt,level,pixelRatio:renderer?.getPixelRatio(),
     viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],
     vehicle:set.vehicle,rain:set.rain,hour:Math.round(hour*10)/10,
@@ -689,6 +699,7 @@ function snapshot() {
   };
 }
 const log=new RideLog(clientInfo(),snapshot);
+addEventListener('ride-loading-delay',()=>log.sample('loading-delay'),{once:true});
 function graphicsInterrupted(event) {
   if(broken)return;
   broken=true;
@@ -745,17 +756,25 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 async function boot() {
-  if (falls > 2) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; }
+  if (falls > 2 && !LIGHT_START) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; }
   if(log.interrupted){
     // If Safari already restarted an unfinished ride, let the rider save
     // the evidence before allocating the 3D scene a second time.
     await new Promise(resolve=>showRecovery(set.lang,act.exportPerf,resolve,true));
   }
+  if(LIGHT_START){
+    const url=new URL(location.href);
+    url.searchParams.delete('startup');
+    try{history.replaceState(history.state,'',url)}catch{}
+  }
+  phase='streets';
   log.sample('boot'); mark('0%');
   const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
   const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
-  const ways = grab('data/walks.json').then(r => r.json()); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
+  const ways = grab('data/walks.json').then(r => r.json()).then(data=>new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
   const wait = async f => {
+    phase=f>=.99?'first-frame':f>=.97?'shaders':f>=.95?'riders':
+      f>=.88?'street-life':f>=.8?'landmarks':f>=.68?'buildings':f>=.55?'terrain':'street-graph';
     if(broken)throw new Error('Graphics interrupted');
     ui.progress(f);
     const progress=Math.round(f*1000)/10;
@@ -767,11 +786,19 @@ async function boot() {
     await new Promise(r=>setTimeout(r,20));
     if(broken)throw new Error('Graphics interrupted');
   };
-  await wait(.45); const city = new City(JSON.parse(await new Blob(parts).text())); city.walks = new Walks(await ways); await wait(.55);
+  await wait(.45);
+  const city=new City(JSON.parse(await new Blob(parts).text()));
+  parts.length=0;
+  city.walks=await ways;
+  await wait(.55);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.enabled = THRIFT < 2; renderer.shadowMap.autoUpdate = false;
   await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer, await panorama);
   for (const m of PLACES) { const s = city.nearestStreet(m.x, m.z, e => e.kind <= 5 || e.kind === 6); if (s && (city.clearance(m.x, m.z, 1) < 1 || city.inSea(m.x, m.z))) { m.x = s.x; m.z = s.z; } }
-  await Promise.all(['700 40px Alexandria', '52px Lalezar'].map(f => document.fonts.load(f, 'Aé مخ'))).catch(() => {});
+  // A font request must not keep the city waiting indefinitely.
+  await Promise.race([
+    Promise.all(['700 40px Alexandria','52px Lalezar'].map(f=>document.fonts.load(f,'Aé مخ'))).catch(()=>{}),
+    new Promise(resolve=>setTimeout(resolve,3000))
+  ]);
   batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); malls(scene,city); await wait(.88);
   // keep trees off the monuments and off the spots where people arrive
   const props = await buildProps(scene, city, sky.time, sky.night, [[-1100, -1250, 24], [...marks.globe, 11], [...marks.fountain, 15], [-424, 594, 14], [262, -214, 7], ...PLACES.map(p => [p.x, p.z, 4])], detail.cafes); await wait(.95);
@@ -786,7 +813,7 @@ async function boot() {
   }
   // on small machines only the big shapes throw shadows: not every capital and window grille, nor cars far down the street
   G.casts = []; scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; const g = o.geometry, n = (g.index || g.attributes.position)?.count / 3, all = n * (o.isInstancedMesh ? o.count : 1); if (o.isInstancedMesh && o.count > 3 && n > 200 && all > 20000) G.casts.push([o, all > 60000 && o.count > 100 ? 2 : 1]); }); for (const k in G.life.fleet) G.life.fleet[k].forEach((m, i) => { if (i) G.casts.push([m, i]); });
-  sky.lite = (set.quality === 'low' || set.quality === 'auto' && auto0() < 4);
+  sky.lite = (LIGHT_START || set.quality === 'low' || set.quality === 'auto' && auto0() < 4);
   sky.rain.value = +set.rain; bike.wet = G.drops.visible = set.rain;
   road.material.roughness = set.rain ? .3 : .74;
   sky.setHour(hour, true);
@@ -823,9 +850,13 @@ async function boot() {
   G.gate.position.y = .065;
   G.gate.visible = false;
   beacon.add(G.gate);
-  quality(); lights(); addEventListener('resize', resized);
-  await Promise.all(waiting); await wait(.97);
-  // every shader is made now, for the target it will be used on, so that nothing has to be compiled on the road
+  if(LIGHT_START){stepAt=0;useStep();}else quality();
+  lights(); addEventListener('resize', resized);
+  phase='textures';
+  log.sample(phase);
+  await Promise.all(waiting); waiting.length=0;
+  await wait(.97);
+  // Warm up at thumbnail size before allocating the first full frame.
   toStart(); renderer.setSize(96, 54, false); step(.016, 0); await b0(wait); await wait(.99); fit(); step(.001, 0); shadowTick = 0; paintAll(); ui.job(null);
   loadMore = stream(THRIFT > 1 ? 0 : level > 1 ? 2 : 1);
   (async () => {
@@ -844,7 +875,7 @@ async function boot() {
   setTimeout(draw, 300);
   if (!document.hidden) { const t = []; for (let i = 0; i < 14; i++) t.push(await Promise.race([new Promise(requestAnimationFrame), new Promise(f => setTimeout(f, 120, 0))])); const d = t.slice(1).map((x, i) => x - t[i]).filter(x => x > 2 && x < 110).sort((a, b) => a - b); if (d.length > 6) beat = d[d.length >> 1]; }
   if(broken)return;
-  stage=100;
+  stage=100; phase='ready';
   mark('100%');
   let more=20;
   const timer=setInterval(()=>{

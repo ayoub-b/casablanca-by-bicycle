@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 import { frontages } from './frontages.js';
 // The places people come to see, modelled by hand on their real footprints. Sizes in metres; angles follow the mapped outlines.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape, paint, gather } from './kit.js';
 import { groundMat } from './ground.js';
 import { buildMosque, slab, strip, rect, move, hip as greenHip, arch as horseshoe, spandrel, column } from './mosque.js';

@@ -1,7 +1,7 @@
 import {WetMirror} from './reflection.js';
 // Everything that lies flat. The city is level, so the layers are painted over each other after everything that stands on them, and leave no depth: they can never flicker, and what a house hides is never shaded.
 import { pools, poolGLSL } from './spray.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Flat } from './kit.js';
 import { picture } from './surface.js';
 

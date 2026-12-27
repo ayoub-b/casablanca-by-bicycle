@@ -1,7 +1,7 @@
 import {uploadOnce} from './upload.js';
 // Street-facing details drawn from the three photo references in README.
 // The fronts face local -Z. Positive X runs to the viewer's left.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { Shape } from './kit.js';
 import { arch, rect, slab, strip, move } from './mosque.js';
 

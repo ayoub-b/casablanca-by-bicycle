@@ -1,3 +1,4 @@
+import { PHONE } from './device.js';
 import { coastWords } from './coast-ride.js';
 import { clock, courses } from './run.js';
 // Screens and signs. It draws what it is told and calls back; it knows nothing about the city.
@@ -14,18 +15,29 @@ GLYPH.skateboard='<path d="M2 12q2 3 6 3h10q4 0 6-3"/><circle cx="7" cy="19" r="
 GLYPH.worship = GLYPH.mosque; GLYPH.culture = GLYPH.place;
 const G = k => ICON(GLYPH[k] || GLYPH.point), km = d => d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km', TIMES = [['dawn', 7], ['noon', 13], ['dusk', 17.7], ['night', 21.5]];
 export class UI {
-  constructor(set, act) { this.set = set; this.act = act; this.touch = matchMedia('(pointer:coarse)').matches; this.held = { turn: 0 }; document.body.classList.toggle('touch', this.touch); this.lang(set.lang); }
+  constructor(set, act) { this.set = set; this.act = act; this.touch = PHONE; this.held = { turn: 0 }; document.body.classList.toggle('touch', this.touch); this.lang(set.lang); }
   get t() { return W[this.set.lang]; } get f() { return F[this.set.lang]; }
   lang(l) {
     this.set.lang = l; const t = this.t, D = document.documentElement; D.lang = l; $('ui').dir = l === 'ar' ? 'rtl' : 'ltr'; $('intro').textContent = t.intro; $('loadText').textContent = t.load; $('keys').textContent = this.touch ? t.keysT : t.keys;
+    const help={
+      en:['Try lighter startup','Diagnostics'],
+      fr:['Démarrage allégé','Diagnostic'],
+      ar:['تشغيل خفيف','التشخيص']
+    }[l];
+    $('lightStart').textContent=help[0];
+    $('loadReport').textContent=help[1];
     $('modes').innerHTML = [['ride', t.ride, t.rideS], ['tour', t.tour, t.tourS]].map(([k, a, b]) => `<button data-mode="${k}"><b>${a}</b><span>${b}</span></button>`).join('') + `<button class="wide" id="from">${G('find')}<b>${this.f.from}</b><span>${this.f.fromS}</span></button>`; $('modes').onclick = e => { const b = e.target.closest('button'); if (b?.id === 'from') this.act.find(true); else if (b) this.act.start(b.dataset.mode); };
     $('langs')?.remove(); const box = el(`<div id="langs" role="group" aria-label="${t.lang}">${this.langs()}</div>`); box.hidden = $('title').hidden; box.onclick = e => { const b = e.target.closest('[data-l]'); if (b) { this.act.lang(b.dataset.l); $('langs').querySelector(`[data-l=${b.dataset.l}]`).focus(); } }; if ($('hud')) { $('hud').remove(); this.hud(); }
   }
   langs() { return Object.entries(LANGS).map(([k, v]) => `<button data-l="${k}" lang="${k}" aria-label="${{ en: 'English', fr: 'Français', ar: 'العربية' }[k]}" aria-pressed="${k === this.set.lang}">${v}</button>`).join(''); }
-  progress(f) { $('bar').style.width = Math.round(f * 100) + '%'; }
+  progress(f) {
+    const pct=f>=.97 && f<1 ? (100*f).toFixed(1) : Math.round(f*100);
+    $('bar').style.width=pct+'%';
+    $('loadPercent').textContent=pct+'%';
+  }
   /** Nothing is written while the first pictures are drawn behind the title. */
   ready() { $('loading').hidden = true; $('modes').hidden = false; if (!this.touch) $('modes').firstChild.focus(); }
-  fail(m, again, go = () => location.reload()) { const l = $('loadText'); l.textContent = m + ' '; const b = document.createElement('button'); b.className = 'link'; b.textContent = again; b.onclick = go; l.append(b); b.focus(); }
+  fail(m, again, go = () => location.reload()) { $('loadHelp').hidden=false; const l = $('loadText'); l.textContent = m + ' '; const b = document.createElement('button'); b.className = 'link'; b.textContent = again; b.onclick = go; l.append(b); b.focus(); }
   title(on) { $('title').hidden = !on; $('langs').hidden = !on; if (on) $('hud')?.remove(); else this.hud(); }
   hud() {
     if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="coastCue" hidden></div><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);

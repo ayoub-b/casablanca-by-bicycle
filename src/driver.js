@@ -1,7 +1,7 @@
 // One seated figure per close car geometry, shared by every matching car.
 // Offsets are measured from the driver's head. The face material uses the
 // same portrait centres as nearby walkers. No extra draw for the occupant.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 const skin=new THREE.Color(.36,.195,.122), hair=new THREE.Color(.017,.011,.008);
 const shirt=new THREE.Color(.84,.84,.84);
 export function seatDriver(mesh,c) {

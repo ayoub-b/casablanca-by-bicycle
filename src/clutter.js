@@ -1,6 +1,6 @@
 // What lies about on the pavements: crates of fruit, gas bottles, chairs, bags of rubbish, fuse boxes. Scanned models (Poly Haven, CC0), packed by scripts/blender/clutter.py.
 import {uploadOnce} from './upload.js';
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { grab, Scatter } from './kit.js';
 import { bitmap } from './surface.js';
 import { seeded } from './city.js';
