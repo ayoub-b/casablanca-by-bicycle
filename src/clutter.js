@@ -1,4 +1,5 @@
 // What lies about on the pavements: crates of fruit, gas bottles, chairs, bags of rubbish, fuse boxes. Scanned models (Poly Haven, CC0), packed by scripts/blender/clutter.py.
+import {uploadOnce} from './upload.js';
 import * as THREE from 'three';
 import { grab, Scatter } from './kit.js';
 import { bitmap } from './surface.js';
@@ -13,7 +14,7 @@ async function shapes() {
   }
   return out;
 }
-const sheet = (file, srgb) => { const t = new THREE.Texture(); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; bitmap(file, false).then(b => { t.image = b; if (b.close) t.onUpdate = () => { b.close(); t.onUpdate = null; }; t.needsUpdate = true; }).catch(() => {}); return t; };
+const sheet = (file, srgb) => { const t = new THREE.Texture(); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; bitmap(file, false).then(b => { t.image = b; uploadOnce(t); t.needsUpdate = true; }).catch(() => {}); return t; };
 function material() {
   const m = new THREE.MeshStandardMaterial({ map: sheet('clutter.webp', true), normalMap: sheet('clutter-n.webp'), normalScale: new THREE.Vector2(.9, -.9), vertexColors: true, alphaTest: .45, side: THREE.DoubleSide });
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=1.1;\n#include <color_fragment>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=texture2D(normalMap,vNormalMapUv).b;').replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('#if defined( USE_PACKED_NORMALMAP )', '#if 1')); }; return m;

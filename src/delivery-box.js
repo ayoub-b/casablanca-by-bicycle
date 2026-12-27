@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 import * as THREE from 'three';
 import {Shape,paint} from './kit.js';
 
@@ -33,7 +34,7 @@ export function deliveryBox() {
   ctx.fillStyle='#003e42'; ctx.textAlign='center';
   ctx.font='900 100px sans-serif'; ctx.fillText('دابا',128,112,210);
   ctx.font='italic 900 39px sans-serif'; ctx.fillText('» DABA',125,174,215);
-  const map=new THREE.CanvasTexture(canvas);
+  const map=uploadOnce(new THREE.CanvasTexture(canvas));
   map.colorSpace=THREE.SRGBColorSpace;
   return [g,paint({map,roughness:.72})];
 }

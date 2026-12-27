@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // Hand-lettered specials at the street counters. One small atlas, one
 // instanced draw. No per-shop canvases, raycasts or extra light sources.
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ function menuMap(){
     g.font='bold 47px Alexandria';g.fillText(price,128,244,187);
     g.restore();
   }
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  const map=uploadOnce(new THREE.CanvasTexture(c));map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   return map;
 }
 
@@ -85,7 +86,7 @@ export function hangingSigns(scene,stores,night,raised){
     g.fillText(fr,128,191,202);
     g.restore();
   });
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const map=uploadOnce(new THREE.CanvasTexture(c));map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=4;
   const m=new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffe6c6,
     metalness:.16,roughness:.36,vertexColors:true});

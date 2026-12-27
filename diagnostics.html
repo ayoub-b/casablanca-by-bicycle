@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ride diagnostics · Casablanca by bicycle</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#fbfaf6;color:#14253b;font:1rem/1.55 system-ui,sans-serif}
+  main{max-width:48rem;margin:auto;padding:clamp(16px,5vw,48px)}
+  a{color:#0f4c97}h1{font-size:clamp(1.7rem,6vw,2.4rem);line-height:1.2;color:#0a3269}
+  button{font:inherit;font-weight:600;background:#0f4c97;color:white;padding:.7rem 1rem;border:none;border-radius:10px;cursor:pointer;margin:0 6px 6px 0}
+  button:disabled{opacity:.55;cursor:default}#clear{color:#0a3269;background:#e1ebf6}
+  details{margin:1rem 0}summary{cursor:pointer;font-weight:600}pre{font:14px/1.5 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+  #status{border-inline-start:4px solid #0f4c97;padding:12px 16px;background:#edf3f9}
+</style>
+<main>
+  <a href="./">Casablanca by bicycle</a>
+  <h1>Ride diagnostics</h1>
+  <p>This page reads the last saved samples without starting the 3D city. Records stay in this browser. In a private tab, save the report before closing the session.</p>
+  <p id="status" role="status">Reading this browser’s records…</p>
+  <button id="save" disabled>Save report</button>
+  <button id="clear" disabled>Clear diagnostics</button>
+  <details><summary>Inspect local records</summary><pre></pre></details>
+  <p>An unfinished session can mean a closed tab, a second ride or a browser interruption. Only the browser or operating system can confirm a process termination.</p>
+</main>
+<script type="module">
+  import { localReport, clearReport, downloadReport } from './src/diagnostics.js';
+  const save=document.querySelector('#save'),clear=document.querySelector('#clear');
+  function refresh(){
+    const report=localReport(), rows=[];
+    for(const [key,r] of Object.entries(report)){
+      if(key==='previous' && r?.started===report.current?.started)continue;
+      if(r)rows.push((key==='current'?'Latest session':'Saved incident')+' · '+r.state+' · '+new Date(r.at).toLocaleString());
+    }
+    document.querySelector('#status').textContent=rows.join(' / ') || 'No ride records found in this browser session.';
+    document.querySelector('pre').textContent=JSON.stringify(report,null,2);
+    save.disabled=clear.disabled=!rows.length;
+    save.onclick=()=>downloadReport(report);
+  }
+  clear.onclick=()=>{clearReport();refresh()};
+  refresh();
+</script>
+</html>

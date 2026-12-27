@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // Street-facing details drawn from the three photo references in README.
 // The fronts face local -Z. Positive X runs to the viewer's left.
 import * as THREE from 'three';
@@ -344,7 +345,7 @@ function marketSigns(parent) {
   g.font='96px Lalezar';g.fillStyle='#fff0c1';
   g.fillText('خضر وفواكه',513,329,900);
   g.font='bold 57px Alexandria';g.fillText('FRUITS   &   LÉGUMES',513,436,935);
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  const map=uploadOnce(new THREE.CanvasTexture(c));map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const pos=[],uv=[],geo=new THREE.BufferGeometry();
   const prices=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map,roughness:.79,
     emissiveMap:map,emissive:'#ffedc5',emissiveIntensity:.23}));

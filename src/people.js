@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js'
 import {bakeSoles} from './contact.js'
 // People: real bodies (MakeHuman, CC0) with skin weights and a baked walking cycle.
 import * as THREE from 'three'
@@ -31,7 +32,7 @@ async function portraitMap(group) {
   t.colorSpace=THREE.SRGBColorSpace
   t.flipY=false
   t.needsUpdate=true
-  return t
+  return uploadOnce(t)
 }
 // Blender bakes additional skeletons against the same weighted vertices.
 // Read the compact animation bank once. Keep the primary bodies usable
@@ -85,7 +86,7 @@ export const clothGLSL = (c, phase, amount = '1.') => `{int ci=int(aRef),cc=ci%1
   vec3 cd=mix(texelFetch(tCloth,ivec2(cc,c0*${c.rows * 2}+cr),0).xyz,texelFetch(tCloth,ivec2(cc,c1*${c.rows * 2}+cr),0).xyz,ck),cn=mix(texelFetch(tCloth,ivec2(cc,c0*${c.rows * 2}+${c.rows}+cr),0).xyz,texelFetch(tCloth,ivec2(cc,c1*${c.rows * 2}+${c.rows}+cr),0).xyz,ck);
   strayed=(cd*255.-128.)*uLim*(${amount});facing=normalize(cn*255.-128.);}`
 export async function loadPerson(name) {
-  const [{buf,projection,atlas,extras,variant,cloth}, map] = await Promise.all([body(name), bitmap('people/' + name + '.webp', false).then(b => { const t = new THREE.Texture(b); t.needsUpdate = true; if (b.close) t.onUpdate = () => { b.close(); t.onUpdate = null }; return t })])
+  const [{buf,projection,atlas,extras,variant,cloth}, map] = await Promise.all([body(name), bitmap('people/' + name + '.webp', false).then(b => { const t = new THREE.Texture(b); t.needsUpdate = true; return uploadOnce(t) })])
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4
   const [head,A]=unpack(buf)
   // the fourth number of each position is how much the person's own cloth colour shows

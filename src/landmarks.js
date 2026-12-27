@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 import { frontages } from './frontages.js';
 // The places people come to see, modelled by hand on their real footprints. Sizes in metres; angles follow the mapped outlines.
 import * as THREE from 'three';
@@ -13,7 +14,7 @@ const D = Math.PI / 180;
 /** Painted tiles and carved stone, drawn once on a canvas. */
 function tex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const t = uploadOnce(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 function star(g, x, y, r, n = 8, k = .54) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI - Math.PI / 2, q = i % 2 ? r * k : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
 /** Weathered render over a plain material: picture, grain and rain marks taken from the place in the world. */

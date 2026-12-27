@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // The glass vestibules use the city's existing shop atlas. Offsetting
 // the shelves, clerestory, door pulls and overhead signs gives motion
 // parallax when passing under the canopy.
@@ -52,7 +53,7 @@ function placard(text,w,h){
   g.fillStyle=blue;g.fillRect(0,0,768,112);
   g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';
   g.font='bold 76px Alexandria, sans-serif';g.fillText(text,384,57,694);
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const map=uploadOnce(new THREE.CanvasTexture(c));map.colorSpace=THREE.SRGBColorSpace;
   const board=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
     new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.4}));
   board.renderOrder=10;

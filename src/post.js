@@ -148,8 +148,14 @@ export class Post {
     this.taa=this.accumulate && w*h<=(this.lean?2350000:4200000);
     this.main.setSize(w,h);
     for(const rt of this.history)rt.setSize(this.taa?w:2,this.taa?h:2);
-    for(const rt of this.ao)rt.setSize(Math.ceil(w/2),Math.ceil(h/2));
-    this.mip.forEach((levels,i)=>levels.forEach(t=>t.setSize(Math.max(2,w>>(i+1)),Math.max(2,h>>(i+1)))));
+    for(const rt of this.ao)rt.setSize(this.contact?Math.ceil(w/2):2,this.contact?Math.ceil(h/2):2);
+    // Return unused attachments after a quality change, including the
+    // last upsample target (the deepest level has no upsample pass).
+    const n=this.glow?(this.full?this.mip.length:3):0;
+    this.mip.forEach((levels,i)=>levels.forEach((t,j)=>{
+      if(i+j>=n)t.setSize(2,2);
+      else t.setSize(Math.max(2,w>>(i+1)),Math.max(2,h>>(i+1)));
+    }));
   }
   render(scene,cam,sky,life){
     this.fit();
@@ -239,8 +245,17 @@ export class Probe {
     if (this.rest-- > 0) return;
     if (this.side < 0) { if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) < 18 && Math.abs(hour - this.at[2]) < .12) return; this.at = [x, z, hour]; this.cam.position.set(x, 1.5, z); this.cam.updateMatrixWorld(true); if (this.cam.coordinateSystem !== this.r.coordinateSystem) { this.cam.coordinateSystem = this.r.coordinateSystem; this.cam.updateCoordinateSystem(); this.cam.updateMatrixWorld(true); } this.side = 0; }
     const r = this.r; this.rest = this.pause ?? 2; r.setRenderTarget(this.one); r.render(this.scene, this.cam.children[this.side]); r.setRenderTarget(this.rt, this.side); quad.material = this.calm; r.render(qs, qcam); r.setRenderTarget(null); // one glint thousands of times brighter than white would set every car alight
-    if (++this.side < 6) return; this.side = -1; const old = this.env; this.env = this.pm.fromCubemap(this.rt.texture); for (const m of this.users) m.envMap = this.env.texture;
+    if (++this.side < 6) return;
+    this.side=-1;
+    // The PMREM input and output are distinct. Reuse the filtered
+    // destination for every 18 m refresh instead of allocating another.
+    if(this.env && this.faceSize!==this.rt.width){
+      this.env.dispose();
+      this.env=null;
+    }
+    this.faceSize=this.rt.width;
+    this.env=this.pm.fromCubemap(this.rt.texture,this.env);
+    for(const m of this.users)m.envMap=this.env.texture;
     if(this.reflectRoad)for(const m of this.ground)m.envMap=this.env.texture;
-    old?.dispose();
   }
 }

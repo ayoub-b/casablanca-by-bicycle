@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // Close street details for the apartment elevations. The vertical rhythms
 // and rails follow the actual window and balcony layout in buildings.js.
 import * as THREE from 'three';
@@ -105,7 +106,7 @@ export function blankets(scene,rows,seconds){
     g.fillStyle='#403039';g.fillRect(0,v,384,4);
     g.fillRect(v*4/3,0,4,288);
   }
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const map=uploadOnce(new THREE.CanvasTexture(c));map.colorSpace=THREE.SRGBColorSpace;
   const mesh=new THREE.PlaneGeometry(1,1,15,12);
   const p=mesh.attributes.position;
   for(let j=0;j<=12;j++)for(let i=0;i<=15;i++){

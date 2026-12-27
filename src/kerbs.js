@@ -31,7 +31,12 @@ export class Kerbs {
     const t = performance.now(), m = this.mesh, M = m.instanceMatrix.array, C = m.instanceColor.array, R = REACH * Math.min(1.3, Scatter.reach), seen = this.seen, sx = Math.sin(yaw ?? 0), sz = -Math.cos(yaw ?? 0); let n = 0; this.more = false; seen.clear();
     this.city.streets.near(x, z, R, ([e]) => {
       if (seen.has(e)) return; seen.add(e); if (e.kind > 4 || e.w < 4.6 || !(e.side > .6) || !this.city.main[e.a]) return;
-      let d = this.done.get(e); if (!d) { if (!force && performance.now() - t > 2) { this.more = true; return; } this.done.set(e, d = this.lay(e)); }
+      let d = this.done.get(e);
+      if (!d) {
+        if (!force && performance.now() - t > 2) { this.more = true; return; }
+        if(this.done.size>=512)this.done.delete(this.done.keys().next().value);
+        this.done.set(e, d = this.lay(e));
+      }
       for (let i = 0; i < d.length && n < CAP; i += 5) { const X = d[i] - x, Z = d[i + 1] - z, q = X * X + Z * Z; if (q > R * R || yaw !== null && q > 36 && X * sx + Z * sz < Math.sqrt(q) * Math.cos(Math.min(3, half + .35))) continue; place(M, n, d[i], 0, d[i + 1], d[i + 2], 1, 1, d[i + 3]); const c = d[i + 4] ? d[i + 4] > 1 ? RED : PALE : STONE; C[n * 3] = c.r; C[n * 3 + 1] = c.g; C[n * 3 + 2] = c.b; n++; }
     });
     m.count = n; m.visible = n > 0; for (const [a, k] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } return true;

@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 import {threshold,thresholds,windowLight} from './thresholds.js';
 // 12,500 buildings. The walls are plain rectangles; the windows, shutters, shopfronts and balconies are worked out per pixel from the size of each wall.
 // Balconies and awnings close to the rider are real shapes, placed by the same rules (see bays() and the shader).
@@ -43,7 +44,7 @@ function signs() {
   SIGNS.concat(names).forEach((entry, i) => { if (!entry) return; const [fr, ar, bg, fg]=entry; const x = i % 4 * 512, y = (i >> 2) * 128, kind = i >> 2; g.save(); g.beginPath(); g.rect(x, y, 512, 128); g.clip(); g.fillStyle = bg; g.fillRect(x, y, 512, 128); const q = g.createLinearGradient(0, y, 0, y + 128); q.addColorStop(0, 'rgba(255,255,255,.14)'); q.addColorStop(1, 'rgba(0,0,0,.20)'); g.fillStyle = q; g.fillRect(x, y, 512, 128); g.strokeStyle = fg; g.globalAlpha = .5; g.lineWidth = 3; g.strokeRect(x + 9, y + 9, 494, 110); g.globalAlpha = 1; g.fillStyle = fg;
     const cross = kind === 2 && i % 4 !== 2, w = cross ? 390 : 470, cx = x + (cross ? 296 : 256); if (cross) { g.fillRect(x + 48, y + 34, 22, 62); g.fillRect(x + 28, y + 54, 62, 22); } g.font = (i % 3 ? '700' : '800') + ' 42px Alexandria,Arial'; g.fillText(fr, cx, y + 90, w); g.font = (i % 2 ? '700 46px Alexandria' : '52px Lalezar') + ',Arial'; g.direction = 'rtl'; g.fillText(ar, cx, y + 42, w);
     g.globalAlpha = .10; g.fillStyle = '#3a2c1c'; for (let k = 0; k < 26; k++) g.fillRect(x + (k * 197 + i * 61) % 512, y, 2 + k % 7, 20 + (k * 53) % 108); g.restore(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = uploadOnce(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 const FRAG = `

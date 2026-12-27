@@ -1,3 +1,5 @@
+import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
+import { showRecovery } from './recovery.js';
 import { pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
@@ -135,7 +137,7 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; },
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
@@ -149,15 +151,9 @@ const act = {
   link(o) { if(o.slug)return `${location.origin}${location.pathname}?place=${o.slug}`; const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
   share(o, done) { const u = act.link(o); if (navigator.share && matchMedia('(pointer:coarse)').matches) navigator.share({ url: u, title: placeName(o) || T().city }).then(() => 0, e => { if (e.name !== 'AbortError') copy(); }); else copy(); function copy() { (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => done(true), () => done(false)); } }, close() { ui.close(); open = false; if (mode === 'title') return; canvas.focus(); keep(); },
   exportPerf() {
-    const report = { ...window.ride.perf(), quality:set.quality, touch:PHONE,
-      width:G.renderer.domElement.width, height:G.renderer.domElement.height,
-      vibrationAPI:typeof navigator.vibrate === 'function', gamepadRumble:!!feedback.pad };
-    const blob = new Blob([JSON.stringify(report,null,2)], {type:'application/json'});
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'casablanca-performance.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href),30000);
+    downloadReport({ ...window.ride?.perf(), quality:set.quality, touch:PHONE,
+      width:canvas.width, height:canvas.height, diagnostics:log.report(),
+      vibrationAPI:typeof navigator.vibrate === 'function', gamepadRumble:!!feedback.pad });
   },
   coastRide() { act.close(); startCoast(); },
   coastFollow() { act.close(); if(target?.path)auto=!auto; },
@@ -401,10 +397,10 @@ const toStart = () => putBike(-1082, -1212, Math.atan2(-104, 228));
 // ---- input -----------------------------------------------------------------
 const down = new Set();
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (open) act.close(); else if (mode !== 'title' && G) act.menu(); return; } if (open || mode === 'title' || !G) return; if (/^(Arrow|Space)/.test(e.code)) { if (e.code === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); } down.add(e.code); down.add('k:' + e.key.toLowerCase()); if (e.repeat) return;
+  if (broken || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (open) act.close(); else if (mode !== 'title' && G) act.menu(); return; } if (open || mode === 'title' || !G) return; if (/^(Arrow|Space)/.test(e.code)) { if (e.code === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); } down.add(e.code); down.add('k:' + e.key.toLowerCase()); if (e.repeat) return;
   const k = e.key.toLowerCase(); if (e.code === 'Space') act.bell(); else if (k === 'e') act.stop(); else if (k === 'm') act.map(); else if (k === 'f' || e.key === '/') { e.preventDefault(); act.find(true); } else if (k === 'c') act.set('cam', set.cam === 'first' ? 'third' : 'first'); else if (k === 'p') act.photo(); else if (k === 'g' && route && !run) auto = !auto; else if (k === 'r') act.set('radio', (set.radio + 1) % STATIONS.length);
 });
-addEventListener('keyup', e => { down.delete(e.code); down.delete('k:' + e.key.toLowerCase()); }); addEventListener('blur', () => { act.release(); if (run && !open) act.menu(); });
+addEventListener('keyup', e => { down.delete(e.code); down.delete('k:' + e.key.toLowerCase()); }); addEventListener('blur', () => { act.release(); if (!broken && run && !open) act.menu(); });
 const gaze = { yaw: 0, up: 0, id: null, x: 0, y: 0, hold: 0 };
 // the mouse looks around; a finger on the picture does so only if the rider asked for it in the menu, and never by a mere tap
 canvas.addEventListener('pointerdown', e => { if (mode === 'title') return; if (e.pointerType === 'touch') { ui.fingers(); if (!set.look) return; } if (gaze.id === null) { Object.assign(gaze, { id: e.pointerId, x: e.clientX, y: e.clientY, far: e.pointerType !== 'touch' }); canvas.setPointerCapture(e.pointerId); } });
@@ -434,14 +430,15 @@ const auto0 = () => THRIFT ? 2 - THRIFT : PHONE ? 2 : 4;
 function quality() { const q = set.quality; stepAt = q === 'low' ? 1 : q === 'high' ? 6 : auto0(); useStep(); }
 function useStep() { [level, ratio] = STEPS[stepAt]; apply(); }
 function apply() {
+  if(broken)return;
   G.probe.wetRoads(G.sky.env.texture,level>0 && set.rain);
-  G.drops.density(level); const { renderer, sky, post, scatters, life } = G; renderer.setPixelRatio(pixelRatio(ratio)); const px = [1024, 1024, 2048, 4096][level]; const radius = [60,85,85,120][level]; if (px !== G.px || sky.r!==radius) { G.px = px; sky.shadowSize(px,radius); renderer.shadowMap.needsUpdate = true; } post.quality(level,THRIFT); { const O = post.mOut, on = level > 0 && !calm; const compact=level===1, key = (compact?4:0) + (on ? 2 : 0) + (level ? 1 : 0); if (O.key !== key) { O.key = key; O.defines = { ...(compact?{COMPACT:''}:{}), ...(on ? { BLUR: '' } : {}), ...(level ? { SHARP: '' } : {}) }; O.needsUpdate = true; } } post.glow = level > 0; for (const [o, need] of G.casts) o.castShadow = level >= need;
+  G.drops.density(level); const { renderer, sky, post, scatters, life } = G; const px = [1024, 1024, 2048, 4096][level]; const radius = [60,85,85,120][level]; if (px !== G.px || sky.r!==radius) { G.px = px; sky.shadowSize(px,radius); renderer.shadowMap.needsUpdate = true; } post.quality(level,THRIFT); { const O = post.mOut, on = level > 0 && !calm; const compact=level===1, key = (compact?4:0) + (on ? 2 : 0) + (level ? 1 : 0); if (O.key !== key) { O.key = key; O.defines = { ...(compact?{COMPACT:''}:{}), ...(on ? { BLUR: '' } : {}), ...(level ? { SHARP: '' } : {}) }; O.needsUpdate = true; } } post.glow = level > 0; for (const [o, need] of G.casts) o.castShadow = level >= need;
   const k = level === 1 && ratio > 1.4 ? .8 : [.4, .6, 1, 1.25][level]; life.near = (PHONE ? 28 : 33) * k; life.fine = k; if (k !== Scatter.reach) { Scatter.reach = k; tidy[0] = 1e9; // Initial warm-up is off the clock. In play, keep the old meshes until
     // the regular rolling update reaches them, even on a stationary camera.
     if (!window.ride) {
       const f = G.cam.position, yaw = gazeAt();
       for (const s of scatters) s.update(f.x, f.z, true, yaw, G.half);
-    } } fit(); times.length = 0; ignore = Math.max(ignore, .6);
+    } } fit(); if(window.ride)log.sample('quality'); times.length = 0; ignore = Math.max(ignore, .6);
 }
 /** Check median and 95th percentile over each forty-frame window. A step up that turns out too heavy is taken back and not tried again for a while;
     a step down that gains nothing means the device itself holds the pace (a battery saver, a 30 Hz screen), so the better picture returns. */
@@ -453,6 +450,9 @@ function pixelRatio(max) {
 const seen = i => STEPS[i][0] * 10 + pixelRatio(STEPS[i][1]), other = d => { let i = stepAt + d; while (i >= 0 && i < STEPS.length && seen(i) === seen(stepAt)) i += d; return i >= 0 && i < STEPS.length - PHONE && (d < 0 || seen(i) > seen(stepAt)) ? i : -1; };
 function adapt(ms) {
   if (set.quality !== 'auto' || document.hidden) return;
+  // Judge upgrades from riding frames, never the light title scene or
+  // a half-loaded district. Keep the existing maximum pixel density.
+  if(PHONE && (mode==='title'||loadMore))calmFor=0;
   if (ms >= 240 && stepAt > 0) {
     if (++slow >= 3) {
       stepAt = slow = calmFor = 0;
@@ -470,14 +470,35 @@ function adapt(ms) {
   times.length = slow = 0;
   if (down1) { const o = down1; down1 = null; if (beat > 26 && o.m < beat * 1.25 && m > o.m * .9 && m < o.m * 1.15 && o.m > pace) { pace = o.m * 1.2; stepAt = o.at; calmFor = 0; useStep(); return; } }
   if (heavy) { calmFor = 0; let i = other(-1); if (i < 0) return; if (tried) patience = Math.min(120, patience * 3); else down1 = { at: stepAt, m }; tried = false; stepAt = i; if (m > 42 && (i = other(-1)) >= 0) stepAt = i; if (m > 120 && (i = other(-1)) >= 0) stepAt = i; useStep(); }
-  else { if (calmFor > 6 && tried) tried = false; const i = other(1); if (calmFor > patience && i >= 0) { stepAt = i; tried = true; calmFor = 0; useStep(); } }
+  else { if (calmFor > 6 && tried) tried = false; const i = other(1); if (calmFor > patience && i >= 0 && (!PHONE || (!loadMore && mode!=='title'))) { stepAt = i; tried = true; calmFor = 0; useStep(); } }
 }
 let visibility = null, trimming = false; const gd = new THREE.Vector3(), gazeAt = () => { G.cam.getWorldDirection(gd); return Math.atan2(gd.x, -gd.z); };
-function fit() { const { renderer, cam } = G; renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; lens(0); still = 1; } // a new size wipes the picture: draw at once
+// Setting pixel ratio and size separately allocates an intermediate
+// drawing buffer at the old orientation. Change all three in one call.
+let resizeTimer=0;
+function fit() {
+  if(broken || !innerWidth || !innerHeight)return;
+  const {renderer,cam}=G,scale=pixelRatio(ratio);
+  if(renderer.getPixelRatio()!==scale || canvas.width!==Math.floor(innerWidth*scale)
+      || canvas.height!==Math.floor(innerHeight*scale)){
+    // Leave evidence before a costly resize, even if Safari never returns.
+    if(window.ride)log.sample('resize',{requested:[Math.floor(innerWidth*scale),Math.floor(innerHeight*scale)]});
+    renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
+  }
+  cam.aspect=innerWidth/innerHeight;
+  lens(0);still=1;
+}
+function resized() {
+  if(broken)return;
+  clearTimeout(resizeTimer);
+  if(!PHONE){fit();return}
+  // Safari sends a series of intermediate sizes as its toolbar moves.
+  resizeTimer=setTimeout(()=>{fit();ignore=Math.max(ignore,1)},140);
+}
 /** The lens: wide through the rider's own eyes, 35 mm over the shoulder. */
 function lens(z) { const { cam } = G, tall = cam.aspect < 1, own = mode === 'title' || (set.cam === 'first' && !G.bike.impact?.fall) || stops?.seated; cam.fov = (own ? tall ? 82 : 66 : tall ? 62 : 42) + z; cam.updateProjectionMatrix(); G.half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect); G.lens = own + '' + z; }
 /** The sun's shadows are redrawn every other frame, every third on small machines. */
-const paintAll = () => { const { renderer, scene, cam, post, sky } = G; if (--shadowTick < 0) { shadowTick = level ? 1 : 2; renderer.shadowMap.needsUpdate = true; } { const o = post.mOut.uniforms, own = set.cam === 'first' || stops?.seated; o.uShut.value = snap ? 0 : .5; o.uMe.value.set(G.bike.x, own ? 1 : .95, G.bike.z); }
+const paintAll = () => { if(broken)return; const { renderer, scene, cam, post, sky } = G; if (--shadowTick < 0) { shadowTick = level ? 1 : 2; renderer.shadowMap.needsUpdate = true; } { const o = post.mOut.uniforms, own = set.cam === 'first' || stops?.seated; o.uShut.value = snap ? 0 : .5; o.uMe.value.set(G.bike.x, own ? 1 : .95, G.bike.z); }
   G.ground.mirror.render(renderer,scene,cam,level>0 && set.rain && mode!=='title');
   post.render(scene, cam, sky, G.life); };
 const lights = () => { G.props.light(); G.marks.update(); };
@@ -541,14 +562,17 @@ function camera(dt, now) {
 
 let still = 0, hearTick = 0, under = 'asphalt'; let last = 0, slowTick = 0, name = null, coast = 999;
 function frame(now) {
+  if(broken)return;
   requestAnimationFrame(frame); const raw = Math.min(1, (now - last) / 1000); last = now; const dt = Math.min(.05, raw); sampleRide(now, !document.hidden && !open && mode !== 'title'); if (document.hidden) return;
   if (raw > .05 && !open && mode !== 'title') {
     const half = Math.min(.05, raw / 2);
     step(half, now - half * 1000, true);
     step(half, now);
   } else step(dt, now); if (open && mode !== 'title') { if (still) { still = 0; ignore = 1; paintAll(); } return; } adapt(raw * 1000); paintAll(); if (loadMore && !loadMore()) loadMore = null;
+  log.tick(now);
 }
 function step(dt, now, catchUp = false) {
+  if(broken)return;
   const { bike: b, sky, life, cam } = G, live = mode !== 'title' && !open; rung = Math.max(0, rung - dt);
   if (open && mode !== 'title') {
     const menu = !!connectedPad()?.buttons[9]?.pressed;
@@ -645,14 +669,106 @@ async function b0(wait) {
   for (const [o] of back) o.visible = true; mode = 'ride'; paintAll(); mode = 'title'; if (level > 1) for (let i = 0; i < 6; i++) { probe.rest = 0; probe.update(bike.x, bike.z, sky.hour); }
   for (const [o, vis, cull, n, g, q] of back) { o.visible = vis; o.frustumCulled = cull; if (o.isInstancedMesh) o.count = n; g.setDrawRange(0, q); } bike.group.visible = v;
 }
-let broken = 0; // the graphics card gave up on us
+let broken=false, stage=0;
+function snapshot() {
+  const renderer=G?.renderer, info=renderer?.info, b=G?.bike;
+  return {
+    stage,mode,menu:open,hidden:document.hidden,phone:PHONE,thrift:THRIFT,
+    quality:set.quality,stepAt,level,pixelRatio:renderer?.getPixelRatio(),
+    viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],
+    vehicle:set.vehicle,rain:set.rain,hour:Math.round(hour*10)/10,
+    // Coarse cell in the virtual city, never browser geolocation.
+    cell200m:b && mode!=='title' ? [Math.floor(b.x/200),Math.floor(b.z/200)] : undefined,
+    frames:stats.n,worstMs:stats.worst,over50:stats.hitches,
+    ...info?.memory,programs:info?.programs?.length,...G?.post.calls,
+    taa:G?.post.taa,shadowSize:G?.px,probeSize:G?.probe.rt.width,
+    stream:loadMore?.pending?.(),people:G?.life.cast.length,
+    mapPixels:G?.maps.sheet ? G.maps.sheet.width*G.maps.sheet.height : 0,
+    roofTiles:G?.city.roofs?.size || 0,
+    pcmBytes:audio.street?.pcmBytes || 0,jsHeapBytes:performance.memory?.usedJSHeapSize
+  };
+}
+const log=new RideLog(clientInfo(),snapshot);
+function graphicsInterrupted(event) {
+  if(broken)return;
+  broken=true;
+  const message=event.statusMessage || '';
+  const hint=/out of memory|allocation failed/i.test(message)?'allocation':
+    /reset/i.test(message)?'reset':undefined;
+  log.stop(event.type,{hint});
+  clearTimeout(resizeTimer);
+  if(window.ride){keep();left();}
+  loadMore?.cancel?.();
+  loadMore=null;
+  act.release();
+  audio.c?.suspend().catch(()=>{});
+  showRecovery(set.lang,act.exportPerf,()=>location.reload());
+}
+canvas.addEventListener('webglcontextcreationerror',graphicsInterrupted);
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  graphicsInterrupted(event);
+});
+// A lost context can be restored by WebKit at any time. No timer or
+// restoration handler may navigate away from the report.
+let nextError=0;
+function noteError(kind,error,source,line){
+  if(performance.now()<nextError)return;
+  nextError=performance.now()+1000;
+  log.fault(kind,faultInfo(error,source,line));
+}
+addEventListener('error',e=>noteError('error',e.error,e.filename,e.lineno));
+addEventListener('unhandledrejection',e=>noteError('unhandledrejection',e.reason));
+let leaving=false;
+addEventListener('pagehide',()=>{
+  if(broken)return;
+  leaving=true;
+  left();
+  if(window.ride)keep();
+  log.state('left');
+});
+addEventListener('pageshow',e=>{
+  leaving=false;
+  if(e.persisted && !broken)log.state(window.ride?'active':'loading');
+});
+document.addEventListener('visibilitychange',()=>{
+  if(broken || leaving)return;
+  if(document.hidden){
+    stats.last=null;
+    act.release();
+    if(window.ride && mode!=='title')keep();
+    audio.c?.suspend().catch(()=>{});
+    log.state('background');
+  } else {
+    audio.c?.resume().catch(()=>{});
+    log.state(window.ride?'active':'loading');
+  }
+});
 async function boot() {
-  if (falls > 2) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; } addEventListener('pagehide', () => broken || left()); mark('0%');
+  if (falls > 2) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; }
+  if(log.interrupted){
+    // If Safari already restarted an unfinished ride, let the rider save
+    // the evidence before allocating the 3D scene a second time.
+    await new Promise(resolve=>showRecovery(set.lang,act.exportPerf,resolve,true));
+  }
+  log.sample('boot'); mark('0%');
   const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
   const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
   const ways = grab('data/walks.json').then(r => r.json()); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
-  const wait = f => { ui.progress(f); mark(Math.round(f * 1000) / 10 + '%'); return new Promise(r => setTimeout(r, 20)); }; await wait(.45); const city = new City(JSON.parse(await new Blob(parts).text())); city.walks = new Walks(await ways); await wait(.55);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.enabled = THRIFT < 2; renderer.shadowMap.autoUpdate = false; const anew = () => { if (!broken) return; broken = 2; if (G) keep(); location.reload(); }; canvas.addEventListener('webglcontextlost', () => { broken = 1; setTimeout(anew, 4000); }); canvas.addEventListener('webglcontextrestored', anew);
+  const wait = async f => {
+    if(broken)throw new Error('Graphics interrupted');
+    ui.progress(f);
+    const progress=Math.round(f*1000)/10;
+    if(Math.floor(progress)!==Math.floor(stage)){
+      stage=progress;
+      log.sample('loading');
+    }
+    mark(progress+'%');
+    await new Promise(r=>setTimeout(r,20));
+    if(broken)throw new Error('Graphics interrupted');
+  };
+  await wait(.45); const city = new City(JSON.parse(await new Blob(parts).text())); city.walks = new Walks(await ways); await wait(.55);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.enabled = THRIFT < 2; renderer.shadowMap.autoUpdate = false;
   await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer, await panorama);
   for (const m of PLACES) { const s = city.nearestStreet(m.x, m.z, e => e.kind <= 5 || e.kind === 6); if (s && (city.clearance(m.x, m.z, 1) < 1 || city.inSea(m.x, m.z))) { m.x = s.x; m.z = s.z; } }
   await Promise.all(['700 40px Alexandria', '52px Lalezar'].map(f => document.fonts.load(f, 'Aé مخ'))).catch(() => {});
@@ -664,7 +780,7 @@ async function boot() {
   const [me, ...cast] = await folk, bike = new Bike(scene, city); bike.rider = new Rider(me, bike, await cloth);
   await rest(); detail.hours(hour); const life = new Life(scene, city, sky.time, sky.night, marks, cast, detail.cafes, props.guards, props.carts, undefined, props.benches); life.hour = hour; await rest();
   const road = new RoadDetails(scene, city);
-  city.roofs = null; G = { ground, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
+  city.roofs = null; city.roofLimit=128; G = { ground, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city,bike), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
   if(PHONE) for(const [name,rows] of Object.entries(life.fleet)) {
     if(name!=='bus') carShadow(rows[0],rows[2].geometry);
   }
@@ -707,13 +823,34 @@ async function boot() {
   G.gate.position.y = .065;
   G.gate.visible = false;
   beacon.add(G.gate);
-  quality(); lights(); addEventListener('resize', () => { G.renderer.setPixelRatio(pixelRatio(ratio)); fit(); }); addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) { stats.last = null; act.release(); if (G && mode !== 'title') keep(); audio.c?.suspend(); } else audio.c?.resume(); });
+  quality(); lights(); addEventListener('resize', resized);
   await Promise.all(waiting); await wait(.97);
   // every shader is made now, for the target it will be used on, so that nothing has to be compiled on the road
   toStart(); renderer.setSize(96, 54, false); step(.016, 0); await b0(wait); await wait(.99); fit(); step(.001, 0); shadowTick = 0; paintAll(); ui.job(null);
-  loadMore = stream(THRIFT > 1 ? 0 : level > 1 ? 2 : 1); (async () => { for (const n of ['nadia', 'youssef', 'salma', 'hassan', 'imane', 'driss'].slice(0, [6, 4, 2][THRIFT])) G.life.join(await loadPerson(n)); if (level > 1) { const b = await bitmap('people/rider-big.webp', false); fill(me.map, b); } })().catch(() => 0); { const draw = () => { if (!G.maps.finish(5)) setTimeout(draw, 40); }; setTimeout(draw, 300); }
+  loadMore = stream(THRIFT > 1 ? 0 : level > 1 ? 2 : 1);
+  (async () => {
+    for (const n of ['nadia', 'youssef', 'salma', 'hassan', 'imane', 'driss'].slice(0, [6, 4, 2][THRIFT])) {
+      const person=await loadPerson(n);
+      if(broken)return;
+      G.life.join(person);
+    }
+    if (level > 1) {
+      const b=await bitmap('people/rider-big.webp',false);
+      if(broken){ b.close?.(); return; }
+      fill(me.map,b);
+    }
+  })().catch(() => 0);
+  const draw = () => { if (!broken && !G.maps.finish(5)) setTimeout(draw, 40); };
+  setTimeout(draw, 300);
   if (!document.hidden) { const t = []; for (let i = 0; i < 14; i++) t.push(await Promise.race([new Promise(requestAnimationFrame), new Promise(f => setTimeout(f, 120, 0))])); const d = t.slice(1).map((x, i) => x - t[i]).filter(x => x > 2 && x < 110).sort((a, b) => a - b); if (d.length > 6) beat = d[d.length >> 1]; }
-  mark('100%'); { let more = 20; const t = setInterval(() => { if (!document.hidden && --more < 0) { clearInterval(t); landed(); } }, 1000); } // twenty seconds in, it holds
+  if(broken)return;
+  stage=100;
+  mark('100%');
+  let more=20;
+  const timer=setInterval(()=>{
+    if(broken){clearInterval(timer);return;}
+    if(!document.hidden && --more<0){clearInterval(timer);landed();}
+  },1000);
   {
     const h = location.hash.match(/^#(@.+)/);
     const id = new URLSearchParams(location.search).get('place');
@@ -727,6 +864,13 @@ async function boot() {
   const startupMs = Math.round(performance.now());
   window.ride = {
     perf: () => ({ ...stats.read(), scenes: byScene(), parkToOcean:coastTiming.read(), scenery:{...scenery}, startupMs, stepAt, level, ratio: renderer.getPixelRatio(), pcmBytes: audio.street?.pcmBytes || 0 }),
-    resetPerf: resetTiming, G, act, step, set, play, stops, gaze, state: () => ({ mode, open, target, route, auto, run, reached: reached.size, name, hour, coast }), aim: id => { aim(PLACES.find(p => p.id === id)); auto = true; }, draw: paintAll, info: () => G.post.calls, level: n => { level = n; ratio = 1; set.quality = 'fixed'; apply(); }, busy: () => { if (loadMore && !loadMore()) loadMore = null; return !!loadMore; } }; last = performance.now(); requestAnimationFrame(frame);
+    diagnostics:()=>log.report(), resetPerf: resetTiming, G, act, step, set, play, stops, gaze, state: () => ({ mode, open, target, route, auto, run, reached: reached.size, name, hour, coast }), aim: id => { aim(PLACES.find(p => p.id === id)); auto = true; }, draw: paintAll, info: () => G.post.calls, level: n => { level = n; ratio = 1; set.quality = 'fixed'; apply(); }, busy: () => { if (loadMore && !loadMore()) loadMore = null; return !!loadMore; } };
+  log.state(document.hidden?'background':'active');
+  last = performance.now(); requestAnimationFrame(frame);
 }
-boot().catch(e => { console.error(e); ui.fail(T().loadFail, T().again); });
+boot().catch(e => {
+  if(broken)return;
+  log.stop('load-error',faultInfo(e));
+  console.error(e);
+  ui.fail(T().loadFail, T().again);
+});

@@ -124,7 +124,16 @@ export class City {
     const N = 128, [x0, z0] = this.bounds, u = Math.floor(x - x0), v = Math.floor(z - z0); if (!(u >= 0 && v >= 0 && x < this.bounds[2] && z < this.bounds[3])) return 0; const bi = u >> 7, bj = v >> 7, key = bi * 4096 + bj;
     if (!this.under) { const U = this.under = new Map(); for (const b of this.buildings) { let a = 1e9, c = 1e9, d = -1e9, e = -1e9; const r = b.rings[0]; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); d = Math.max(d, r[i]); c = Math.min(c, r[i + 1]); e = Math.max(e, r[i + 1]); } for (let i = Math.floor(a - x0) >> 7; i <= Math.floor(d - x0) >> 7; i++) for (let j = Math.floor(c - z0) >> 7; j <= Math.floor(e - z0) >> 7; j++) { const k = i * 4096 + j, l = U.get(k); l ? l.push(b) : U.set(k, [b]); } } }
     const L = this.under.get(key); if (!L) return 0; let m = (this.roofs ||= new Map()).get(key);
-    if (!m) { this.roofs.set(key, m = new Uint8Array(N * N)); const X = [], ox = x0 + bi * N, oz = z0 + bj * N;
+    if (!m) {
+      // After city construction the moving rider needs only nearby tiles.
+      // Recycle the oldest storage so a long ride cannot retain the whole map.
+      if(this.roofLimit && this.roofs.size>=this.roofLimit){
+        const first=this.roofs.keys().next().value;
+        m=this.roofs.get(first);
+        this.roofs.delete(first);
+        m.fill(0);
+      }else m=new Uint8Array(N*N);
+      this.roofs.set(key,m); const X = [], ox = x0 + bi * N, oz = z0 + bj * N;
       for (const b of L) { let lo = 1e9, hi = -1e9; const r = b.rings[0]; for (let i = 1; i < r.length; i += 2) { lo = Math.min(lo, r[i]); hi = Math.max(hi, r[i]); } const v = Math.min(255, Math.max(1, b.h * 2)); for (let j = Math.max(0, Math.ceil(lo - oz - .5)); j < Math.min(N, hi - oz - .5); j++) { const y = oz + j + .5; X.length = 0; for (const q of b.rings) for (let i = 0, k = q.length - 2; i < q.length; k = i, i += 2) if (q[i + 1] > y !== q[k + 1] > y) X.push(q[i] + (y - q[i + 1]) / (q[k + 1] - q[i + 1]) * (q[k] - q[i])); X.sort((a, b) => a - b); for (let i = 0; i + 1 < X.length; i += 2) for (let c = Math.max(0, Math.ceil(X[i] - ox - .5)); c < Math.min(N, X[i + 1] - ox - .5); c++) if (m[j * N + c] < v) m[j * N + c] = v; } } }
     return m[(v & 127) * N + (u & 127)] / 2;
   }

@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 import { groceries } from './groceries.js';
 import { sunOnly } from './silhouette.js';
 // The bicycle, its rider, and how they move.
@@ -37,7 +38,7 @@ function fuse(list) {
   let o = 0, i = 0; for (const m of list) { const g = m.geometry, c = g.attributes.position.count; if (g.index) for (const q of g.index.array) ix[i++] = q + o; else for (let q = 0; q < c; q++) ix[i++] = q + o; o += c; } out.setIndex(new THREE.BufferAttribute(ix, 1)); const first = list[0]; first.geometry = out; first.position.set(0, 0, 0); for (const m of list) if (m !== first) m.removeFromParent(); return first;
 }
 /** Wood grain and woven straw, painted once on a small canvas. */
-function grain() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${60 + i % 50},${35 + i % 30},20,${.05 + (i % 7) * .025})`; const y = (i * 37.7) % 128; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + 4 * Math.sin(i), 90, y - 4 * Math.cos(i), 128, y); g.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function grain() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${60 + i % 50},${35 + i % 30},20,${.05 + (i % 7) * .025})`; const y = (i * 37.7) % 128; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + 4 * Math.sin(i), 90, y - 4 * Math.cos(i), 128, y); g.stroke(); } const t = uploadOnce(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
 // The sun map on a phone resolves about a hand's breadth. Give the
 // steering fork and frame their own silhouettes there, keeping the skinned

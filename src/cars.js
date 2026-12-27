@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // Cars, vans, taxis, buses and trams. Car bodies come from Blender; panel gaps, plates and lettering are worked out per pixel,
 // so they stay sharp however close the rider gets. Coaches are filleted boxes with everything drawn per pixel.
 import * as THREE from 'three';
@@ -140,7 +141,7 @@ function prints() {
   g.fillStyle = '#121110'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#e8b51c'; g.fillRect(132, 6, 118, 52); g.font = 'bold 21px Arial,sans-serif'; g.fillText('PETIT TAXI', 66, 22); g.font = '20px Arial,sans-serif'; g.fillText('طاكسي صغير', 66, 45); g.fillStyle = '#121110'; g.font = 'bold 42px Arial,sans-serif'; g.fillText('TAXI', 191, 35);
   g.fillStyle = '#d9a21e'; g.beginPath(); g.arc(288, 32, 30, 0, 7); g.fill(); g.strokeStyle = '#5a1510'; g.lineWidth = 2.5; g.beginPath(); g.arc(288, 32, 25, 0, 7); g.stroke(); g.fillStyle = '#5a1510'; g.font = 'bold 13px Arial,sans-serif'; g.fillText('PETIT', 288, 22); g.fillText('TAXI', 288, 36); g.font = '11px Arial,sans-serif'; g.fillText('الدار البيضاء', 288, 48);
   g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 13; g.lineJoin = 'miter'; g.beginPath(); g.arc(36, 96, 23, .75, 5.53); g.stroke(); for (const x of [70, 196]) { g.beginPath(); g.moveTo(x, 126); g.lineTo(x + 26, 72); g.lineTo(x + 52, 126); g.stroke(); } g.font = 'bold 72px Arial,sans-serif'; g.fillText('S', 160, 99);
-  g.fillStyle = '#0a0a0a'; g.fillRect(256, 64, 256, 64); g.fillStyle = '#fff'; g.font = 'bold 27px "Arial Narrow",Arial,sans-serif'; g.fillText('143', 300, 81); g.font = 'bold 21px Arial,sans-serif'; g.fillText('تشاروك Tacharouk', 420, 81); g.font = 'bold 22px Arial,sans-serif'; g.fillText('T1  SIDI MOUMEN  سيدي مومن', 384, 113); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  g.fillStyle = '#0a0a0a'; g.fillRect(256, 64, 256, 64); g.fillStyle = '#fff'; g.font = 'bold 27px "Arial Narrow",Arial,sans-serif'; g.fillText('143', 300, 81); g.font = 'bold 21px Arial,sans-serif'; g.fillText('تشاروك Tacharouk', 420, 81); g.font = 'bold 22px Arial,sans-serif'; g.fillText('T1  SIDI MOUMEN  سيدي مومن', 384, 113); const t = uploadOnce(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 const HEAD = `flat varying float vCabDoor;varying vec3 vP;varying vec3 vQ;varying float vK;varying vec3 vN;varying vec2 vId;flat varying vec4 vCar;`;

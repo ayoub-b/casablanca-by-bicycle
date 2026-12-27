@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // Two fitted entrances, at the mapped commercial footprints on the south
 // forecourt of Californie Mall and the west face of Marjane Mers Sultan.
 import * as THREE from 'three';
@@ -17,7 +18,7 @@ function sign(){
     g.lineTo(824+Math.cos(a)*r,128+Math.sin(a)*r);
   }
   g.fill();
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  const t=uploadOnce(new THREE.CanvasTexture(c));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
   return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:.42,roughness:.43});
 }
 export function malls(scene,city) {

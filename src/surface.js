@@ -1,3 +1,4 @@
+import {uploadOnce,releaseImage,uploadQueue} from './upload.js';
 // Materials made from pictures: colour with roughness in its alpha, and a normal map. Texture coordinates are in metres.
 import * as THREE from 'three';
 import { grab } from './kit.js';
@@ -7,15 +8,18 @@ const cache = new Map(); export const waiting = [], later = [];
 const at = f => new URL('../assets/' + f, import.meta.url).href, OPT = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /** Decodes a picture away from the main thread. */
 export async function bitmap(file, flip = true) { const r = await grab(at(file)), b = await r.blob(), half = SIDE && !file.startsWith('small/') && !file.startsWith('people/rider') ? { resizeWidth: file==='sky.webp' ? 2048 : file==='daylight.webp' ? 1536 : file.startsWith('people/') ? SIDE * .75 : SIDE, resizeQuality: 'high' } : {}; return createImageBitmap(b, flip ? { ...OPT, ...half } : { ...OPT, ...half, imageOrientation: 'none' }).catch(() => new Promise((y, n) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); const k = half.resizeWidth ? Math.min(1, half.resizeWidth / i.width) : 1; c.width = i.width * k; c.height = i.height * k; const g = c.getContext('2d'); if (flip) { g.translate(0, c.height); g.scale(1, -1); } g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); y(c); }; i.onerror = n; i.src = URL.createObjectURL(b); })); }
-export function fill(t, img) { t.flipY = false; t.dispose(); t.image = img; t.needsUpdate = true; }
+export function fill(t, img) { t.flipY = false; t.dispose(); releaseImage(t.image); t.image = img; uploadOnce(t); t.needsUpdate = true; }
 /** A picture that appears small at once and is replaced by the full one later. */
 export function picture(file, srgb) {
   let t = cache.get(file); if (t) return t; t = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.twins = []; cache.set(file, t);
-  const set = q => { for (const c of [t, ...t.twins]) { c.dispose(); c.flipY = false; } t.image = q; if (!t.twins.length && q.close) t.onUpdate = () => { q.close(); t.onUpdate = null; }; for (const c of [t, ...t.twins]) c.needsUpdate = true; }; waiting.push(bitmap('small/' + file).then(set)); later.push([file, set]); return t;
+  const set = q => { for (const c of [t, ...t.twins]) { c.dispose(); c.flipY = false; } releaseImage(t.image); t.image = q; if (!t.twins.length) uploadOnce(t); for (const c of [t, ...t.twins]) c.needsUpdate = true; }; waiting.push(bitmap('small/' + file).then(set)); later.push([file, set]); return t;
 }
 /** Fetches the full pictures two at a time and hands them to the card one per call of the returned function. */
 export function stream(max) {
-  const ready = [], q = later.splice(0).filter(l => max > 1 || ORDER(l[0]) < FIRST.length).sort((a, b) => ORDER(a[0]) - ORDER(b[0])); let live = 0; const more = () => { while (live < 2 && q.length) { const [f, set] = q.shift(); live++; bitmap('tex/' + f).then(b => ready.push([set, b])).catch(() => 0).finally(() => { live--; more(); }); } }; if (max > 0) more(); return () => { const r = ready.shift(); if (r) r[0](r[1]); return q.length + live + ready.length; };
+  const pending=later.splice(0);
+  const items=max===0 ? [] : pending.filter(([f])=>max>1 || ORDER(f)<FIRST.length)
+    .sort(([a],[b])=>ORDER(a)-ORDER(b));
+  return uploadQueue(items,file=>bitmap('tex/'+file));
 }
 const FIRST = ['boutiques', 'displays', 'asphalt', 'stalls', 'terrazzo', 'cement', 'plaster', 'peel', 'slabs', 'setts', 'esplanade', 'leaves'], ORDER = f => { const i = FIRST.findIndex(k => f.startsWith(k)); return i < 0 ? FIRST.length : i; };
 /** The same picture with its own repeat. */

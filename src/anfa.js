@@ -1,3 +1,4 @@
+import {uploadOnce} from './upload.js';
 // The tower of Casablanca Finance City, drawn by Morphosis: 25 floors in a sunscreen after Moroccan lattice, cut like a crystal at the foot and at the crown.
 import * as THREE from 'three';
 const H = 121, FOOT = 17, NECK = 93; // where the screen begins and ends
@@ -10,7 +11,7 @@ export function buildAnfa(root, city, night) {
   // panes of dark glass between thin pale bars; some floors stay lit after dark
   const pane = document.createElement('canvas'); pane.width = pane.height = 256; const g2 = pane.getContext('2d'), lit = document.createElement('canvas'); lit.width = lit.height = 256; const g3 = lit.getContext('2d'); g3.fillStyle = '#000'; g3.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const k = (i * 7 + j * 13) % 5; g2.fillStyle = ['#22333c', '#1c2b34', '#293d47', '#1a2830', '#24363f'][k]; g2.fillRect(i * 64, j * 64, 64, 64); g2.fillStyle = '#aeb4b4'; g2.fillRect(i * 64, j * 64, 3, 64); g2.fillRect(i * 64, j * 64, 64, 6); if (k < 2) { g3.fillStyle = k ? '#ffd9a0' : '#ffe9c8'; g3.fillRect(i * 64 + 4, j * 64 + 8, 58, 54); } }
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(.5, .25); return t; };
+  const tex = c => { const t = uploadOnce(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(.5, .25); return t; };
   const glass = new THREE.MeshStandardMaterial({ map: tex(pane), roughness: .12, metalness: .35, envMapIntensity: 1.3, emissiveMap: tex(lit), emissive: '#ffffff', emissiveIntensity: 0 }), metal = new THREE.MeshStandardMaterial({ color: '#e9e7e0', roughness: .45, metalness: .25, side: THREE.DoubleSide });
   const T = [], low = .80, K = .75, top = [H, H - 15, H - 6, H - 19];
   for (let i = 0; i < 4; i++) {

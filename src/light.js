@@ -1,3 +1,4 @@
+import { uploadOnce } from './upload.js';
 import { finishes } from './finish.js';
 import { headlamp } from './headlamp.js';
 // The sky visibility and two diffuse bounces from façades and ground are independent.
@@ -7,10 +8,14 @@ import { bitmap } from './surface.js';
 import { PHONE, THRIFT } from './device.js';
 const W = 2048, H = 2406, CELL = 4, X0 = -5054, Z0 = -2218;
 
+// Three clones shader-library uniforms for each material. The city has
+// just one read-only lighting field, with one sampler and one upload.
+class CityField extends THREE.Texture {
+  clone(){return this}
+}
 function field(image,red=false) {
-  const t=new THREE.Texture(image);
+  const t=uploadOnce(new CityField(image));
   if(red) { t.format=THREE.RedFormat; t.unpackAlignment=1; }
-  t.onUpdate=()=>{ t.image.close?.(); t.onUpdate=null; };
   t.flipY=false;
   t.generateMipmaps=false;
   t.minFilter=t.magFilter=THREE.LinearFilter;
