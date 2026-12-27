@@ -592,6 +592,11 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   all[parts.length+1].follows = true;
   let stock;
   const apron=thresholds(scene,aprons,sky.night,more.uOpen);
+  // trim() keeps house() alive for the entire ride. Its construction
+  // lists would keep every window, dish and awning object alive too.
+  // Scatter has copied these into its packed arrays. Cafes, signs and
+  // stalls still feed gameplay and must remain intact.
+  for(const list of [bal,framed,awn,units,dishes,tanks,aprons])list.length=0;
   all.furnish=()=>{
     streets.furnish(city);
     stock=displays(scene,streets.stores,sky.night,more.uRaise.value);

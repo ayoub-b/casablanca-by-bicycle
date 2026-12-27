@@ -2,7 +2,9 @@ import {WetMirror} from './reflection.js';
 // Everything that lies flat. The city is level, so the layers are painted over each other after everything that stands on them, and leave no depth: they can never flicker, and what a house hides is never shaded.
 import { pools, poolGLSL } from './spray.js';
 import * as THREE from '../vendor/three.module.js';
-import { Flat } from './kit.js';
+import { Flat,Scatter } from './kit.js';
+import { IPHONE } from './device.js';
+import { perimeters } from './perimeters.js';
 import { picture } from './surface.js';
 
 const NOISE = `float gh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -163,7 +165,8 @@ export function buildGround(scene, city, time, dark, wet) {
     }
   }
   // pavement runs up to the walls
-  for (const b of city.buildings) { const p = b.rings[0], v = b.style === 5; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1]) > 3) (v ? L.lawn : L.side).ribbon([p[j], p[j + 1], p[i], p[i + 1]], v ? 11 : 2.4, 0); } // and lawns up to those of the villas
+  const edges=IPHONE ? perimeters(city.buildings) : null;
+  if(!edges)for (const b of city.buildings) { const p = b.rings[0], v = b.style === 5; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1]) > 3) (v ? L.lawn : L.side).ribbon([p[j], p[j + 1], p[i], p[i + 1]], v ? 11 : 2.4, 0); } // and lawns up to those of the villas
   for (const w of city.walls) if (w.gate && w.seed !== undefined) { const p = w.pts, l = Math.hypot(p[2] - p[0], p[3] - p[1]), nx = (p[3] - p[1]) / l, nz = -(p[2] - p[0]) / l, x = (p[0] + p[2]) / 2, z = (p[1] + p[3]) / 2; let d = 1; while (d < 9 && !city.roof(x + nx * d, z + nz * d)) d += .5; L.side.ribbon([x, z, x + nx * d, z + nz * d], l / 2); } // the way from the gate to the house
   for (let n = 0; n < rad.length; n++) { const x = city.nodes[n * 2], z = city.nodes[n * 2 + 1]; L[kin[n] === 6 ? 'foot' : kin[n] === 5 ? 'ped' : kin[n] === 4 ? 'lane' : 'road'].disc(x, z, rad[n]); if (sid[n] > rad[n] + .3 && kin[n] < 5) { L.side.disc(x, z, sid[n]); L.kerb.disc(x, z, rad[n] + .18); } }
   for (const [x, z, X, Z] of city.walks.zebra) { // white bars from kerb to kerb, along the way the cars go
@@ -171,15 +174,20 @@ export function buildGround(scene, city, time, dark, wet) {
   }
   for (const t of city.trams) { L.edge.ribbon(t.pts, 2.0); L.bed.ribbon(t.pts, 1.72); for (const o of [-.75, .75]) { L.slot.ribbon(t.pts, .06 - o, .06 + o); L.rail.ribbon(t.pts, .028 - o, .028 + o); } }
   const steel = new Flat(); for (const t of city.rails) { L.bed.ribbon(t.pts, 1.9); for (const o of [-.75, .75]) steel.ribbon(t.pts, .06 - o, .06 + o); }
-  /* pavements and lawns further off than this lie edge-on to the eye */ put(L.lawn, groundMat('#e8eed8', 'green'), 0, 800); put(L.side, groundMat('#fff8ee', 'paving'), 0, 800); put(L.foot, groundMat('#fff4e4', 'paving'), 0, 800); put(L.ped, groundMat('#fff0dc', 'setts'), 0, 1100); put(L.kerb, groundMat('#ffffff', 'kerb'), 0, 400);
+  /* pavements and lawns further off than this lie edge-on to the eye */
+  if(edges){
+    g.add(edges.lawn.build(groundMat('#e8eed8','green'),next()));
+    g.add(edges.side.build(groundMat('#fff8ee','paving'),order+.1));
+  } else put(L.lawn, groundMat('#e8eed8', 'green'), 0, 800);
+  put(L.side, groundMat('#fff8ee', 'paving'), 0, 800); put(L.foot, groundMat('#fff4e4', 'paving'), 0, 800); put(L.ped, groundMat('#fff0dc', 'setts'), 0, 1100); put(L.kerb, groundMat('#ffffff', 'kerb'), 0, 400);
   put(L.lane, groundMat('#f4ece0', 'setts')); put(L.road, groundMat('#ffffff', 'street')); put(L.line, groundMat('#ffffff', 'line'), 0, 330); put(L.zebra, groundMat('#ffffff', 'line'), 0, 260);
   put(L.edge, groundMat('#c9c8c6', 'kerb')); put(L.bed, groundMat('#d2c6b6', 'bed')); put(L.slot, groundMat('#2c2a29', 'plain')); put(L.rail, groundMat('#c9c9cc', 'plain', { metalness: .9 })); put(steel, groundMat('#c9c9cc', 'plain', { metalness: .9 }));
 
   // a soft dark hem where walls meet the ground
   const hem = new Flat(200);
-  for (const b of city.buildings) { const r = b.rings[0]; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], l = Math.hypot(dx, dz); if (l > 1.2) hem.ribbon([r[j], r[j + 1], r[i], r[i + 1]], 1.7, 0); } }
+  if(!edges)for (const b of city.buildings) { const r = b.rings[0]; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], l = Math.hypot(dx, dz); if (l > 1.2) hem.ribbon([r[j], r[j + 1], r[i], r[i + 1]], 1.7, 0); } }
   const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying float v;\n#include <batching_pars_vertex>\nvoid main(){\n#include <batching_vertex>\nv=position.y;gl_Position=projectionMatrix*modelViewMatrix*batchingMatrix*vec4(position.x,0.,position.z,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.05,.04,.05,.42*v*v);}' });
-  hm.userData.lay = 'edge'; g.add(hem.meshes(hm, 1, .03, false, 300)); const surfaces=new Set();
+  hm.userData.lay = 'edge'; g.add(edges ? edges.hem.build(hm,1,.03,true) : hem.meshes(hm, 1, .03, false, 300)); const surfaces=new Set();
   g.traverse(o=>{
     o.layers.enable(1);
     if(o.material?.userData?.pools)surfaces.add(o.material);
@@ -191,6 +199,7 @@ export function buildGround(scene, city, time, dark, wet) {
   depth.renderOrder=90;
   scene.add(depth);
   return {surfaces,mirror:new WetMirror(g,surfaces),focus(x,z){
+    edges?.focus(x,z,Scatter.reach);
     land.position.x=depth.position.x=200*Math.round(x/200);
     land.position.z=depth.position.z=200*Math.round(z/200);
   }};

@@ -85,6 +85,14 @@ On supported devices the sound section of the menu offers **Off**, **Light** and
 
 Open **Menu → Settings** after riding to see average fps and the 95th and 99th percentile frame times. Samples exclude menus and hidden tabs. The extra rows count uninterrupted riding above 5.4 km/h in daylight, darkness or rain. Use **Save performance report** to download a local JSON summary with frame counts, timings, startup, quality, resolution, decoded audio size and available vibration interfaces. Nothing is transmitted. A detected interface does not verify physical feedback. In a console, `ride.resetPerf()` clears the sample and `ride.perf()` reports startup time, active quality, decoded street audio bytes and frame statistics. Timing is local to the page.
 
+### iPhone memory and recovery
+
+On iPhone the ride draws pavement along buildings, villa lawns and wall shading from nearby pairs of endpoints. Each layer reuses one quad and one fixed instance buffer. The visible section refreshes after 32 m or a change in draw distance. Secondary repeating textures use at most 512 pixels across. The rider keeps the 1024-pixel texture even on High. Auto caps the drawing scale at 1.5 and skips the extra 8 ms frames on 120 Hz displays. iPhones and iPads both cull distant batches before the first full render and compile shaders as needed.
+
+Free rides on iPhone save a local position about every 12 seconds outside crashes and challenges. If Safari restores a recent interrupted session, **Load city with lower memory use** starts with reduced effects for that session, even if the saved preference is High. A restart after a reported graphics loss uses the same lighter settings. Opening [the lighter launch](./?startup=light) directly also works if the browser did not retain the session record.
+
+Run `node scripts/check-perimeters.mjs` to test the moving ground layers. Run `IPHONE=1 node scripts/check-recovery.mjs` to test an interrupted iPhone session with lost session storage and saved High quality. These simulate browser behavior. Physical device testing is needed to measure the iOS termination threshold.
+
 ### Tablet startup
 
 On iPad the opening view loads first and other materials compile when they are first needed. Safari can report a Mac user agent and a fine primary pointer with a trackpad. The ride checks touch capability as well so the tablet keeps its touch controls and mobile rendering budget. The app imports the vendored renderer directly, including on browsers without import maps.

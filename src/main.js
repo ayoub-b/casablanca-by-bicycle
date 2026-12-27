@@ -46,7 +46,7 @@ import { Play } from './play.js';
 import { Stops } from './stops.js';
 import { LORE } from './talk.js';
 import { STATIONS } from './radio.js';
-import { PHONE, IPAD, LIGHT_START, THRIFT, falls, fell, mark, landed, left, retry } from './device.js';
+import { PHONE, IPAD, IPHONE, LIGHT_START, RECOVERING, THRIFT, falls, fell, mark, landed, left, retry } from './device.js';
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, guess = (navigator.language || 'en').slice(0, 2);
@@ -444,14 +444,17 @@ function apply() {
     a step down that gains nothing means the device itself holds the pace (a battery saver, a 30 Hz screen), so the better picture returns. */
 let beat = 16.7; /* the screen's own pace, measured while nothing is drawn */ const tidy = [1e9, 0]; let slow = 0, down1 = null, pace = PHONE ? 34 : 21.5;
 function pixelRatio(max) {
+  // A fast frame says little about Safari's remaining memory. Keep Auto
+  // below the last full-screen target reallocation on high-DPI iPhones.
+  if(IPHONE && set.quality==='auto')max=Math.min(max,1.5);
   const budget = (PHONE ? 1500000 : 3600000) * (set.quality === 'high' ? 1.5 : set.quality === 'low' ? .7 : 1);
   return Math.min(devicePixelRatio || 1, max, Math.sqrt(budget / (innerWidth * innerHeight)));
 }
 const seen = i => STEPS[i][0] * 10 + pixelRatio(STEPS[i][1]), other = d => { let i = stepAt + d; while (i >= 0 && i < STEPS.length && seen(i) === seen(stepAt)) i += d; return i >= 0 && i < STEPS.length - PHONE && (d < 0 || seen(i) > seen(stepAt)) ? i : -1; };
 function adapt(ms) {
-  if (set.quality !== 'auto' || document.hidden) return;
+  if (set.quality !== 'auto' || document.hidden || (IPHONE && THRIFT)) return;
   // Judge upgrades from riding frames, never the light title scene or
-  // a half-loaded district. Keep the existing maximum pixel density.
+  // a half-loaded district.
   if(PHONE && (mode==='title'||loadMore))calmFor=0;
   if (ms >= 240 && stepAt > 0) {
     if (++slow >= 3) {
@@ -472,6 +475,7 @@ function adapt(ms) {
   if (heavy) { calmFor = 0; let i = other(-1); if (i < 0) return; if (tried) patience = Math.min(120, patience * 3); else down1 = { at: stepAt, m }; tried = false; stepAt = i; if (m > 42 && (i = other(-1)) >= 0) stepAt = i; if (m > 120 && (i = other(-1)) >= 0) stepAt = i; useStep(); }
   else { if (calmFor > 6 && tried) tried = false; const i = other(1); if (calmFor > patience && i >= 0 && (!PHONE || (!loadMore && mode!=='title'))) { stepAt = i; tried = true; calmFor = 0; useStep(); } }
 }
+let nextCheckpoint=0;
 let visibility = null, trimming = false; const gd = new THREE.Vector3(), gazeAt = () => { G.cam.getWorldDirection(gd); return Math.atan2(gd.x, -gd.z); };
 // Setting pixel ratio and size separately allocates an intermediate
 // drawing buffer at the old orientation. Change all three in one call.
@@ -563,13 +567,22 @@ function camera(dt, now) {
 let still = 0, hearTick = 0, under = 'asphalt'; let last = 0, slowTick = 0, name = null, coast = 999;
 function frame(now) {
   if(broken)return;
-  requestAnimationFrame(frame); const raw = Math.min(1, (now - last) / 1000); last = now; const dt = Math.min(.05, raw); sampleRide(now, !document.hidden && !open && mode !== 'title'); if (document.hidden) return;
+  requestAnimationFrame(frame);
+  // On ProMotion, avoid submitting a second city render 8 ms after
+  // the previous one. Integrate the full elapsed time on the next frame.
+  if(IPHONE && now-last<12)return;
+  const raw = Math.min(1, (now - last) / 1000); last = now; const dt = Math.min(.05, raw); sampleRide(now, !document.hidden && !open && mode !== 'title'); if (document.hidden) return;
   if (raw > .05 && !open && mode !== 'title') {
     const half = Math.min(.05, raw / 2);
     step(half, now - half * 1000, true);
     step(half, now);
   } else step(dt, now); if (open && mode !== 'title') { if (still) { still = 0; ignore = 1; paintAll(); } return; } adapt(raw * 1000); paintAll(); if (loadMore && !loadMore()) loadMore = null;
   log.tick(now);
+  // An iOS process termination can skip both pagehide and visibilitychange.
+  if(IPHONE && !broken && mode==='ride' && !run && !open && !G.bike.impact && now>=nextCheckpoint){
+    nextCheckpoint=now+12000;
+    keep();
+  }
 }
 function step(dt, now, catchUp = false) {
   if(broken)return;
@@ -619,7 +632,12 @@ function step(dt, now, catchUp = false) {
       visibility={batch:0,item:0};
       if (distance>60) trimming = true;
     }
-    if (visibility) visibility = near(tidy[0],tidy[1],begin+.48,visibility);
+    // All batches start visible. Finish culling before the first iOS
+    // shadow and colour passes so the GPU never gets the whole city.
+    if(visibility){
+      const initial=(IPHONE || IPAD) && !window.ride;
+      visibility=near(tidy[0],tidy[1],initial?Infinity:begin+.48,visibility);
+    }
     if (trimming && performance.now()<begin+1.12)
       trimming = G.trim(b.x,b.z,false,begin+1.12,y);
     let n=0, i=nextUp;
@@ -662,9 +680,9 @@ function step(dt, now, catchUp = false) {
 async function b0(wait) {
   const { scene, cam, renderer, bike, probe, sky, post } = G, back = [], own = new Set([guide, G.spray.mesh]); bike.group.traverse(o => own.add(o)); own.add(G.life.ball);
   // Don't queue the entire city's hidden shader variants before the
-  // first frame on iPad. Three compiles visible materials on demand.
+  // first frame on iOS. Three compiles visible materials on demand.
   // Keep the CPU buffer cleanup for each mesh when it first uploads.
-  if(IPAD || LIGHT_START){
+  if(IPAD || IPHONE || LIGHT_START){
     scene.traverse(o=>{
       if((o.isMesh || o.isPoints || o.isLineSegments) && !own.has(o) && !o.geometry.attributes.aWalk)
         release(o.geometry);
@@ -683,7 +701,7 @@ let broken=false, stage=0, phase='modules';
 function snapshot() {
   const renderer=G?.renderer, info=renderer?.info, b=G?.bike;
   return {
-    stage,phase,mode,menu:open,hidden:document.hidden,phone:PHONE,ipad:IPAD,thrift:THRIFT,
+    stage,phase,mode,menu:open,hidden:document.hidden,phone:PHONE,ipad:IPAD,iphone:IPHONE,thrift:THRIFT,recovering:RECOVERING,
     quality:set.quality,stepAt,level,pixelRatio:renderer?.getPixelRatio(),
     viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],
     vehicle:set.vehicle,rain:set.rain,hour:Math.round(hour*10)/10,
@@ -713,7 +731,12 @@ function graphicsInterrupted(event) {
   loadMore=null;
   act.release();
   audio.c?.suspend().catch(()=>{});
-  showRecovery(set.lang,act.exportPerf,()=>location.reload());
+  showRecovery(set.lang,act.exportPerf,()=>{
+    if(!IPHONE)return location.reload();
+    const url=new URL(location.href);
+    url.searchParams.set('startup','light');
+    location.replace(url);
+  });
 }
 canvas.addEventListener('webglcontextcreationerror',graphicsInterrupted);
 canvas.addEventListener('webglcontextlost',event=>{
@@ -757,10 +780,10 @@ document.addEventListener('visibilitychange',()=>{
 });
 async function boot() {
   if (falls > 2 && !LIGHT_START) { ui.fail(T().tooMuch + ' (' + fell + ')', T().again, retry); return; }
-  if(log.interrupted){
+  if(log.interrupted && !LIGHT_START){
     // If Safari already restarted an unfinished ride, let the rider save
     // the evidence before allocating the 3D scene a second time.
-    await new Promise(resolve=>showRecovery(set.lang,act.exportPerf,resolve,true));
+    await new Promise(resolve=>showRecovery(set.lang,act.exportPerf,resolve,true,RECOVERING));
   }
   if(LIGHT_START){
     const url=new URL(location.href);
@@ -768,7 +791,7 @@ async function boot() {
     try{history.replaceState(history.state,'',url)}catch{}
   }
   phase='streets';
-  log.sample('boot'); mark('0%');
+  log.state('loading'); mark('0%');
   const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
   const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
   const ways = grab('data/walks.json').then(r => r.json()).then(data=>new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
@@ -813,7 +836,7 @@ async function boot() {
   }
   // on small machines only the big shapes throw shadows: not every capital and window grille, nor cars far down the street
   G.casts = []; scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; const g = o.geometry, n = (g.index || g.attributes.position)?.count / 3, all = n * (o.isInstancedMesh ? o.count : 1); if (o.isInstancedMesh && o.count > 3 && n > 200 && all > 20000) G.casts.push([o, all > 60000 && o.count > 100 ? 2 : 1]); }); for (const k in G.life.fleet) G.life.fleet[k].forEach((m, i) => { if (i) G.casts.push([m, i]); });
-  sky.lite = (LIGHT_START || set.quality === 'low' || set.quality === 'auto' && auto0() < 4);
+  sky.lite = (LIGHT_START || (IPHONE && THRIFT>0) || set.quality === 'low' || set.quality === 'auto' && auto0() < 4);
   sky.rain.value = +set.rain; bike.wet = G.drops.visible = set.rain;
   road.material.roughness = set.rain ? .3 : .74;
   sky.setHour(hour, true);
@@ -850,7 +873,7 @@ async function boot() {
   G.gate.position.y = .065;
   G.gate.visible = false;
   beacon.add(G.gate);
-  if(LIGHT_START){stepAt=0;useStep();}else quality();
+  if(LIGHT_START || (IPHONE && THRIFT)){stepAt=auto0();useStep();}else quality();
   lights(); addEventListener('resize', resized);
   phase='textures';
   log.sample(phase);
@@ -865,7 +888,7 @@ async function boot() {
       if(broken)return;
       G.life.join(person);
     }
-    if (level > 1) {
+    if (level > 1 && !IPHONE) {
       const b=await bitmap('people/rider-big.webp',false);
       if(broken){ b.close?.(); return; }
       fill(me.map,b);

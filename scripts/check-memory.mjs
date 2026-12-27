@@ -86,6 +86,29 @@ log.state('active');
 log.state('left');
 assert.equal(start('reload').previous,null,'normal pagehide is not an incident');
 assert.equal(start('reload').interrupted,false);
+// iOS can reconstruct a killed tab as an ordinary navigation. Preserve
+// the incident even if it ended during loading or just before pagehide.
+const iphone=navigation=>new RideLog({iphone:true,navigation},()=>({frames:123}),()=>++now);
+for(const phase of ['loading','active','background']){
+  clearReport();
+  const first=iphone('navigate');
+  first.state(phase);
+  const retry=iphone('navigate');
+  assert.ok(retry.interrupted,'iPhone restore after '+phase);
+  assert.equal(retry.previous.lastState,phase);
+  tab.clear();
+  assert.ok(!iphone('navigate').interrupted,'new tab');
+  assert.ok(iphone('reload').interrupted,'lost session marker on reload');
+  tab.set('casa.active.v1','another-tab');
+  assert.ok(!iphone('reload').interrupted,'unrelated tab');
+  first.state('left');
+  assert.ok(!iphone('reload').interrupted,'normal pagehide');
+}
+const stale=iphone('navigate');
+stale.state('active');
+now+=31*60*1000;
+assert.ok(!iphone('reload').interrupted,'expired record');
+clearReport();
 const details=faultInfo(new TypeError('private search'),'https://example.org/src/main.js?private=1',19);
 assert.deepEqual(details,{name:'TypeError',module:'main.js',line:19});
 Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('unavailable')}});

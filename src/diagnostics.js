@@ -2,7 +2,7 @@
 // may deliver no JS event at all. An unfinished record is evidence of
 // an interruption, never proof that Safari ran out of memory.
 const CURRENT='casa.health.v1', PREVIOUS='casa.incident.v1', TAB='casa.active.v1';
-export const BUILD='tablet-start-2';
+export const BUILD='phone-memory-3';
 const read=(key)=>{
   try{
     const item=JSON.parse(localStorage.getItem(key));
@@ -19,6 +19,7 @@ export function localReport(){
 }
 export function clearReport(){
   try{localStorage.removeItem(CURRENT);localStorage.removeItem(PREVIOUS)}catch{}
+  try{sessionStorage.removeItem(TAB)}catch{}
 }
 export function downloadReport(data){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -30,11 +31,27 @@ export function downloadReport(data){
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
+function unfinished(last,now){
+  return last && ['loading','active','background'].includes(last.state) &&
+    now>=last.at && now-last.at<30*60*1000;
+}
+// WebKit may restore a terminated tab as a navigation, or lose its
+// session storage on reload. A normal pagehide marks the entry 'left'.
+// Never assume that a fresh visit with no matching marker was a crash.
+export function interruptedTab(client,last=read(CURRENT),now=Date.now()){
+  if(!unfinished(last,now))return false;
+  let tab;
+  try{tab=sessionStorage.getItem(TAB)}catch{}
+  const same=tab===String(last.started);
+  if(client.iphone)return same || (!tab && client.navigation==='reload');
+  return same && client.navigation==='reload' && last.state!=='loading';
+}
 export function clientInfo(){
   // Record reported versions, never a full user agent, device identifier,
   // GPS position, URL, speech or user input.
   const agent=navigator.userAgent;
   return {
+    iphone:/iPhone|iPod/.test(agent),
     appleOS:agent.match(/(?:iPhone OS |CPU OS )([\d_]+)/)?.[1]?.replaceAll('_','.'),
     webkit:agent.match(/AppleWebKit\/([\d.]+)/)?.[1],
     browser:agent.match(/(?:CriOS|FxiOS|EdgiOS|Chrome|Firefox|Version)\/[\d.]+/)?.[0],
@@ -57,17 +74,11 @@ export class RideLog {
     const start=now(),last=read(CURRENT);
     this.previous=read(PREVIOUS);
     this.interrupted=false;
-    if(last && ['loading','active','background'].includes(last.state) &&
-        start-last.at<30*60*1000 && start>=last.at){
+    if(unfinished(last,start)){
       // A second tab can also leave this record. Keep a confirmed fault
       // separately so opening another page cannot destroy that evidence.
       const prior={...last,state:'unfinished',lastState:last.state};
-      // Only a reload of this same running tab should pause before
-      // rebuilding the city. Opening a second tab must still work.
-      try{
-        this.interrupted=client.navigation==='reload' && last.state!=='loading' &&
-          sessionStorage.getItem(TAB)===String(last.started);
-      }catch{}
+      this.interrupted=interruptedTab(client,last,start);
       if(this.interrupted || !this.previous || this.previous.state==='unfinished' || start-this.previous.at>86400000){
         this.previous=prior;
         save(PREVIOUS,prior);
@@ -98,7 +109,7 @@ export class RideLog {
     if(this.stopped)return;
     this.current.state=value;
     try{
-      if(value==='active')sessionStorage.setItem(TAB,String(this.current.started));
+      if(value==='active'||value==='loading'||value==='background')sessionStorage.setItem(TAB,String(this.current.started));
       if(value==='left')sessionStorage.removeItem(TAB);
     }catch{}
     this.sample(value);

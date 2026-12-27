@@ -2,7 +2,7 @@ import {uploadOnce,releaseImage,uploadQueue} from './upload.js';
 // Materials made from pictures: colour with roughness in its alpha, and a normal map. Texture coordinates are in metres.
 import * as THREE from '../vendor/three.module.js';
 import { grab } from './kit.js';
-import { PHONE, THRIFT } from './device.js';
+import { PHONE, IPHONE, THRIFT } from './device.js';
 const SIDE = [PHONE ? 1024 : 0, 512, 256][THRIFT]; // phones get pictures of half the size: a quarter of the memory
 const cache = new Map(); export const waiting = [], later = [];
 const at = f => new URL('../assets/' + f, import.meta.url).href, OPT = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
@@ -10,8 +10,13 @@ const at = f => new URL('../assets/' + f, import.meta.url).href, OPT = { imageOr
 export async function bitmap(file, flip = true) {
   const blob=await (await grab(at(file))).blob();
   const resize=SIDE && !file.startsWith('small/') && !file.startsWith('people/rider');
+  // Preserve the rider, faces, signs, storefronts and asphalt at their
+  // existing resolution. Repeated secondary materials take most of the
+  // remaining texture budget, including their complete mip chains.
+  const secondary=IPHONE && file.startsWith('tex/') &&
+    !/^tex\/(?:asphalt_|boutiques\.|displays\.|stalls\.|shops\.|terrazzo\.)/.test(file);
   const width=resize ? file==='sky.webp' ? 2048 : file==='daylight.webp' ? 1536 :
-    file.startsWith('people/') ? SIDE*.75 : SIDE : 0;
+    file.startsWith('people/') ? SIDE*.75 : secondary ? Math.min(SIDE,512) : SIDE : 0;
   if(typeof createImageBitmap==='function'){
     const options={...OPT,imageOrientation:flip?'flipY':'none'};
     if(width)Object.assign(options,{resizeWidth:width,resizeQuality:'high'});
@@ -24,7 +29,19 @@ export async function bitmap(file, flip = true) {
       const result=await Promise.race([decoded,new Promise(resolve=>{
         timer=setTimeout(()=>{expired=true;resolve(null)},12000);
       })]);
-      if(result)return result;
+      if(result){
+        // Some WebKit versions silently ignore the resize option.
+        if(!IPHONE || !width || result.width<=width)return result;
+        const canvas=document.createElement('canvas');
+        canvas.width=width;
+        canvas.height=Math.max(1,Math.round(result.height*width/result.width));
+        try{
+          const ctx=canvas.getContext('2d');
+          if(!ctx)throw new Error('Texture canvas unavailable');
+          ctx.drawImage(result,0,0,canvas.width,canvas.height);
+          return canvas;
+        }finally{releaseImage(result)}
+      }
     }catch{ /* Older WebKit can reject bitmap resizing or orientation. */ }
     finally{clearTimeout(timer)}
   }
@@ -64,7 +81,7 @@ export function stream(max) {
   const pending=later.splice(0);
   const items=max===0 ? [] : pending.filter(([f])=>max>1 || ORDER(f)<FIRST.length)
     .sort(([a],[b])=>ORDER(a)-ORDER(b));
-  return uploadQueue(items,file=>bitmap('tex/'+file));
+  return uploadQueue(items,file=>bitmap('tex/'+file),IPHONE?1:2);
 }
 const FIRST = ['boutiques', 'displays', 'asphalt', 'stalls', 'terrazzo', 'cement', 'plaster', 'peel', 'slabs', 'setts', 'esplanade', 'leaves'], ORDER = f => { const i = FIRST.findIndex(k => f.startsWith(k)); return i < 0 ? FIRST.length : i; };
 /** The same picture with its own repeat. */

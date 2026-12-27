@@ -10,7 +10,12 @@ const unfinished={
   fr:['Balade interrompue','La dernière balade s’est arrêtée sans se fermer normalement. Enregistrez le dernier rapport ou rechargez la ville.', 'Charger la ville'],
   ar:['انقطعت الجولة','توقفت الجولة السابقة بشكل مفاجئ. يمكنك حفظ التقرير الأخير أو تحميل المدينة من جديد.', 'تحميل المدينة']
 };
-export function showRecovery(lang, download, restart, interrupted=false) {
+const lighter={
+  en:'Load city with lower memory use',
+  fr:'Charger la ville en mode allégé',
+  ar:'تحميل المدينة بوضع خفيف'
+};
+export function showRecovery(lang, download, restart, interrupted=false, light=false) {
   const copy=words[lang] || words.en;
   const [title,body,again]=interrupted ? unfinished[lang] || unfinished.en : [copy[0],copy[1],copy[3]];
   const dialog=document.createElement('dialog');
@@ -24,8 +29,9 @@ export function showRecovery(lang, download, restart, interrupted=false) {
   const [report,retry]=dialog.querySelectorAll('button');
   report.textContent=copy[2];
   report.onclick=download;
-  retry.textContent=again;
+  retry.textContent=light ? lighter[lang] || lighter.en : again;
   retry.onclick=()=>{
+    retry.disabled=true;
     if(interrupted){dialog.close?.();dialog.remove();document.getElementById('ui').inert=false;}
     restart();
   };

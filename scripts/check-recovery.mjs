@@ -1,5 +1,6 @@
 // Run from the repository root with Playwright and WebGL 2 support.
 // FAST=1 skips the expensive shader warmup on software GL.
+// IPHONE=1 tests a reload with lost session storage and saved High quality.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -25,11 +26,18 @@ let browser;
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
     args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-  const page=await browser.newPage({viewport:{width:874,height:402},deviceScaleFactor:3,hasTouch:true,isMobile:true});
+  const iphone=!!process.env.IPHONE;
+  const page=await browser.newPage({
+    userAgent:iphone?'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1':undefined,
+    viewport:{width:874,height:402},deviceScaleFactor:3,hasTouch:true,isMobile:true});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message); console.error(e.message)});
   let navigations=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++});
+  // Removing the one-time startup flag with replaceState fires a
+  // same-document navigation. Count only actual document requests.
+  page.on('request',req=>{
+    if(req.isNavigationRequest() && req.frame()===page.mainFrame())navigations++;
+  });
   await page.addInitScript(()=>{
     // Advance the simulation manually so the GPU can stall independently.
     window.requestAnimationFrame=()=>1;
@@ -49,6 +57,10 @@ try{
     log.state('active');
     history.replaceState(null,'','./');
   });
+  if(iphone)await page.evaluate(()=>{
+    sessionStorage.clear();
+    localStorage.setItem('casa.settings',JSON.stringify({quality:'high'}));
+  });
   navigations=0;
   await page.reload();
   await wait(()=>document.querySelector('#recovery[open]'));
@@ -61,6 +73,15 @@ try{
   console.log('Unfinished reload stopped before city creation, report retained');
   await page.evaluate(()=>document.querySelector('#restart-ride').click());
   await wait(()=>window.ride&&!ride.busy());
+  if(iphone){
+    const recovery=await page.evaluate(()=>{
+      const sample=ride.diagnostics().current.samples.at(-1);
+      return [sample.iphone,sample.recovering,sample.thrift,sample.level,sample.pixelRatio,
+        JSON.parse(localStorage.getItem('casa.settings')).quality];
+    });
+    assert.deepEqual(recovery,[true,true,2,0,.75,'high']);
+    console.log('iPhone interrupted ride starts light without overwriting High');
+  }
   await page.evaluate(()=>{
     document.querySelector('[data-mode=ride]').click();
     for(let i=0;i<120;i++)ride.step(.025,performance.now()+i*25);
@@ -126,8 +147,13 @@ try{
     page.waitForNavigation({waitUntil:'domcontentloaded'}),
     page.evaluate(()=>document.querySelector('#restart-ride').click())
   ]);
-  assert.equal(navigations,2);
   await wait(()=>JSON.parse(localStorage.getItem('casa.health.v1'))?.state==='loading');
+  assert.equal(navigations,2);
+  if(iphone){
+    const sample=await page.evaluate(()=>JSON.parse(localStorage.getItem('casa.health.v1')).samples.at(-1));
+    assert.equal(sample.thrift,2);
+    assert.ok(!page.url().includes('startup=light'));
+  }
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('casa.incident.v1')).state),'webglcontextlost');
   await page.goto(url+'diagnostics.html');
   await wait(()=>document.body.textContent.includes('webglcontextlost'));
