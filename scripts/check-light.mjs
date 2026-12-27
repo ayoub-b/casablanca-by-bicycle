@@ -35,6 +35,7 @@ const shots=[
   ['californie',-341.1,5941.01,-1.85,.11,15],
   ['ain-chock',2044.68,6407.42,-.57,.1,15],
   ['marjane',-1883.26,5712.97,-.10,.12,16],
+  ['return',-1893.5,5695,.33,-.04,16],
   ['drissia',2349.95,3680.16,1.71,.12,16],
   ['ou',-765.56,5726.96,-1.76,.10,16],
   ['quds',2041.15,6091.3,-1.99,.1,16],
@@ -66,6 +67,12 @@ try {
   if(process.env.FORECOURT)console.log('forecourt',await page.evaluate(async()=>{
     const {customers}=await import('./src/mall-walk.js'),{city}=ride.G;
     const paths=new Set(customers(q=>q).map(q=>q.mall.route.path));
+    const {trolleyPose}=await import('./src/trolley.js');
+    for(let d=0;d<8.46;d+=.05){
+      const {x,z,cx,cz}=trolleyPose(d);
+      if(city.clearance(x,z,1)<.34 || city.clearance(cx,cz,1)<.42)
+        throw Error('Trolley obstructed at '+JSON.stringify({d,x,z,cx,cz}));
+    }
     let samples=0,min=1,closest;
     for(const path of paths)for(let s=0;s<path.length;s+=.05){
       const {x,z}=path.at(s),gap=city.clearance(x,z,1);
@@ -118,6 +125,11 @@ try {
         cam.position.fromArray(reference.eye);
         cam.quaternion.fromArray(reference.rotation);
         cam.updateMatrixWorld();
+      }
+      if(name==='return'){
+        const worker=Array.from(G.life.cell.values()).flat().find(q=>q.trolley);
+        if(!worker?.trolley.visible||worker.travel<.85||!Number.isFinite(worker.ph))
+          throw Error('Trolley return failed');
       }
       renderer.shadowMap.needsUpdate=true;
       const projection=cam.projectionMatrix.clone();

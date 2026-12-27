@@ -294,7 +294,10 @@ export class Crowd {
   constructor(p, max) {
     this.p=p
     const frames=p.frames+POSES, rows=frames+2, B=p.anim.length/12/frames
-    const data=new Float32Array(B*3*rows*(p.variant?16:8)), seat=p.frames+6
+    const layers=p.variant?4:2;
+    const returning=p.name==='karim';
+    this.cartOffset=layers*rows;
+    const data=new Float32Array(B*12*rows*(layers+Number(returning))), seat=p.frames+6
     // Cache the actual solved wrist for both poses. Different arm lengths
     // can put the hand short of the target on smaller bodies.
     const right=p.bones.indexOf(p.joints[p.bones.indexOf('uarmR')][0]>0?'handR':'handL')
@@ -337,7 +340,16 @@ export class Crowd {
       const off=this.rigOffset*B*12
       p.variant.anim=data.subarray(off,off+p.anim.length)
     }
-    const tex=new THREE.DataTexture(data,B*3,p.variant?rows*4:rows*2,THREE.RGBAFormat,THREE.FloatType)
+    // Only the attendant's model needs a trolley cycle. Solve both
+    // hands through every phase of the existing planted-foot walk.
+    if(returning){
+      for(let f=0;f<frames;f++){
+        const grip=f===p.frames+4?data.subarray((f-1)*B*12,f*B*12):
+          riding(p,data,f,B,[.203,.982,-.402]);
+        data.set(grip,(this.cartOffset+f)*B*12);
+      }
+    }
+    const tex=new THREE.DataTexture(data,B*3,rows*(layers+Number(returning)),THREE.RGBAFormat,THREE.FloatType)
     tex.needsUpdate=true
     this.meshes = p.lods.map((g0, l) => {
       // Every LOD references the same vertex arrays. Only indices and instances differ.
@@ -521,11 +533,11 @@ if(shoes>0. && position.y<.85){
       }
       return m })
   }
-  alternate(actor) { return this.rigOffset && (actor.face||0)%2===1 }
+  alternate(actor) { return !actor.trolley && this.rigOffset && (actor.face||0)%2===1 }
   begin() { for (const m of this.meshes) m.count = 0 }
   /** still: 0 walks, 1 holds `pose` (see build_people.py; fractions blend two neighbours) */
   add(lod, matrix, phase, still, cloth, pose = 0, umbrella = false, actor, time) { const m = this.meshes[Math.min(lod, this.meshes.length - 1)], i = m.count; if (i >= m.instanceMatrix.count) return; m.setMatrixAt(i, matrix)
-    if(lod<2 && (actor.shop || actor.link!=null)) {
+    if(actor.trolley || lod<2 && (actor.shop || actor.link!=null)) {
       const dt=time-actor.poseTime
       actor.poseTime=time
       if(!(dt>=0 && dt<.3)) {actor.plant=still;actor.hold=pose}
@@ -533,12 +545,13 @@ if(shoes>0. && position.y<.85){
         actor.plant+=Math.max(-dt*5.5,Math.min(dt*5.5,still-actor.plant))
         if(still) actor.hold+=(pose-actor.hold)*Math.min(1,dt*12)
       }
+      if(actor.trolley && !still)actor.hold=3
       still=actor.plant
       pose=actor.hold
     }
     this.drawPose=pose
     this.drawPlant=still
-    const offset=pose!==9 && this.alternate(actor)?this.rigOffset:0
+    const offset=actor.trolley && this.p.name==='karim'?this.cartOffset:pose!==9 && this.alternate(actor)?this.rigOffset:0
     // Keep the vertex attribute count unchanged. Only the fractional gait
     // phase and the integer animation row are read by the skinning shader.
     const chest=lod<2 && !actor.carry && actor.chest ? 64+Math.round(Math.max(-.69,Math.min(.69,actor.chest))*90) : 0

@@ -81,6 +81,13 @@ export function shopping(q,life,rider,dt){
   const a=q.mall,{path,stop,door,receive,look,cross}=a.route,c=path.cum;
   q.X=q.x+q.ox;q.Z=q.z+q.oz;
   let step=spacing(q,life.shoppers);
+  // Approach, reach, hold, then retract. At the pickup ledge a paper
+  // bag already rests on the counter before the fingers take the handle.
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const ease=x=>{const t=clamp(x);return t*t*(3-2*t)};
+  a.reach=a.pause>0?ease((1.24-a.pause)/.54)*ease(a.pause/.48):0;
+  a.pickup=a.pause>0 && a.atDoor;
+  a.inHand=a.pickup?ease((.88-a.pause)/.52):1;
   if(a.pause>0){
     a.pause-=dt;step=0;
     if(a.pause<=.54)q.carry=a.atDoor;
@@ -112,6 +119,8 @@ export function shopping(q,life,rider,dt){
     dist=remaining;
     a.speed=0;
     a.atDoor=target===door;
+    a.pickup=a.atDoor;
+    a.inHand=a.pickup?0:1;
     a.pause=(a.atDoor?receive:2.6)+q.wake*(a.atDoor?4:6);
   }
   a.s=(a.s+dist)%path.length;

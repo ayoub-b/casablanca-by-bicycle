@@ -68,7 +68,10 @@ export class Contacts {
     for(const a of this.trays)if((a.x-eye.x)**2+(a.z-eye.z)**2<45*45)
       this.patch(a.x,a.z,a.yaw,.96,.89,.76);
     for(const b of this.benches)if((b.x-eye.x)**2+(b.z-eye.z)**2<40*40)
-      this.patch(b.x,b.z,b.yaw,1.24,.63,.36);
+      if(b.plaza) {
+        this.patch(b.x,b.z,b.yaw,2.14,.91,.69);
+        for(const d of [-1,1])this.patch(b.x+d*.94,b.z,b.yaw,.42,.56,.67);
+      }else this.patch(b.x,b.z,b.yaw,1.24,.63,.36);
   }
   person(q,w,yaw,pose,sx,sz,d,close,y) {
     if(q.passenger)return;
@@ -78,7 +81,10 @@ export class Contacts {
     }
     const s=q.sits?1.32:1;
     this.patch(q.X,q.Z,yaw,.65*s*sx,.75*s*sz,.36);
-    if(d>22)return;
+    if(d>22){
+      this.patch(q.X,q.Z,yaw,.33*sx,.41*sz,.41);
+      return;
+    }
     const data=w.alternate(q)?w.otherSoles:w.soles;
     const n=w.p.frames,c=Math.cos(yaw),k=Math.sin(yaw);
     const shoes=close && q.shoes ? Math.round(q.shoes*65536):0;

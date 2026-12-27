@@ -85,12 +85,19 @@ export function cartReturns(scene,city){
   for(const k of [-1,1]){
     metal(.029,.032,.87,k*.26,.2,0);
     metal(.034,.78,.037,k*.26,.57,.378);
-    for(const j of [-1,1])mesh.cyl(.074,.074,.042,6,{at:[k*.25,.105,j*.31],rot:[0,0,Math.PI/2],color:ink});
+    metal(.027,.32,.034,k*.253,.356,-.22);
+    for(const j of [-1,1]){
+      metal(.035,.087,.042,k*.253,.166,j*.31);
+      mesh.cyl(.074,.074,.042,8,{at:[k*.25,.105,j*.31],rot:[0,0,Math.PI/2],color:ink});
+    }
     for(let i=0;i<3;i++)metal(.021,.017,.74,k*.25,.51+i*.17,-.025);
     for(let i=0;i<5;i++)metal(.013,.37,.017,k*.25,.684,-.39+i*.18);
     for(let i=0;i<3;i++)metal(.52,.018,.016,0,.51+i*.17,k*.369-.025);
   }
-  for(let i=-2;i<=2;i++)metal(.018,.36,.015,i*.092,.69,.345);
+  for(let i=-2;i<=2;i++){
+    metal(.018,.36,.015,i*.092,.69,.345);
+    metal(.018,.017,.74,i*.092,.51,-.025);
+  }
   metal(.615,.05,.058,0,.965,.39,blue);
   metal(.124,.08,.096,.226,.964,.38,yellow);
   const trolleys=new THREE.InstancedMesh(mesh.build(),paint({metalness:.38,roughness:.41}),24);
@@ -111,6 +118,10 @@ export function cartReturns(scene,city){
     city.addSolid(x-1,z,x+1,z,.95);
   }
   scene.add(trolleys);
+  // One loose cart returns to the centre lane of the west shelter.
+  const loose=city.mallCart=new THREE.Mesh(trolleys.geometry,trolleys.material);
+  loose.name='trolley return';loose.castShadow=loose.receiveShadow=true;
+  loose.visible=false;loose.renderOrder=10;scene.add(loose);
 
   const paving=new Shape();
   for(const [x,z] of [[-1895.6,5664.5],[-1880.8,5664.95]]){
@@ -127,10 +138,23 @@ export function cartReturns(scene,city){
     }
   }
   // Timber seats on granite plinths by the waiting pair.
+  city.mallBenches=[];
   for(const [x,z] of [[-1886.65,5697.36],[-1886.65,5699.04]]){
+    const yaw=city.mallBenches.length?Math.PI:0;
+    city.mallBenches.push({x,z,yaw,plaza:true});
+    const rear=z+.27*Math.cos(yaw);
+    for(const k of [-1,1])paving.box(.072,.88,.075,{at:[x+k*.945,.475,rear],color:ink});
+    for(const y of [.755,.91])paving.box(2.77,.124,.068,{at:[x,y,rear],color:'#81462d'});
     for(const d of [-1,1])paving.box(.24,.43,.57,{at:[x+d*.94,.22,z],color:'#978e82'});
     for(let j=-2;j<=2;j++)paving.box(2.8,.12,.108,{at:[x,.463,z+j*.125],color:'#935d36'});
     city.addSolid(x-1.12,z,x+1.12,z,.31);
+  }
+  // Locker ledges at the two pickup doors, just behind the bag handles.
+  for(const [x,z] of [[-1884,5657.8],[-1892.2,5657.4]]){
+    paving.box(1.41,.84,.42,{at:[x,.44,z-.71],color:blue});
+    paving.box(1.46,.08,.54,{at:[x,.90,z-.71],color:white});
+    paving.box(1.4,.046,.026,{at:[x,.806,z-.49],color:yellow});
+    city.addSolid(x-.54,z-.71,x+.54,z-.71,.21);
   }
   const base=new THREE.Mesh(paving.build(),paint());
   base.castShadow=base.receiveShadow=true;base.renderOrder=10;scene.add(base);

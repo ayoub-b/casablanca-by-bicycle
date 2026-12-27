@@ -192,6 +192,25 @@ const jobs = {
       });
       ok('moving shop district with rendered samples',!moving.lost && moving.distance>10 && moving.scenery.frames>50,JSON.stringify(moving));
     }
+    const rest=await p.evaluate(()=>{
+      const {stops,G,act,step}=ride;
+      const benches=G.props.benches.filter(b=>b.plaza);
+      act.set('flow',false);
+      let used=0;
+      for(const q of benches){
+        Object.assign(G.bike,{x:q.x,z:q.z-1.6*Math.cos(q.yaw),v:0,yaw:q.yaw});
+        stops.look(2,true);
+        const near=stops.near;
+        if(!near?.plaza || near.z!==q.z)continue;
+        act.stop();
+        for(let i=0;i<60;i++)step(.025,i*25);
+        if(!stops.seated || Math.abs(G.cam.position.y-1.22)>.22)continue;
+        act.stop();
+        if(!stops.seated && G.bike.rider.group.visible)used++;
+      }
+      return {found:benches.length,used};
+    });
+    ok('sit down and ride on from both Marjane benches',rest.found===2 && rest.used===2,JSON.stringify(rest));
     await p.close();
   },
   async systems() {

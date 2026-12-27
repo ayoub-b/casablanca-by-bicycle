@@ -6,6 +6,7 @@ import { customerStep, cancelStop } from './curbside.js';
 import { rideDelivery, followDelivery, tramBlocked } from './couriers.js';
 import { bagColors, jackets, deliveryBox, bank } from './delivery-box.js';
 import { isTrading, trades } from './commerce.js';
+import {attend,trolleyPose} from './trolley.js';
 import { staffShops, errand, followExit } from './errands.js';
 import { hail, fareSpeed, board, cancelFare, cabPanel } from './petit-taxi.js';
 import { converse, giveWay, passShopper, jointAt } from './body-language.js';
@@ -235,6 +236,10 @@ export class Life {
     this.shoppers=customers(put);
     let spot = null; for (let i = 0; i < 1500 && !spot; i++) { const x = -424 + (r() - .5) * 260, z = 640 + (r() - .5) * 300; if (c.clearance(x, z, 10) >= 10 && !c.nearestStreet(x, z, e => e.kind <= 4, 14)) spot = { x, z }; }
     if (spot) { this.pitch = { ...spot, b: { x: spot.x, z: spot.z, vx: 2, vz: 1, h: .11, vy: 0 }, team: Array.from({ length: 8 }, (_, i) => ({ X: spot.x + Math.cos(i * .785) * 6, Z: spot.z + Math.sin(i * .785) * 6, yaw: 0, who: [0, 3, 0, 7, 3, 0, 7, 3][i] % N, color: cloth[i % 2 ? 2 : 1], size: .84, ph: r(), v: 0, a: i })) }; const g = new Shape().ball(.11, { color: '#f4f2ec' }, 14); for (let i = 0; i < 8; i++) g.ball(.045, { at: [Math.sin(i * 2.4) * .078, .078 * Math.cos(i * 1.1), Math.cos(i * 2.4) * .078 * Math.sin(i * 1.1 + 1)], color: '#1b1b1b' }, 6); this.ball = new THREE.Mesh(g.build(), paint()); this.ball.castShadow = true; this.ball.renderOrder = 10; this.scene.add(this.ball); }
+    if(c.mallCart){
+      const worker=put({...trolleyPose(0),who:0,trolley:c.mallCart,travel:0,speed:0,linger:0});
+      worker.size=1;worker.color=new THREE.Color('#33528c');
+    }
   }
   /** Where the camera looks: things behind it are not drawn, unless near enough to throw a shadow into the picture. */
   sees(yaw, half) { this.sx = Math.sin(yaw); this.sz = -Math.cos(yaw); this.sc = Math.cos(Math.min(3.1, half + .2)); }
@@ -276,12 +281,19 @@ export class Life {
     this.contacts.person(q,w,yaw,pose,sx,sz,de,lod<2,y);
     const order=q.order;
     const receiving=order && (order.stage==='pass' || order.stage==='meet');
-    if ((q.carry || receiving || q.sale) && de<30 && this.bags.count<this.bags.instanceMatrix.count) {
+    if ((q.carry || q.mall?.pickup || receiving || q.sale) && de<30 && this.bags.count<this.bags.instanceMatrix.count) {
       const wrist=w.alternate(q)?w.otherWrist:w.wrist;
       const hand=axis=>jointAt(wrist,3,axis,w.p.frames,q.ph,w.drawPlant,w.drawPose)*(axis===0?sx:axis===2?sz:q.size);
       const x=hand(0)+.028*w.handSide, z=hand(2)-.018;
       let X=q.X+Math.cos(yaw)*x-Math.sin(yaw)*z,Y=y+hand(1),Z=q.Z+Math.sin(yaw)*x+Math.cos(yaw)*z;
       let angle=yaw;
+      if(q.mall?.pickup) {
+        const f=1-q.mall.inHand;
+        X+=f*(q.x+.24*w.handSide-X);
+        Z+=f*(q.z-.61-Z);
+        Y+=f*(.94+.387*q.size-Y);
+        angle*=1-f;
+      }
       if(q.fare?.lap) {
         const u=q.fare.lap,c=q.fare.c;
         X+=u*(q.X+Math.sin(c.yaw)*.27-X);
@@ -400,6 +412,18 @@ export class Life {
     this.pairs.length = 0;
     const T = this.time.value, I = Math.floor(eye.x / 60), J = Math.floor(eye.z / 60); this.waved = Math.max(0, (this.waved || 0) - dt); this.scared = (this.scared || 0) - dt; this.cafe=null; this.around = 0; this.groupX = this.groupZ = 0;
     for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) for (const q of this.cell.get(i * 4096 + j) || NONE) {
+      if(q.trolley){
+        q.build=1;
+        q.ph+=attend(q,p,dt,this.hour)/this.stride(q);
+        if(q.here){
+          this.react(q,p,dt,Math.hypot(q.x-p.x,q.z-p.z),false);
+          const t=Math.min(1,Math.max(0,(q.linger-.25)*1.8));
+          this.show(q,eye,q.yaw,q.walking?-1:3+t);
+          const pos=q.trolley.position;
+          if(q.trolley.visible)this.contacts.patch(pos.x,pos.z,q.yaw,.54,.79,.51);
+        }
+        continue;
+      }
       if(q.mall || q.mallSeat)shopping(q,this,p,dt);
       else if (q.shop) errand(q,this.hour ?? 16,T,dt,this);
       else if(q.inside) q.here=arcadeVisible && isTrading(trades[q.inside],this.hour ?? 16);
@@ -437,7 +461,7 @@ export class Life {
         q.yaw=this.city.arcade.seller.yaw+.18*q.reading;
         pose=3.24+q.reading*(1.46+.085*Math.sin(clock*3));
       }
-      if(q.mall && q.walking)pose=-1;
+      if(q.mall)pose=q.walking?-1:3.07+.12*Math.sin(clock*.38)+q.mall.reach*1.65;
       if (q.vendor && d < 8) pose=3.45+.32*Math.sin(clock*2.15);
       if (q.shop) {
         if (q.walking) pose = -1;

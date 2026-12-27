@@ -141,7 +141,20 @@ export function over(n, size = .30) {
 }
 /** Bougainvillea falling over a wall: three metres of it, flowers with green between them. */
 export function falls(n, size = .24) {
-  const g = new Cards(), r = seeded(12); for (let i = 0; i < n; i++) { const u = (r() + r() - 1) * 1.5, k = Math.max(0, 1 - (u / 1.55) ** 2), a = -1.25 + r() * 3.6, out = Math.cos(a), top = Math.sin(a), hang = top < 0 ? .82 + .25 * Math.sin(u * 4.1) : .75, o = V(-.10 + out * (.30 + .28 * k), .10 + top * hang * (.3 + .7 * k), u), N = V(out, Math.max(0, top) + .2, (r() - .5) * .6).normalize(), green = r() < .54; spray(g, r, o, N, size * (.75 + r() * .6), (green ? 5 : 0) + .3, .8 + .4 * r()); } return g.build();
+  const g = new Cards(), r = seeded(12); for (let i = 0; i < n; i++) { const u = (r() + r() - 1) * 1.5, k = Math.max(0, 1 - (u / 1.55) ** 2), a = -1.25 + r() * 3.6, out = Math.cos(a), top = Math.sin(a), hang = top < 0 ? .82 + .25 * Math.sin(u * 4.1) : .75, o = V(-.10 + out * (.30 + .28 * k), .10 + top * hang * (.3 + .7 * k), u), N = V(out, Math.max(0, top) + .2, (r() - .5) * .6).normalize(), green = r() < .54; spray(g, r, o, N, size * (.75 + r() * .6), (green ? 5 : 0) + .3, .8 + .4 * r()); }
+  // Trailing sprays bend round the coping. Keep leaf tips on the same
+  // side as their stems so fragments cannot reappear through the wall.
+  for(let i=0;i<g.p.length;i+=18) {
+    let cx=0,cy=0;
+    for(let j=i;j<i+18;j+=3){cx+=g.p[j];cy+=g.p[j+1]}
+    if(cy>2.7)continue;
+    for(let j=i;j<i+18;j+=3) {
+      const t=Math.max(0,Math.min(1,(.29-g.p[j+1])*3.6));
+      const d=cx<0?Math.min(-.32,g.p[j]):Math.max(.32,g.p[j]);
+      g.p[j]+=(d-g.p[j])*t;
+    }
+  }
+  return g.build();
 }
 /** A bush in flower: the same bush, half of its leaves petals. */
 export function flowering(n, size) { const g = ficus(n, size, SHRUB), m = g.attributes.aMove.array, quad = n > 100 ? 12 : 6; for (let i = 0; i < m.length; i++) if (Math.floor(i / quad) % 5 < 3) m[i] = 5.4; return g; }

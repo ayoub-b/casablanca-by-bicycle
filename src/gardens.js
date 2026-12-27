@@ -58,7 +58,7 @@ function porticos(scene,city){
       if(v===w||v.gate||l<1.28||l>2.36)return;
       const yaw=Math.atan2(q[0]-x,z-q[1]);
       if(Math.cos(a-yaw)<.99 || Math.cos(yaw-Math.atan2(q[2]-q[0],q[1]-q[3]))<.99)return;
-      next={x:(x+q[0])*.5,z:(z+q[1])*.5,yaw,sz:l,s:1,sy:1,color:new THREE.Color(tone(w.seed))};
+      next={x:(x+q[0])*.5,z:(z+q[1])*.5,yaw,sz:l,s:1,sy:1,modern:w.tall<1.3,color:new THREE.Color(tone(w.seed))};
     });
     if(next)rows.push(next);
   }
@@ -74,10 +74,19 @@ function porticos(scene,city){
     for(const y of [1.78,2.10])s.box(.154,.065,.114,{at:[d*.216,y,d*.58],color:dark});
     for(const k of [-1,1])s.box(.017,.29,.012,{at:[d*.26,1.94,d*.58+k*.042],color:dark});
   }
+  const alternate=new Shape();
+  alternate.add(s.build(),{tint:1});
+  alternate.box(.43,.105,1.34,{at:[0,2.38,0],color:'#3e3936'});
+  for(let i=-4;i<=4;i++)alternate.box(1.11,.151,.059,{at:[.03,2.486,i*.156],color:'#70402a'});
+  for(const sign of [-1,1])alternate.box(.09,.138,1.36,{at:[sign*.39,2.388,0],color:'#593327'});
   s.box(.58,.235,1.42,{at:[0,2.416,0],tint:1});
   s.box(.685,.09,1.47,{at:[0,2.58,0],color:'#345c53'});
   for(let i=-6;i<=6;i++)s.cyl(.068,.062,.77,7,{at:[0,2.639,.112*i],rot:[0,0,Math.PI/2],color:i%3?'#285740':'#426d53'});
-  const doors=new Scatter(scene,rows,s.build(),paint(),{max:120,cap:75,shadow:true,step:4,cast:26});
-  doors.mesh.name='villa porticos';
-  return [doors];
+  const mat=paint();
+  return [s,alternate].map((shape,index)=>{
+    const doors=new Scatter(scene,rows.filter(q=>q.modern===!!index),shape.build(),mat,
+      {max:120,cap:75,shadow:true,step:4,cast:26});
+    doors.mesh.name='villa porticos';
+    return doors;
+  });
 }

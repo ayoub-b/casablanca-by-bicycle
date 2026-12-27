@@ -14,7 +14,16 @@ import { approaches } from './approaches.js';
 import { washing, casements } from './residential.js';
 import { villa, tone as limeOf } from './villas.js';
 
-const KIT = models('assets/facades.bin'); KIT.catch(() => 0); // starts loading at once
+// A baked intermediate relief keeps the festoons at phone resolution.
+const KIT = Promise.all([models('assets/facades.bin'),
+  PHONE?models('assets/street-trim.bin').catch(()=>null):null
+]).then(([kit,trim])=>{
+  if(trim)for(const kind of ['window','shutters']){
+    kit[kind+'1']=kit[kind+'0'];
+    kit[kind+'0']=trim[kind];
+  }
+  return kit;
+}); KIT.catch(() => 0); // starts loading at once
 import { PAL } from './palette.js';
 const BAY = [3.9, 3.2, 3.4, 1.6, 6, 4], GROUND = [3.2, 4.4, 3.9, 4.5, 3.2, 3.2];
 export const bays = (style, len) => Math.floor(len / BAY[style]);
@@ -556,6 +565,11 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if(i===0)item.lowMax=16;
         if(i===1)item.lowMin=16;
       }
+      if((kind==='window'||kind==='shutters') && levels.length===3){
+        if(i===0)item.lowMax=10;
+        if(i===1){item.lowMin=10;item.lowMax=36}
+        if(i===2)item.lowMin=36;
+      }
       item.step=4
       item.nextDetail=levels[i+1]
       item.follows=i>0
@@ -572,7 +586,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const apron=thresholds(scene,aprons,sky.night,more.uOpen);
   all.furnish=()=>{
     streets.furnish(city);
-    stock=displays(scene,streets.stores);
+    stock=displays(scene,streets.stores,sky.night,more.uRaise.value);
     all.push(...stock.list,apron);
     delete all.furnish;
   };

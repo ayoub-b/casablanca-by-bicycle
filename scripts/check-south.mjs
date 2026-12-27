@@ -4,6 +4,7 @@ import {City} from '../src/city.js';
 import {Finder} from '../src/find.js';
 import {Walks} from '../src/walks.js';
 import {customers,shopping,promenade} from '../src/mall-walk.js';
+import {attend,trolleyPose} from '../src/trolley.js';
 import {south,southernPlace} from '../src/south.js';
 const get=async name=>JSON.parse(await readFile(new URL('../data/'+name+'.json',import.meta.url)));
 const city=new City(await get('city')), finder=new Finder(city), walks=new Walks(await get('walks'));
@@ -86,6 +87,10 @@ for(const rate of [24,60,120]){
     for(const q of life.shoppers){
       const bag=q.carry,phase=q.ph;
       shopping(q,life,rider,1/rate);
+      if(q.mall.pickup && q.mall.inHand>0 && q.mall.inHand<1){
+        assert.ok(!q.walking && q.mall.reach>0);
+        q.lifted=true;
+      }
       if(q.mall.pause>.6)assert.ok(q.ph-phase<.02);
       if(bag!==q.carry){
         assert.ok(!q.walking && !q.mall.crossing);
@@ -96,7 +101,37 @@ for(const rate of [24,60,120]){
     for(const q of life.shoppers)for(const p of life.shoppers)if(p.mall.id>q.mall.id)
       min=Math.min(min,(q.x-p.x)**2+(q.z-p.z)**2);
   }
-  assert.ok(life.shoppers.every(q=>q.loaded&&q.delivered&&q.ph>200));
+  assert.ok(life.shoppers.every(q=>q.lifted&&q.loaded&&q.delivered&&q.ph>200));
   assert.ok(min>.65**2);
   console.log('Four destinations',rate,'Hz, minimum spacing',Math.sqrt(min).toFixed(2),'m');
+}
+
+// Cross the path of a moving cart, wait in its path, then leave the
+// attendant room to turn in. The release must happen after parking.
+for(const rate of [24,60,120]){
+  const cart={position:{set(x,y,z){Object.assign(this,{x,y,z})}},rotation:{}};
+  const q={travel:0,speed:0,linger:0,trolley:cart};
+  const passer={x:-1892,z:5696};
+  const tick=()=>attend(q,passer,1/rate,16);
+  for(let n=0;n<rate;n++)tick();
+  assert.ok(q.walking && cart.visible);
+  passer.z=q.z;
+  for(let n=0;n<rate*4;n++)tick();
+  assert.ok(q.wait>3 && q.linger===0 && !q.walking);
+  assert.ok(cart.position.x-passer.x>1.17);
+  assert.equal(tick(),0);
+  passer.z=5696;
+  for(let n=0;n<rate*12;n++){
+    const step=tick();
+    assert.ok(step>=0 && step*rate<=1.091);
+    const p=trolleyPose(q.travel);
+    assert.ok(Math.abs(Math.hypot(p.x-p.cx,p.z-p.cz)-.818)<.00001);
+    if(q.linger>0)assert.ok(Math.abs(p.x+1895.6)<.00001);
+  }
+  assert.ok(q.linger>2 && !q.walking);
+  assert.ok(Math.abs(cart.position.z-5688.792)<.00001);
+  assert.ok(Math.abs(cart.rotation.y)<.00001);
+  attend(q,passer,1/rate,23);
+  assert.ok(!q.here && !cart.visible && q.travel===0);
+  console.log('Trolley stopped for rider, parked and closed',rate,'Hz');
 }

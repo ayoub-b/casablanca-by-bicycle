@@ -1,3 +1,4 @@
+import {counterCards} from './counter-cards.js';
 import {Color} from 'three';
 import { Shape, Scatter, paint } from './kit.js';
 import { trades, isTrading } from './commerce.js';
@@ -85,10 +86,18 @@ function stock(type) {
       cylinder(.14,.02,.61,.931+i*.028,-.6,cream);
     }
   }
+  // Crimped brass clips and a dark timber frame over the counter.
+  const side=type===5?.73:-.72;
+  box(.037,1.04,.034,side,1.391,-.818,wood);
+  box(.473,.583,.04,side,1.55,-.862,dark);
+  for(const d of [-1,1]){
+    box(.038,.041,.046,side+d*.155,1.816,-.907,gold);
+    box(.023,.583,.055,side+d*.224,1.55,-.89,wood);
+  }
   return s.build();
 }
 
-export function displays(scene, stores) {
+export function displays(scene, stores,night,raised) {
   const mat = paint(), board = new Shape();
   board.box(1.78,.74,.57,{at:[0,.48,-.6],color:'#dddddd',tint:1})
     .box(1.86,.075,.64,{at:[0,.856,-.6],color:'#c08c57'});
@@ -126,7 +135,7 @@ export function displays(scene, stores) {
     s.clear=()=>{ for(const q of rows)if(q.sold)q.changeStock(0); };
     return s;
   });
-  return {list:[counters,...wares], hours(h,flags,raised) {
+  return {list:[counters,...wares,counterCards(scene,items,night,raised)], hours(h,flags,raised) {
     for (let i=0;i<wares.length;i++) {
       const open = isTrading(trades[i],h);
       const [start,end]=trades[i].hours;
