@@ -41,10 +41,22 @@ const LOOK = {
     vec2 id=floor(grid);
     vec2 local=fract(grid)-.5;
     float slab=gh(id+17.51), age=gh(id+62.07);
+    // The stone laid in each neighbourhood ages as a run. Replacements
+    // are whole tiles or a short utility trench, never a tint across a joint.
+    float suburb=step(4410.,w.y), villa=suburb*(1.-step(1200.,w.x));
     float red=step(2.5,mod(id.x+id.y,4.));
-    float replacement=smoothstep(.92,.97,age);
-    vec3 ivory=vec3(.61,.67,.70), brick=vec3(.47,.185,.126);
-    vec3 cement=mix(ivory,brick,mix(.25,red*(1.-replacement),detail));
+    float band=step(2.5,mod(id.y,4.))*step(.5,mod(id.x,2.));
+    red=mix(red,band,villa);
+    float job=gh(floor((id+17.)/vec2(2.,11.)));
+    float scar=step(.931,job);
+    float replacement=max(scar,step(.91,age));
+    vec3 ivory=mix(vec3(.61,.67,.70),vec3(.67,.645,.60),suburb);
+    vec3 brick=mix(vec3(.47,.185,.126),vec3(.32,.23,.18),suburb);
+    brick=mix(brick,vec3(.23,.265,.255),villa);
+    float pigment=1.-.40*gn(w*.116);
+    vec3 cement=mix(ivory,brick,pigment*mix(.22-.11*villa,red*(1.-replacement),detail));
+    cement=mix(cement,vec3(.43,.48,.48),replacement*.67*detail);
+    cement*=1.-.27*smoothstep(.52,.92,gn(w*.48+10.)+.27*scar);
     float grain=dot(c,vec3(.27,.64,.09));
     float worn=gn(w*.78+24.);
     vec2 side=.5-abs(local);

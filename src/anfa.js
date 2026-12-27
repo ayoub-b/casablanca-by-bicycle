@@ -27,5 +27,9 @@ export function buildAnfa(root, city, night) {
   // the edges of the crystal
   const rods = [], rod = (a, c, w = .5) => { const l = a.distanceTo(c), g = new THREE.CylinderGeometry(w / 2, w / 2, l, 5, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.clone().sub(a).normalize())); g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2); rods.push(g); };
   for (let i = 0; i < 4; i++) { rod(mid(i, low, 0), corner(i, 1, FOOT)); rod(mid(i, low, 0), corner(i + 1, 1, FOOT)); rod(corner(i, 1, FOOT), corner(i, 1, NECK), .7); rod(corner(i, 1, NECK), mid(i, K * 1.25, top[i])); rod(corner(i + 1, 1, NECK), mid(i, K * 1.25, top[i])); rod(mid(i, K * 1.25, top[i]), mid(i + 1, K * 1.25, top[(i + 1) % 4])); }
-  for (const g of rods) mesh(g, metal, 'cfc rod'); return () => { glass.emissiveIntensity = night.value * .55; };
+  const frame=new THREE.BufferGeometry();
+  const bars=rods.map(g=>g.toNonIndexed());
+  for(const key of ['position','normal','uv'])
+    frame.setAttribute(key,new THREE.Float32BufferAttribute(bars.flatMap(g=>Array.from(g.attributes[key].array)),bars[0].attributes[key].itemSize));
+  mesh(frame, metal, 'cfc rods'); return () => { glass.emissiveIntensity = night.value * .55; };
 }

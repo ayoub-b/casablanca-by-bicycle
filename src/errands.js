@@ -43,15 +43,37 @@ export function followExit(q,life,p,dt,fx,fz) {
   return true;
 }
 
+// Awnings often extend beyond narrow footways. Use a single lane, turn
+// out after the counter, then join a graph edge through a clear forecourt.
+function shortVisit(shop,city) {
+  function fits(u,v) {
+    const [x,z]=atShop(shop,u,v);
+    return !city.roof(x,z)&&city.clearance(x,z,.43)>.39 &&
+      city.open(x,z,x,z,.2,.3)&&!city.railed(x,z,1.3);
+  }
+  for(const width of [2.77,2.1]) {
+    let ok=true;
+    for(let n=-28;n<=28;n++)if(!fits(width*n/28,1.58)){ok=false;break}
+    if(!ok||!city.open(...atShop(shop,-width,1.58),...atShop(shop,width,1.58),.16,.2))continue;
+    for(const sign of [1,-1])for(const depth of [2.16,1.7]) {
+      let clear=true;
+      for(let j=1;j<=6;j++)if(!fits(width*sign,1.58+(depth-1.58)*j/6)){clear=false;break}
+      if(!clear)continue;
+      const [x,z]=atShop(shop,width*sign,depth);
+      const exit=city.walks?.pavement(x,z,sign*shop.dx,sign*shop.dz,city,14);
+      if(exit)return {width,depth,sign,exit};
+    }
+  }
+}
 // Two customers share a queue on wide footways. Offset each shop's clock so
 // neighbours don't all turn, collect a purchase or walk off at the same time.
-function position(phase, span) {
+function position(phase, span, depth=2.48) {
   if (phase<3) return [-span+(span-1.08)*phase/3,1.58,1];
   if (phase<5) return [-1.08,1.58,0];
   if (phase<6) return [-1.08*(6-phase),1.58,1];
   if (phase<21) return [0,1.58,0];
   if (phase<24) return [span*(phase-21)/3,1.58,1];
-  return [span,1.58+Math.min(1,phase-24)*.9,0];
+  return [span,1.58+Math.min(1,phase-24)*(depth-1.58),0];
 }
 
 // Alternate the journal and notebook customers at a newsagent. Trades on
@@ -67,23 +89,32 @@ export function staffShops(city,put) {
       const [x,z]=atShop(shop,t,depth);
       if (city.roof(x,z) || city.clearance(x,z,.4)<.37 || !city.open(x,z,x,z,.2,.3)) {fits=false;break;}
     }
-    if (!fits) continue;
     const [x,z]=atShop(shop,0,.26);
     // Try both ends, keeping the queue on the side opposite the exit.
     const findExit = sign => {
       const [x,z]=atShop(shop,span*sign,2.48);
       return city.walks?.pavement(x,z,sign*shop.dx,sign*shop.dz,city);
     };
-    let exit=surveyedExit(shop,city.walks) || findExit(1), sign=exit?.sign || 1;
-    if (!exit) {
+    let exit=fits && (surveyedExit(shop,city.walks) || findExit(1)), sign=exit?.sign || 1;
+    let width=span,depth=2.48,compact=false;
+    if (fits && !exit) {
       exit=findExit(-1);
       if (exit) sign=-1;
+    }
+    // A one-customer counter needs only the actual approach and one
+    // outbound turn to be clear. Leave the surveyed crossings unchanged.
+    if(!exit && shop.outer){
+      const route=shortVisit(shop,city);
+      if(route) {
+        ({exit,sign,width,depth}=route);
+        compact=true;
+      }
     }
     // Never queue a customer on a pavement with no safe way out.
     if(!exit)continue;
     const seller = put({x,z,shop,who:shop.type===0 && shop.seed%2===0 ? 2 : [0,3,7][shop.seed%3],yaw:shop.yaw});
-    const queued = !!exit && shop.seed%3!==0;
-    shop.staff = {seller,span,queued,exit,sign,pace:.91+(shop.seed%19)*.01};
+    const queued = !compact && shop.seed%3!==0;
+    shop.staff = {seller,span:width,depth,compact,queued,exit,sign,pace:.91+(shop.seed%19)*.01};
     for (let i=0;i<=(queued?1:0);i++) {
       const female = shop.type<3 || (shop.type>=4 && i===1);
       const q=put({x,z,shop,visit:i+1,who:(female?[1,4,6]:[0,3,7])[(shop.seed+i+1)%3],yaw:shop.yaw+Math.PI});
@@ -108,7 +139,8 @@ function invite(q,life,T) {
          life.city.walks.over[p.link] || p.who===q.who && p.color===q.color) continue;
       const side=staff.sign*((p.X-shop.x)*shop.dx+(p.Z-shop.z)*shop.dz);
       const out=(p.X-shop.x)*shop.dz-(p.Z-shop.z)*shop.dx;
-      if(side< -staff.span || side> -2 || out<1.38 || out>2.65) continue;
+      if(side< -staff.span || side> (staff.compact?-1.27:-2) || out<1.38 || out>2.65) continue;
+      if(staff.compact && Math.abs(out-1.58)>.13)continue;
       p.off=true;
       life.on.people--;
       const {who,color,size,ph,yaw,X,Z,voice,face,build}=p;
@@ -143,7 +175,8 @@ export function errand(q,hour,T,dt,life) {
   if(q.lastVisit===undefined || Math.abs(T-q.lastVisit)>1 || q.arrival!==staff.arrival) {
     q.arrival=staff.arrival;
     const offset=staff.arrival!==undefined && T-staff.arrival<1 ? 1 : T*staff.pace+shop.seed%36;
-    const initial=(offset+(q.visit-1)*18)%36;
+    const initial=staff.compact && staff.arrival===undefined?
+      2+(offset%19):(offset+(q.visit-1)*18)%36;
     q.start=T-initial/staff.pace;
     q.entry=null;
     q.vacant=initial>=25;
@@ -154,7 +187,7 @@ export function errand(q,hour,T,dt,life) {
   if (q.vacant && life) invite(q,life,T);
   if (q.vacant) {q.here=false;return;}
   const phase=(T-q.start)*staff.pace;
-  let [side,out,dir]=position(phase,staff.span);
+  let [side,out,dir]=position(phase,staff.span,staff.depth);
   if (q.entry && phase<3) {
     side=q.entry[0]+(-1.08-q.entry[0])*phase/3;
     out=q.entry[1]+(1.58-q.entry[1])*phase/3;

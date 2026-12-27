@@ -9,9 +9,9 @@ export class Walks {
   }
   // Project a shop exit onto a pavement, never onto a crossing. Use the
   // direction along the front of the shop to choose which end to walk to.
-  pavement(x,z,dx,dz,city) {
+  pavement(x,z,dx,dz,city,reach=5) {
     const I=Math.floor(x/CELL), J=Math.floor(z/CELL), p=this.pts;
-    let best=5, exit=null;
+    let best=reach, exit=null;
     for(let i=I-1;i<=I+1;i++) for(let j=J-1;j<=J+1;j++) {
       const links=this.cells.get(i*4096+j);
       if(!links) continue;
@@ -23,11 +23,14 @@ export class Walks {
         const X=p[from*2]+t*u, Z=p[from*2+1]+t*v, d=Math.hypot(X-x,Z-z);
         if(d>=best) continue;
         let clear=true;
-        for(let k=0;k<=d;k+=.4) {
-          const a=k/Math.max(.01,d), A=x+(X-x)*a, B=z+(Z-z)*a;
-          if(city.clearance(A,B,.32)<.28 || city.roof(A,B)) {clear=false;break;}
+        const steps=reach>5?Math.max(1,Math.ceil(d/.1)):d/.4;
+        for(let k=0;k<=steps;k++) {
+          const a=k/Math.max(.001,steps), A=x+(X-x)*a, B=z+(Z-z)*a;
+          if(reach>5 && (city.roof(A-.12,B)||city.roof(A+.12,B)||city.roof(A,B-.12)||city.roof(A,B+.12))){clear=false;break}
+          if(city.clearance(A,B,.36)<(reach>5?.34:.28) || city.roof(A,B) || reach>5 && city.railed(A,B,1.3)) {clear=false;break;}
         }
         if(!clear || !city.open(x,z,X,Z,.16,.2)) continue;
+        if(reach>5 && (city.railed(X,Z,1.3)||city.clearance(X,Z,.32)<.28||city.roof(X,Z))) continue;
         const forward=u*dx+v*dz>=0;
         best=d;
         exit={link,from:forward?from:to,to:forward?to:from,s:(forward?t:1-t)*l,X,Z,d};

@@ -65,10 +65,30 @@ const jobs = {
       const {city}=ride.G, shops=city.shops.filter(q=>q.staff);
       const {followExit}=await import('./src/errands.js');
       let connected=0, walked=0, waited=0,minClearance=10,rail=false,invalid=[];
+      let compact=0, compactClearance=1, book=false;
+      const {atShop}=await import('./src/commerce.js');
       for(const shop of shops) {
         const {span,sign,exit}=shop.staff;
         if(!exit) {invalid.push(shop.seed);continue;}
         connected++;
+        if(shop.staff.compact){
+          compact++;
+          if(shop.seed===530107)book=true;
+          const {depth}=shop.staff;
+          const route=[atShop(shop,-span*sign,1.58),atShop(shop,span*sign,1.58),
+            atShop(shop,span*sign,depth),[exit.X,exit.Z]];
+          if(city.walks.over[exit.link])invalid.push(shop.seed);
+          for(let j=1;j<route.length;j++){
+            const [x,z]=route[j-1],[X,Z]=route[j];
+            const steps=Math.ceil(Math.hypot(X-x,Z-z)/.1);
+            if(!city.open(x,z,X,Z,.16,.2))invalid.push([shop.seed,j,"kerb"]);
+            for(let k=0;k<=steps;k++){
+              const u=x+(X-x)*k/steps,v=z+(Z-z)*k/steps;
+              if(city.roof(u,v)||city.railed(u,v,1.25))invalid.push([shop.seed,j,u,v]);
+              compactClearance=Math.min(compactClearance,city.clearance(u,v,.5));
+            }
+          }
+        }
         if(!exit.points) continue;
         const q={...exit,leg:0,ph:0,size:1,pace:1.28,yaw:0,
           X:shop.x+shop.dx*span*sign+shop.dz*2.48,
@@ -88,9 +108,11 @@ const jobs = {
       const residents=[...ride.G.life.cell.values()].flat();
       const portraits=new Set(residents.map(q=>q.face?(q.f?'f':'m')+q.face:'base'+q.who));
       const overlaps=residents.filter(q=>q.pair && q.pair[1].f===q.f && (q.face || q.who===q.pair[1].who) && q.face===q.pair[1].face).length;
-      return {shops:shops.length,connected,walked,waited,minClearance,rail,invalid,portraits:portraits.size,overlaps};
+      return {shops:shops.length,connected,walked,waited,minClearance,rail,invalid,compact,compactClearance,book,portraits:portraits.size,overlaps};
     });
     ok('all staffed shops have an exit',report.shops>614 && report.connected===report.shops,JSON.stringify(report));
+    ok('single-file approaches connect Le Cahier Bleu and clear the kerbs',
+      report.book && report.compact>200 && report.compactClearance>.26 && !report.invalid.length);
     ok('56 faces and distinct conversation partners',report.portraits===56 && !report.overlaps);
     ok('surveyed paths clear walls, avoid rails and wait at kerbs',
       report.walked===94 && report.waited===3 && report.minClearance>.26 && !report.rail && !report.invalid.length);

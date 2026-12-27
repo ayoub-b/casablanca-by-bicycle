@@ -32,7 +32,7 @@ export class Shape {
 export function batch(tiles, mat) {
   let v = 0, n = 0; const ids = new Map(); for (const [g] of tiles) { if (ids.has(g)) continue; ids.set(g, -1); v += g.attributes.position.count; n += g.index ? g.index.count : 0; }
   const b = new THREE.BatchedMesh(tiles.length, v, n, mat), I = new THREE.Matrix4(); b.sortObjects = false; b.at = []; const c = new THREE.Vector3();
-  const box = new THREE.Box3(), ball = new THREE.Sphere(); for (const [g, m] of tiles) { let G = ids.get(g); if (G < 0) { g.computeBoundingBox(); g.computeBoundingSphere(); ids.set(g, G = b.addGeometry(g)); b.getBoundingBoxAt(G, box); } const id = b.addInstance(G); b.setMatrixAt(id, m || I); b.getBoundingSphereAt(G, ball); b.boundingSphere ? b.boundingSphere.union(ball.clone().applyMatrix4(m || I)) : b.boundingSphere = ball.clone().applyMatrix4(m || I); const s = g.boundingSphere, k = m ? m.getMaxScaleOnAxis() : 1; c.copy(s.center); if (m) c.applyMatrix4(m); b.at.push([c.x, c.z, s.radius * k]); g.dispose(); }
+  const box = new THREE.Box3(), ball = new THREE.Sphere(); for (const [g, m] of tiles) { let G = ids.get(g); if (G < 0) { g.computeBoundingBox(); g.computeBoundingSphere(); ids.set(g, G = b.addGeometry(g)); b.getBoundingBoxAt(G, box); } const id = b.addInstance(G); b.setMatrixAt(id, m || I); b.getBoundingSphereAt(G, ball); b.boundingSphere ? b.boundingSphere.union(ball.clone().applyMatrix4(m || I)) : b.boundingSphere = ball.clone().applyMatrix4(m || I); const s = g.boundingSphere, k = m ? m.getMaxScaleOnAxis() : 1; c.copy(s.center); if (m) c.applyMatrix4(m); b.at.push([c.x, c.z, s.radius * k, g.boundingBox.max.y*k+(m?.elements[13]||0)]); g.dispose(); }
   b.frustumCulled = false; Batches.push(b); batch.done?.(b); return b;
 }
 /** Hands a shape to the graphics card right away, so that the city is never in memory twice while it is being built. */
@@ -58,8 +58,9 @@ export function near(x, z, deadline = Infinity, cursor = { batch:0, item:0 }) {
     const street=useWalls && b.material.userData.pools;
     const R=Math.min(b.userData.reach || Infinity,street?980:Infinity)*Scatter.reach;
     while (cursor.item < b.at.length) {
-      const i = cursor.item++, [X,Z,q] = b.at[i], d2 = (X-x)**2+(Z-z)**2;
-      const on = d2 < (R+q)**2 && d2*tiny*tiny < q*q;
+      const i = cursor.item++, [X,Z,q,top] = b.at[i], d2 = (X-x)**2+(Z-z)**2;
+      const on = d2 < (R+q)**2 && d2*tiny*tiny < q*q &&
+        !(useWalls && b.userData.blocks && d2>300**2 && occludedBlock(X-x,Z-z,q,top,d2));
       if (b.getVisibleAt(i) !== on) b.setVisibleAt(i,on);
       if (!(cursor.item%128) && performance.now()>=deadline) return cursor;
     }
@@ -142,6 +143,18 @@ export function streetHorizon(city,x,z,enabled) {
     for(let j=-4;j<=4;j++) edge=Math.max(edge,wall[(i+j)&127]);
     behind[i]=edge;
   }
+}
+// A whole block may disappear only if its highest corner is below
+// the line from a 5 m eye to a continuous 12 m wall. Expand the angle
+// on each side for travel between checks. Preserve open views and towers.
+function occludedBlock(x,z,r,top,d2){
+  const d=Math.sqrt(d2), front=d-r-24;
+  if(front<215 || top>68)return false;
+  const h=Math.round(Math.atan2(z,x)*rays/tau);
+  const spread=Math.ceil(Math.asin((r+24)/d)*rays/tau);
+  const limit=Math.min(100,front*7/Math.max(7,top)-12);
+  for(let j=h-spread;j<=h+spread;j++)if(behind[j&127]>=limit)return false;
+  return true;
 }
 export function hiddenByWall(x,z,d) {
   if(!useWalls || d<34 || d>170)return false;

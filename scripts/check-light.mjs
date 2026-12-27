@@ -63,6 +63,29 @@ try {
     },process.env.START);
     console.log('arrival',landing);
   }
+  if(process.env.PROFILE)await page.evaluate(()=>{
+    const {scene,cam,renderer,scatters}=ride.G;
+    window.profile=[];
+    scene.traverse(m=>{
+      if(!m.isMesh)return;
+      const label=scatters.findIndex(q=>q.mesh===m);
+      const before=m.onBeforeRender,after=m.onAfterRender;
+      let t,c;
+      m.onBeforeRender=function(...a){
+        before.apply(this,a);
+        t=renderer.info.render.triangles;c=renderer.info.render.calls;
+      };
+      m.onAfterRender=function(...a){
+        if(a[2]===cam){
+          const mat=a[4];
+          const tag=m.name||mat.name||mat.customProgramCacheKey?.().slice(0,39);
+          profile.push([renderer.info.render.triangles-t,renderer.info.render.calls-c,
+            label,tag,m.count||1,m.geometry.attributes.position?.count,m.type]);
+        }
+        after.apply(this,a);
+      };
+    });
+  });
   console.log('ready',level,width,height);
   for(const row of shots){
     if(labels.length&&!labels.includes(row[0]))continue;
@@ -89,6 +112,7 @@ try {
       const stats=[];
       const capture=()=>{
         post.mOut.uniforms.uSeed.value=13;
+        if(window.profile)profile.length=0;
         ride.draw();
         if(!cam.projectionMatrix.equals(projection))throw Error('Projection leaked from temporal pass');
         stats.push([post.frame,post.resolve?.uniforms.uHistory.value,post.motion?.count]);
@@ -101,7 +125,7 @@ try {
       }
       const png=renderer.domElement.toDataURL('image/png').split(',')[1];
       if(png.length<25000||renderer.getContext().isContextLost())throw Error('Missing WebGL capture '+name);
-      const info={name,png,hour,x,z,yaw,up,eye:cam.position.toArray(),rotation:cam.quaternion.toArray(),stats,...ride.info()};
+      const info={name,png,hour,x,z,yaw,up,eye:cam.position.toArray(),rotation:cam.quaternion.toArray(),stats,...ride.info(),profile:window.profile?.slice()};
       if(check && name==='market'){
         const v=cam.position.clone();
         for(let i=0;i<3;i++){
@@ -119,7 +143,7 @@ try {
       }
       return info;
     },{row,reference,samples:+(process.env.SAMPLES||1),check:!!process.env.CHECK});
-    console.log(JSON.stringify(info));
+    console.log(JSON.stringify({...info,profile:undefined}));
     await writeFile(join(out,row[0]+'.png'),Buffer.from(png,'base64'));
     await writeFile(join(out,row[0]+'.json'),JSON.stringify(info));
   }

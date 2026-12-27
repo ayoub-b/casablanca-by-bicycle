@@ -11,6 +11,7 @@ import { arcadeFront, passage } from './arcade.js';
 import { displays } from './wares.js';
 import { open } from './mood.js';
 import { approaches } from './approaches.js';
+import { washing, casements } from './residential.js';
 import { villa, tone as limeOf } from './villas.js';
 
 const KIT = models('assets/facades.bin'); KIT.catch(() => 0); // starts loading at once
@@ -389,7 +390,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-recess;reflectedLight.indirectSpecular*=1.-.85*recess;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=facEmit*1.6;');
   };
-  const tiles = new Map(), T = 118, col = new THREE.Color(), bal = [], awn = [], units = [], dishes = [], tanks = [], cafes = [], blind = [], stone = {}; let rnd = seeded(7), fine = null; /* the mouldings being made, or null while the walls go up */ const set = (k, q) => { if (!fine === (k === 'gable')) (stone[k] ||= []).push(q); }; // gables show from afar and are made at once
+  const tiles = new Map(), T = 118, col = new THREE.Color(), bal = [], framed = [], awn = [], units = [], dishes = [], tanks = [], cafes = [], blind = [], stone = {}; let rnd = seeded(7), fine = null; /* the mouldings being made, or null while the walls go up */ const set = (k, q) => { if (!fine === (k === 'gable')) (stone[k] ||= []).push(q); }; // gables show from afar and are made at once
   /** The colour the shader gives to a wall of colour c, for the stonework on it. */
   const tone = c => { const l = (c.r + c.g + c.b) / 3; return new THREE.Color((c.r * .62 + l * 1.015 * .38) * 1.0, (c.g * .62 + l * .38) * 1.0, (c.b * .62 + l * .97 * .38) * 1.0); };
   const awnCols = ['#9a3a2e', '#3d5f86', '#3f6b4f', '#b98f45', '#cfc6b2', '#6f3038', '#7a6a4e'].map(c => new THREE.Color(c));
@@ -456,6 +457,10 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           if (long) for (let f = 2; f < Math.max(3, top); f++) if (on(f)) { const e = Math.min(1.1, len * .08), a = [x1 + dx * e, z1 + dz * e], c = [x2 - dx * e, z2 - dz * e]; if (!city.roof((a[0] + c[0]) / 2 + nx * 1.6, (a[1] + c[1]) / 2 + nz * 1.6)) { deck(t, [[a[0] + nx * 1.05, a[1] + nz * 1.05], [c[0] + nx * 1.05, c[1] + nz * 1.05]], [a, c], g + (f - 1) * 3.2 - .08, b.style === 1 ? .18 : 1.0, b.seed, col); if (b.style === 1) { const l = len - 2 * e, k = Math.max(1, Math.round(l / 2)), y = g + (f - 1) * 3.2 + .1; for (let i = 0; i < k; i++) { const u = e + (i + .5) * l / k; set('rail', { x: x1 + dx * u + nx * 1.05, z: z1 + dz * u + nz * 1.05, y, yaw, s: l / k / 2, sy: 1, sz: 1, color: tc }); } for (const u of [e + .08, len - e - .08]) set('rail', { x: x1 + dx * u + nx * .53, z: z1 + dz * u + nz * .53, y, yaw: yaw + (u < len / 2 ? -1 : 1) * Math.PI / 2, s: .5, sy: 1, sz: 1, color: tc }); for (let c = 0; c <= n; c++) { const u = Math.max(e + .25, Math.min(len - e - .25, c * cw)); set('bracket', { x: x1 + dx * u, z: z1 + dz * u, y: y - .19, yaw, s: 1.2, sy: 1, sz: 1.25, color: tc }); } } } }
           for (let c = 0; c < n; c++) {
             const u = (c + .5) * cw, x = x1 + dx * u, z = z1 + dz * u; if (city.roof(x + nx * 1.6, z + nz * 1.6)) continue;
+            if(!fine && b.style===2 && ((c+Math.floor(sd*3))%3)!==1) {
+              for(let f=1;f<=Math.min(top,3);f++)if(!on(f))
+                framed.push({x,z,y:g+(f-1)*3.2,yaw,color:fr(53)>.22?IRON:tc});
+            }
             if (Math.abs((c + Math.floor(b.seed * 3)) % 3 - 1) < .5) for (let f = 1; f <= top; f++) if (!on(f) && !(arcs && f === top)) b.style === 1 ? set(solid ? 'stone' : 'iron', fine || { x, z, y: g + (f - 1) * 3.2 + .02, yaw, s: (cw - .24) / 2.96, sy: 1, sz: 1, color: tc }) : fine || bal.push({ x, z, y: g + (f - 1) * 3.2, yaw, s: cw - .24, sy: 1, sz: 1, color: solid ? col.clone() : IRON, solid });
             if (b.style === 1) { const door = Math.abs((c + Math.floor(sd * 3)) % 3 - 1) < .5; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             for (let f = 1; f <= top; f++) if (rnd() < .07) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
@@ -498,7 +503,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
-  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
+  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / 4), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
     wrap(); for (const t of lows.values()) list.push([t.build(), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); lows.clear(); wrap(850);
     /** Mouldings and stonework are only there where they can be made out: made square by square as the rider comes near, dropped behind.
      * A few milliseconds a call, or `all` at once. Returns whether there is more to do. */
@@ -525,7 +530,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   // what people add to their walls
   const dish = new Shape(), bowl = new THREE.SphereGeometry(.62, 18, 5, 0, Math.PI * 2, 0, .62); dish.add(bowl, { at: [0, .95, .38], rot: [-2.2, 0, 0], color: '#b9b8b2' }).cyl(.02, .02, .8, 6, { at: [0, .35, 0], color: '#77797a' }).tube([[0, .62, -.1], [0, .72, -.66]], .012, { color: '#77797a' }).box(.07, .07, .12, { at: [0, .75, -.68], color: '#4a4c4e' });
   const ac = new Shape().box(.82, .56, .30, { at: [0, 0, -.2], color: '#cfcdc4' }).box(.02, .5, .30, { at: [.18, 0, -.205], color: '#b3b1a8' }).cyl(.215, .215, .02, 20, { at: [-.12, 0, -.352], rot: [Math.PI / 2, 0, 0], color: '#35383a' }).torus(.215, .012, { at: [-.12, 0, -.362], color: '#a9a79e' }, 4, 20).cyl(.05, .05, .03, 10, { at: [-.12, 0, -.36], rot: [Math.PI / 2, 0, 0], color: '#a9a79e' }).tube([[.38, -.1, -.1], [.5, -.4, -.03], [.46, -1.3, -.02]], .014, { color: '#d8d6cc' }); for (let i = 0; i < 6; i++) ac.box(.42, .006, .008, { at: [-.12, -.17 + i * .07, -.366], color: '#a9a79e' });
-  const wash = new Shape(), cl = ['#b9402f', '#e6e2d8', '#2d4a78', '#d8b24a', '#dcd9d2', '#5d7f6d', '#8b4a68', '#e9e6df']; let wx = -.46, wr = seeded(3); while (wx < .40) { const w = .06 + wr() * .13, h = .45 + wr() * .6, g = new THREE.PlaneGeometry(w, h, 4, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, .02 * Math.sin(p.getX(i) * 70) * (.5 - p.getY(i) / h)); g.computeVertexNormals(); wash.add(g, { at: [wx + w / 2, 1.0 - h / 2, -1.03], color: cl[Math.floor(wr() * cl.length)] }); wx += w + .012; }
+
   const pots = new Shape(); for (let i = 0; i < 4; i++) { const x = -.36 + i * .22; pots.cyl(.055, .04, .24, 9, { at: [x, .2, -.72], color: '#9c5636', scale: [.6, 1, 2] }); for (let k = 0; k < 12; k++) pots.add(new THREE.PlaneGeometry(.05, .30).translate(0, .15, 0), { at: [x, .3, -.72], rot: [.5 + .5 * Math.sin(k * 2), k * 2.4, 0], color: ['#3f6130', '#56793a', '#2f4d28'][k % 3] }); }
   const tank = new Shape().cyl(.55, .55, 1.1, 14, { at: [0, .95, 0], color: '#b9bcbb' }).cyl(.2, .55, .18, 14, { at: [0, 1.58, 0], color: '#b9bcbb' }).box(1.1, .4, 1.1, { at: [0, .2, 0], color: '#a79f90' });
   const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, o), bi = bal.filter(b => !b.solid), bs = bal.filter(b => b.solid), some = (l, k, f) => l.filter(() => rnd() < k).map(f || (q => ({ ...q, color: undefined })));
@@ -547,6 +552,10 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if(i===1){item.lowMax=46;item.lowCast=14}
         if(i===2)item.lowMin=46
       }
+      if(kind==='shield'||kind==='pier'){
+        if(i===0)item.lowMax=16;
+        if(i===1)item.lowMin=16;
+      }
       item.step=4
       item.nextDetail=levels[i+1]
       item.follows=i>0
@@ -555,7 +564,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   }
   const all = [...parts, S(bi, near.build(), metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, iron.build(), pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, full.build(), pm, { max: 190, cap: 4000, shadow: true }),
     S(awn.filter((q, i) => q.striped ?? i % 5 < 2), awning(true), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), awning(false), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
-    S(some(bal, .16), wash.build(), pm, { max: 95, cap: 500, shadow: true, cast: 36 }), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
+    ...washing(scene,some(bal,.24),sky.time), ...casements(scene,framed), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;

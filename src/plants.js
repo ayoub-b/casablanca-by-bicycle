@@ -13,7 +13,7 @@ const SWAY = 'float mv=mod(aMove,5.);if(mv>0.){float q=uT*1.15+instanceMatrix[3]
 export function leafMat(time, bloom = false) {
   const m = new THREE.MeshStandardMaterial({ map: picture('leaves.webp', true), vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .62, envMapIntensity: .5, color: '#eef2da' });
   m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = 'attribute float aMove;uniform float uT;varying float vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=step(5.,aMove);' + SWAY); s.fragmentShader = 'varying float vG;\n' + s.fragmentShader;
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 tq=texture2D(map,vMapUv);{vec2 d=fwidth(vMapUv*vec2(2048.,1024.));tq.a*=1.+.28*max(0.,log2(max(max(d.x,d.y),1.)));}diffuseColor*=tq;' + (bloom ? 'if(vG<.5)diffuseColor.rgb=vColor.rgb*(.55+1.9*tq.g);else diffuseColor.rgb=tq.rgb*.80;' : ''))
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 tq=texture2D(map,vMapUv);{vec2 d=fwidth(vMapUv*vec2(2048.,1024.));tq.a*=1.+.28*max(0.,log2(max(max(d.x,d.y),1.)));}diffuseColor*=tq;' + (bloom ? 'if(vG<.5)diffuseColor.rgb=vColor.rgb*(.49+1.52*tq.g);else diffuseColor.rgb=tq.rgb*.80;' : ''))
       .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal); diffuseColor.rgb*=mix(vec3(.69,.75,.73),vec3(1.),smoothstep(-.4,.15,dot(normal,normalize(vViewPosition))));vec3 nonPerturbedNormal=normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS>0
@@ -25,7 +25,7 @@ export function leafMat(time, bloom = false) {
 export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp', true), normalMap: picture(name + '_n.webp') }; return new THREE.MeshStandardMaterial({ ...o, roughness: .9 }); }
 
 /** Fronds of a date palm, crown at height H. */
-export function fronds(count, seg, H, wide = 1, long = 1) {
+export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
   const g = new Cards(), r = seeded(9);
   for (let i = 0; i < count; i++) {
     const t=i/count, yaw=i*2.39996+r()*.34, up=1.42-t*2.15+(r()-.5)*.24;
@@ -38,29 +38,31 @@ export function fronds(count, seg, H, wide = 1, long = 1) {
       const y=H+.15+Math.sin(up)*L*q-sag*q*q*(.41+.38*Math.cos(up)+.24*q*q);
       P.push(out.clone().multiplyScalar(.12+h).addScaledVector(side,twist*q*q).setY(y));
     }
-    for (let k=0;k<seg;k++) for (const s of [-1,1]) {
+    for (let k=0;k<seg;k++) for (const s of (distant?[1]:[-1,1])) {
       // Progressively narrower pinnae at each end. Independent notches on
       // either side break the silhouette without adding triangles.
-      const at=(j,e)=>{
+      const at=(j,e,wing=s)=>{
         const q=j/seg, d=P[Math.min(seg,j+1)].clone().sub(P[Math.max(0,j-1)]).normalize();
         const nrm=side.clone().cross(d).normalize();
         if(nrm.y<0 && up<1)nrm.negate();
         const seed=Math.sin((i+3)*129.8+j*4.29+s*2.71)*987.2;
         const rand=seed-Math.floor(seed);
         const fan=(.19+.81*Math.sin(q*Math.PI)**.56)*(rand<.09?.49:.9+rand*.13);
-        const pos=P[j].clone().addScaledVector(side,s*e*W*fan)
+        const pos=P[j].clone().addScaledVector(side,wing*e*W*fan)
           .addScaledVector(nrm,-e*fan*(.15+.34*q+rand*.09));
-        const nn=nrm.clone().addScaledVector(side,s*.44).add(pos.clone()
+        const nn=nrm.clone().addScaledVector(side,wing*.44).add(pos.clone()
           .sub(V(0,H-.6,0)).normalize().multiplyScalar(.65)).normalize();
-        return [pos,nn,.505+q*.487,.5+s*e*.47,.35+q*1.6,tone*(.62+.38*q)*(e?.94:1)];
+        return [pos,nn,.505+q*.487,.5+wing*e*.47,.35+q*1.6,tone*(.62+.38*q)*(e?.94:1)];
       };
-      g.quad(at(k, 0), at(k + 1, 0), at(k + 1, 1), at(k, 1));
+      // A distant frond keeps its bent spine and the complete UV footprint.
+      if(distant)g.quad(at(k,1,-1),at(k+1,1,-1),at(k+1,1),at(k,1));
+      else g.quad(at(k,0),at(k+1,0),at(k+1,1),at(k,1));
     }
   }
   return g.build();
 }
-export function palmTrunk(H, n, slim = 1) {
-  const pts = [[.46, 0], [.36, .5], [.30, 1.6], [.27, H * .55], [.27, H - 1.1], [.36, H - .6], [.44, H - .15], [.34, H + .15], [.05, H + .4]].map(p => new THREE.Vector2(p[0] * slim, p[1])), g = new THREE.LatheGeometry(pts, n), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, p.getY(i) / 1.9); return g;
+export function palmTrunk(H, n, slim = 1, distant = false) {
+  const pts = [[.46, 0], [.36, .5], [.30, 1.6], [.27, H * .55], [.27, H - 1.1], [.36, H - .6], [.44, H - .15], [.34, H + .15], [.05, H + .4]].map(p => new THREE.Vector2(p[0] * slim, p[1])), g = new THREE.LatheGeometry(distant?[pts[0],pts[2],pts[4],pts[6]]:pts, n), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, p.getY(i) / 1.9); return g;
 }
 /** Where the limbs of a street ficus end and carry leaves: [x, y, z, size]. Two shapes of tree. */
 const LOBES = [
@@ -93,10 +95,43 @@ export function hedge(n) {
 
 /** Smaller things in the gardens, of the same leaves: lobes, height of the middle, stem. */
 export const CITRUS = { L: [[0, 2.05, 0, .82], [.5, 1.65, .3, .62], [-.45, 1.7, -.35, .62], [-.2, 1.6, .5, .5]], y: 1.6, stem: [1.5, .09, .06] }, SHRUB = { L: [[0, .62, 0, .62], [.5, .42, .2, .46], [-.45, .4, -.25, .46], [.1, .36, -.5, .4]], y: .25 }, CYPRESS = { L: Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [Math.sin(i * 2.4) * .10, .7 + t * 6.1, Math.cos(i * 2.4) * .10, .60 * Math.sqrt(Math.max(.06, 1 - t ** 2.2)) * (t < .1 ? .85 : 1)]; }), y: 3.2, stem: [1.2, .11, .09] };
-/** A Norfolk pine: storeys of flat branches round a straight trunk, fifteen metres high. */
+// Tiers of Araucaria. The older lower limbs bow under their own weight.
+// Break the outline with lateral sprays rather than stacking identical fans.
 export function norfolk(levels, arms) {
-  const g = new Cards(), r = seeded(3), H = 15.5; for (let l = 0; l < levels; l++) { const t = l / (levels - 1), y = 2.6 + t * 12.4, R = 3.1 * (1 - t) ** .8 + .35, turn = l * 1.1; for (let a = 0; a < arms; a++) { const w = turn + a / arms * 6.283 + (r() - .5) * .2, o = V(Math.cos(w), 0, Math.sin(w)), s = V(-o.z, 0, o.x), W = .42 + .12 * R, up = .16 + r() * .1; let was = null; for (let k = 0; k <= 2; k++) { const q = k / 2, c = o.clone().multiplyScalar(R * q).setY(y + R * up * q * q + (k === 1 ? -.06 : 0)), row = [-1, 1].map(e => [c.clone().addScaledVector(s, e * W * (1 - q * .55)), V(o.x * .4, .9, o.z * .4).normalize(), .505 + q * .487, .5 + e * .47, q * .5, .42 + .3 * q]); if (was) g.quad(was[0], row[0], row[1], was[1]); was = row; } } }
-  const N = 6; for (let i = 0; i < N; i++) { const p = i / N * 6.283, q = (i + 1) / N * 6.283, P = (t, R, y) => [V(Math.cos(t) * R, y, Math.sin(t) * R), V(Math.cos(t), 0, Math.sin(t)), .125, .27, 0, .75]; g.quad(P(p, .24, 0), P(p, .03, H), P(q, .03, H), P(q, .24, 0)); } return g.build();
+  const g=new Cards(),r=seeded(3),near=levels>10,steps=near?3:1;
+  for(let l=0;l<levels;l++) {
+    const t=l/(levels-1),y=2.7+t*12.35,R=3.12*(1-t)**.81+.33;
+    for(let i=0;i<arms;i++) {
+      const a=l*1.14+i/arms*6.283+(r()-.5)*.49;
+      const out=V(Math.cos(a),0,Math.sin(a)),side=V(-out.z,0,out.x);
+      const L=R*(.73+r()*.36),w=(.24+.14*L)*(near?1:1.75);
+      const up=-.22+.35*t+r()*.18,lean=(r()-.5)*.56,shade=.76+r()*.26;
+      let prev;
+      for(let j=0;j<=steps;j++) {
+        const f=j/steps;
+        const p=out.clone().multiplyScalar(L*f).addScaledVector(side,lean*f*f)
+          .setY(y+L*f*(up-.08+.27*f*f));
+        const n=out.clone().multiplyScalar(.68).setY(.68+.3*t).normalize();
+        const row=[-1,1].map(s=>[p.clone().addScaledVector(side,s*w*(1-.5*f)),
+          n,.506+f*.48,.5+s*.47,.45*f,shade*(.78+.22*f)]);
+        if(prev)g.quad(prev[0],row[0],row[1],prev[1]);
+        prev=row;
+        if(near && j>0)for(const d of [-1,1]){
+          const tip=p.clone().addScaledVector(side,d*w*(.25+.56*r()));
+          tip.y-=w*(.1+.44*r());
+          spray(g,r,tip,n.clone().addScaledVector(side,d*.66).normalize(),w*(.61+.28*r()),.52*f,shade);
+        }
+      }
+    }
+  }
+  for(let i=0;i<6;i++) {
+    const p=i*Math.PI/3,q=(i+1)*Math.PI/3;
+    const P=(a,r,y)=>[V(Math.cos(a)*r,y,Math.sin(a)*r),V(Math.cos(a),0,Math.sin(a)),.125,.27,0,.8];
+    const start=g.c.length;
+    g.quad(P(p,.22,0),P(p,.03,15.5),P(q,.03,15.5),P(q,.22,0));
+    for(let k=start;k<g.c.length;k+=3){g.c[k]*=1.43;g.c[k+1]*=.56;g.c[k+2]*=.74}
+  }
+  return g.build();
 }
 const spray = (g, r, o, N, S, move, t) => { const k = N.clone().add(V(r() - .5, r() - .5, r() - .5).multiplyScalar(1.1)).normalize(), x = V(r() - .5, r() - .5, r() - .5).cross(k).normalize(), z = k.clone().cross(x), qu = Math.floor(r() * 2) * .25 + .125, qv = Math.floor(r() * 2) * .5 + .25, c = (p, q) => [o.clone().addScaledVector(x, p * S).addScaledVector(z, q * S).addScaledVector(k, -(p * p + q * q) * S * .2), N, qu + p * .122, qv + q * .244, move, t]; g.quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)); };
 /** Two metres of hedge grown up behind a wall and over it. The top of the wall is at 0, the street towards +x. */
@@ -106,7 +141,7 @@ export function over(n, size = .30) {
 }
 /** Bougainvillea falling over a wall: three metres of it, flowers with green between them. */
 export function falls(n, size = .24) {
-  const g = new Cards(), r = seeded(12); for (let i = 0; i < n; i++) { const u = (r() + r() - 1) * 1.5, k = Math.max(0, 1 - (u / 1.55) ** 2), a = -1.25 + r() * 3.6, out = Math.cos(a), top = Math.sin(a), hang = top < 0 ? 1.1 + .5 * Math.sin(u * 4.1) : .75, o = V(-.10 + out * (.30 + .28 * k), .10 + top * hang * (.3 + .7 * k), u), N = V(out, Math.max(0, top) + .2, (r() - .5) * .6).normalize(), green = r() < .34; spray(g, r, o, N, size * (.75 + r() * .6), (green ? 5 : 0) + .3, .8 + .4 * r()); } return g.build();
+  const g = new Cards(), r = seeded(12); for (let i = 0; i < n; i++) { const u = (r() + r() - 1) * 1.5, k = Math.max(0, 1 - (u / 1.55) ** 2), a = -1.25 + r() * 3.6, out = Math.cos(a), top = Math.sin(a), hang = top < 0 ? .82 + .25 * Math.sin(u * 4.1) : .75, o = V(-.10 + out * (.30 + .28 * k), .10 + top * hang * (.3 + .7 * k), u), N = V(out, Math.max(0, top) + .2, (r() - .5) * .6).normalize(), green = r() < .54; spray(g, r, o, N, size * (.75 + r() * .6), (green ? 5 : 0) + .3, .8 + .4 * r()); } return g.build();
 }
 /** A bush in flower: the same bush, half of its leaves petals. */
 export function flowering(n, size) { const g = ficus(n, size, SHRUB), m = g.attributes.aMove.array, quad = n > 100 ? 12 : 6; for (let i = 0; i < m.length; i++) if (Math.floor(i / quad) % 5 < 3) m[i] = 5.4; return g; }
