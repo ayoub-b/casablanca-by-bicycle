@@ -33,7 +33,7 @@ export function survey(city){
       const lo=Math.round(first*n/slots)*len/n,hi=Math.round((first+1)*n/slots)*len/n;
       const mid=(lo+hi)/2,x=ax+dx*mid,z=az+dz*mid,w=hi-lo-.045;
       const h=Math.min([3.17,4.23,3.87,4.16][b.style],b.h-.04);
-      const seed=point+31,base=kind==='pharmacy'?'#146342':palette[district][seed%3];
+      const seed=point+31,base=kind==='pharmacy'?'#146342':palette[district%palette.length][seed%3];
       const slug=index===0?districts[district][0]:'adresse-'+point;
       const shop={point,name,kind,district,seed,base,trim:gold[seed%4],x,z,w,h,dx,dz,slug,lo,hi};
       design(shop);

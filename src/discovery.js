@@ -1,3 +1,4 @@
+import {highlights} from './highlights.js';
 // The rider's notebook is independent of race and landmark progress.
 // Persist POI ids, since a district's anchor slug may change with the route.
 export class Discovery {
@@ -40,7 +41,7 @@ export class Discovery {
       if(!p.slug||p.off)continue;
       const shop=this.bySlug.get(p.slug);
       if(!shop){other.push(p);continue}
-      if(this.theme&&p.kind!==this.theme)continue;
+      if(this.theme==='icons'?!highlights.has(shop.point):this.theme&&p.kind!==this.theme)continue;
       if(!this.seen.has(shop.point))nearby.push({p,d:Math.hypot(p.x-bike.x,p.z-bike.z)});
     }
     nearby.sort((a,b)=>a.d-b.d);

@@ -195,9 +195,35 @@ function queueRows(attribute,first,end){
   attribute.needsUpdate=true;
 }
 
+// Some nearby cornices, balcony rails and mouldings must stay available
+// for shadows even behind the rider. At draw time shorten just the visible
+// pass to the last instance touching the exact camera frustum. No repacking
+// of rows, no new uploads. Opt in only for rigid, undeformed geometries.
+const rigidView=new THREE.Matrix4(), rigidFrustum=new THREE.Frustum();
+const rigidMatrix=new THREE.Matrix4(), rigidSphere=new THREE.Sphere();
+function trimRigid(mesh){
+  let count;
+  mesh.onBeforeRender=(renderer,scene,camera)=>{
+    count=mesh.count;
+    if(!count || !camera.isPerspectiveCamera || camera.isArrayCamera)return;
+    rigidView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      .multiply(mesh.matrixWorld);
+    rigidFrustum.setFromProjectionMatrix(rigidView,camera.coordinateSystem,camera.reversedDepth);
+    const sphere=mesh.geometry.boundingSphere;
+    while(mesh.count){
+      mesh.getMatrixAt(mesh.count-1,rigidMatrix);
+      rigidSphere.copy(sphere).applyMatrix4(rigidMatrix);
+      rigidSphere.radius+=.05;
+      if(rigidFrustum.intersectsSphere(rigidSphere))break;
+      mesh.count--;
+    }
+  };
+  mesh.onAfterRender=()=>{ mesh.count=count; };
+}
+
 /** Many copies of one thing, of which only those near the camera are drawn. items: {x,z,y?,yaw?,s?,color?}, or 'live' when they come and go by the square (load, drop). */
 export class Scatter {
-  constructor(scene, items, geo, mat, { min = 0, max = 300, cap = 4000, shadow = false, cast = 64, cell = 60, step = 18 } = {}) {
+  constructor(scene, items, geo, mat, { min = 0, max = 300, cap = 4000, shadow = false, cast = 64, cell = 60, step = 18, rigid = false } = {}) {
     if(!geo.boundingSphere) geo.computeBoundingSphere();
     this.extent=geo.boundingSphere.radius+geo.boundingSphere.center.length();
     Object.assign(this, { min, max, step, cell, cast }); const live = items === 'live', P = live ? null : Pack.of(items, cell), col = live || !!P.tint; this.packs = new Map(live ? [] : [[0, P]]); this.live = live;
@@ -206,6 +232,7 @@ export class Scatter {
     if (col) this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     // only the copies close enough to matter are drawn into the shadow map; update() puts those first
     const m = this.mesh; let all = 0; this.all = 0; m.onBeforeShadow = () => { all = m.count; m.count = this.short ? this.all : Math.min(all, this.close); }; m.onAfterShadow = () => { m.count = all; }; this.close = 0;
+    if(rigid)trimRigid(m);
     scene.add(this.mesh); this.last = null;
   }
   load(k, pack) { this.packs.set(k, pack); this.last = null; }

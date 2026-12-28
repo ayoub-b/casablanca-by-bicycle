@@ -1,5 +1,34 @@
 # Vérification des façades à hauteur de vélo
 
+## Passage de 432 à 864 adresses
+
+Comparaison avec la version publique `3b3149a`, dans Chromium sous SwiftShader, rendu logiciel en mode léger à 512 × 320 pixels. Pour chaque rue, la caméra, l’heure et le niveau de détail sont identiques. Une première image avec mise à jour des ombres précède cinq rendus à chaud synchronisés par lecture d’un pixel. Chaque ligne donne la variation de la médiane des cinq temps. Une valeur négative indique un rendu plus rapide.
+
+| Caméra | Essai 1 | Essai 2 |
+| --- | ---: | ---: |
+| Novotel | +27,2 % | −43,6 % |
+| Prince | −28,8 % | −43,8 % |
+| Snack Amine | −11,9 % | −17,7 % |
+| Mövenpick | +43,2 % | +32,5 % |
+| Moyenne des quatre médianes | +2,1 % | −28,8 % |
+
+Le premier essai utilise 48 pas de simulation. Pour le second, les pages sont chargées dans l’ordre inverse, chacune passe au premier plan et la simulation tourne 120 pas avant capture. Les quatre médianes passent en moyenne de 1 839 à 1 310 ms au second essai. La somme des temps de première image augmente de 4,8 %. Le Mövenpick passe d’un bloc générique à un hôtel avec hall et façades latérales. La régression sur cette vue reste à traiter.
+
+Pour les quatre vues du second essai réunies, 1 950 012 triangles sont soumis contre 2 038 792, et 559 appels de rendu contre 569. Les deux essais précèdent les dernières retouches locales à La Sqala et à la Villa des Arts. Les mesures varient avec la charge du processeur. Il manque des mesures sur téléphone et GPU physique pour conclure sur la fluidité réelle.
+
+Contrôles automatisés depuis la racine du dépôt
+
+```sh
+node scripts/check-addresses.mjs
+node scripts/check-discovery.mjs
+node scripts/check-visibility.mjs
+node scripts/check-floor-cull.mjs
+node scripts/check-wall-cover.mjs
+node scripts/check-scatter-uploads.mjs
+```
+
+## Archive du passage de 240 à 432 adresses
+
 [Comparer sept rues dans le jeu](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#341-compare)
 
 ## Temps de rendu

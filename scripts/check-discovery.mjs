@@ -1,4 +1,5 @@
 // node scripts/check-discovery.mjs
+import {highlights,localNames} from '../src/highlights.js';
 // Test every departure on the static street graph. The addresses job in
 // scripts/check.mjs exercises actual guidance and cancellation in Chromium.
 import assert from 'node:assert/strict';
@@ -30,8 +31,13 @@ const store={
 };
 
 const book=new Discovery(shops,store);
-assert.equal(shops.size,432);
-for(const theme of ['','cafe','hotel']){
+assert.equal(shops.size,864);
+for(const id of highlights)assert.ok(shops.has(id),String(id));
+for(const [id,names] of Object.entries(localNames)){
+  const s=shops.get(+id);
+  for(const name of names)assert.ok(finder.search(name,s).some(v=>v.slug===s.slug),name);
+}
+for(const theme of ['','cafe','hotel','icons']){
   book.theme=theme;
   let trips=0,legs=0,extensions=0;
   for(const start of shops.values()){
@@ -45,7 +51,8 @@ for(const theme of ['','cafe','hotel']){
     const stops=[origin];
     for(const place of picks){
       const label=start.name+' → '+place.fr;
-      if(theme)assert.equal(place.kind,theme,label);
+      if(theme==='icons')assert.ok(highlights.has(book.bySlug.get(place.slug).point),label);
+      else if(theme)assert.equal(place.kind,theme,label);
       assert.ok(place.arrival&&!place.off,label);
       assert.ok(stops.every(q=>distance(q,place.arrival)>16),label);
       assert.ok(book.visit(place.slug),label);

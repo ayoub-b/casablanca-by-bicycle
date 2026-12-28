@@ -71,12 +71,15 @@ try{
      const blade=s.design?.sign==='blade'; const d=Math.max(s.w*.96,(s.h+(blade?2.8:.22))*1.92)+.5;
      cam.position.set(-d*.095,s.h*.47,d);cam.lookAt(0,s.h*.49+(blade?1.18:.09),0);
      if(upper){
-       floor.position.z=[40,41,43,341,945].includes(i)?-490:-.03;
+       floor.position.z=[40,41,43,341,945,45,141,492].includes(i)?-490:-.03;
        cam.fov=33;
        const {w,H,x0}=s.upper||{w:s.w,H:s.h,x0:0};
        const distance=Math.max(w,H)*1.92+1.6;
        cam.position.set(-x0-distance*.13,H*.38,distance);
        cam.lookAt(-x0,H*.49,0);
+       if(i===45){cam.position.set(45,18,65);cam.lookAt(12,31,-6);cam.fov=52}
+       if(i===141){cam.position.set(41,13,51);cam.lookAt(3,17,-4);cam.fov=42}
+       if(i===492){cam.position.set(22,4,26);cam.lookAt(6,5,-4);cam.fov=41}
        if(i===945){cam.position.set(-50,9,54);cam.lookAt(-3.63,8.94,-9.09);cam.fov=43.5}
        if(i===40){cam.position.set(62,18,66);cam.lookAt(-13.5,18.5,-17.6);cam.fov=37.5}
        if(i===41){cam.position.set(-48,17,72);cam.lookAt(4.76,31.84,-6.93);cam.fov=48.3}

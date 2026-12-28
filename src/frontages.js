@@ -136,7 +136,7 @@ export function frontages({site,mesh,tex,painted,clock,market}) {
       for(const y of [2.72,3.4]) box(iron,.47,.12,.48,s*2.83,y,-5.85);
     }
     box(glass,4.34,3.06,.12,0,7.47,-6.5);
-    for(let i=-5;i<=5;i++) box(iron,.06,3.09,.12,i*.422,7.47,-6.61);
+    for(let i=-3;i<=3;i++) box(iron,.066,3.09,.12,i*.632,7.47,-6.61);
     for(let j=0;j<=5;j++) box(iron,4.31,.064,.08,0,6+j*.61,-6.62);
     box(shadow,5.76,.46,2.35,0,4.68,-6.44);
     box(white,5.98,.24,2.56,0,4.99,-6.44);

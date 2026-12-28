@@ -1,3 +1,4 @@
+import {wallCover} from './wall-cover.js';
 import {planElevations} from './elevations.js';
 import {survey} from './address-book.js';
 import {uploadOnce} from './upload.js';
@@ -62,7 +63,20 @@ float trade(float bay,float seed){
 vec3 interior(float seed){
   return mix(vec3(1.12,.96,.79),vec3(.86,1.,1.09),fract(seed*17.81));
 }
-float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+1.),f.x),f.y);}
+// Hash all four corners of a plaster cell together. X and Y each have
+// only two distinct coordinates. Share their scaling, fract and offsets
+// across both rows while keeping the same hash and interpolation order.
+float hn(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  vec4 a=fract(vec4(i,i+1.)*vec4(.1031,.1030,.1031,.1030));
+  vec4 b=a+33.33;
+  vec4 q=a.xzxz*b.yyww+a.yyww*b.xzxz;
+  vec4 x=a.xzxz+q,y=a.yyww+q;
+  vec4 h=fract((x+y)*x);
+  f=f*f*(3.-2.*f);
+  vec2 rows=mix(h.xz,h.yw,f.x);
+  return mix(rows.x,rows.y,f.y);
+}
 float bx(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
 vec3 paintOf(float s){return s<.2?vec3(.05,.14,.30):s<.4?vec3(.05,.20,.14):s<.6?vec3(.22,.12,.06):s<.8?vec3(.30,.36,.36):vec3(.27,.085,.06);}
 vec3 facEmit,rd,sl,facN;float facRough,facMetal,recess;vec2 gx,gy;
@@ -415,7 +429,7 @@ void facade(inout vec3 c){
 export async function buildBuildings(scene, city, sky, told = () => 0) {
   survey(city);
   planElevations(city);
-  const aprons=[], signWalls=[];
+  const aprons=[], signWalls=[], registerCover=wallCover();
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uRaise:{value:new Float32Array(6)}, tDisplays:{value:picture("displays.webp",true)}, uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
   mat.onBeforeCompile = s => {
@@ -475,7 +489,15 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           const ax=(z1-z2)*depth/len, az=(x2-x1)*depth/len;
           wall(t,x1,z1,x2,z2,top,H+par,H+.5,b.seed,b.style,col);
           wall(t,x1+ax,z1+az,x2+ax,z2+az,0,top,H+.5,b.seed,11,col);
-        } else wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
+        } else {
+          wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
+          if(!fine && !ri && (b.storefronts || len>=32) && len>=9 && H>6){
+            // Use the rounded coordinates sent to the GPU. Skip party walls,
+            // arcades, temporary detail, and any tile outside the packed range.
+            const k=(t.n-4)*4, dx=t.p[k+4]-t.p[k], dz=t.p[k+6]-t.p[k+2], l=Math.hypot(dx,dz);
+            (t.cover ||= []).push([t.ox+t.p[k]*.01,t.oz+t.p[k+2]*.01,dx/l,dz/l,l*.01,t.p[k+9]*.01]);
+          }
+        }
         if (n < 1 || ri) continue;
         if(!fine)aprons.push(threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter));
         if (counter) {
@@ -523,6 +545,26 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       }
     });
     roof(t, b.rings, H, col.clone().multiplyScalar(.92), b.seed);
+    if(b.bastion){
+      // Inset the two ends of the mapped quadrilateral, preserving the
+      // angle of the portal and the opposite wall. Opaque even at long range.
+      const {top,span}=b.bastion, q=new Float32Array(8),margin=(1-span)*.5;
+      for(let i=0;i<8;i+=2){
+        const j=6-i;
+        for(let a=0;a<2;a++)q[i+a]=r0[i+a]+(r0[j+a]-r0[i+a])*margin;
+      }
+      for(let i=0,j=6;i<8;j=i,i+=2)
+        wall(t,q[j],q[j+1],q[i],q[i+1],H,top,top+.5,b.seed,6,col);
+      roof(t,[q],top,col,b.seed);
+      for(const wing of b.bastion.wings){
+        const edge=col.clone().multiplyScalar(.69);
+        for(let i=0,j=6;i<8;j=i,i+=2){
+          wall(t,wing[j],wing[j+1],wing[i],wing[i+1],0,3.54,4,b.seed,6,col);
+          wall(t,wing[j],wing[j+1],wing[i],wing[i+1],3.54,3.65,4,b.seed,6,edge);
+        }
+        roof(t,[wing],3.65,edge,b.seed);
+      }
+    }
     if (H > 5 && b.style < 3 && b.style >= 0) for (let i = 0, j = r0.length - 2; i < r0.length; j = i, i += 2) if (rnd() < .42) { const k = .2 + rnd() * .6; dishes.push({ x: r0[j] + (r0[i] - r0[j]) * k, z: r0[j + 1] + (r0[i + 1] - r0[j + 1]) * k, y: H + (b.style === 0 ? .8 : .8), yaw: 2.35 + (rnd() - .5) * .3, s: .8 + rnd() * .5 }); }
     if (H > 12 && b.style >= 0 && Math.abs(area(r0)) > 130) { // the stair head, on almost every flat roof in the city
       let cx = 0, cz = 0; for (let i = 0; i < r0.length; i += 2) { cx += r0[i]; cz += r0[i + 1]; } cx /= r0.length / 2; cz /= r0.length / 2; if (rnd() < .6) tanks.push({ x: cx + 1, z: cz + .6, y: H + 2.6, yaw: 0, s: 1 }); const s = 1.7, q = [cx - s, cz - s, cx + s, cz - s, cx + s, cz + s, cx - s, cz + s];
@@ -546,7 +588,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
-  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / (PHONE ? 8 : 4)), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.sortObjects=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(true), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
+  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / (PHONE ? 8 : 4)), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.sortObjects=true; registerCover(m,list); m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) { const g=t.build(true); if(!t.over)g.cover=t.cover; list.push([g, new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); } if (list.length >= some) wrap(); }
     wrap();
     for(const [k,t] of lows){
       lows.delete(k);
@@ -569,7 +611,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       for (;;) { if (!job) { let best = null, d = 1e9; for (const y of yards) if (!y.mesh && gap(y, x, z) < R) { const q = Math.hypot(y.x - x - aheadX, y.z - z - aheadZ); if (q < d) { d = q; best = y; } } if (!best) return false; job = { y: best, f: blank(best.x, best.z), i: 0, stone: {} }; } work(until); if (!all) return true; } }; }
   const detail=facadeDetails();
   for(const geo of Object.values(detail))indexDetail(geo);
-  const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, o), bi = bal.filter(b => !b.solid), bs = bal.filter(b => b.solid), some = (l, k, f) => l.filter(() => rnd() < k).map(f || (q => ({ ...q, color: undefined })));
+  const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, { ...o, rigid:true }), bi = bal.filter(b => !b.solid), bs = bal.filter(b => b.solid), some = (l, k, f) => l.filter(() => rnd() < k).map(f || (q => ({ ...q, color: undefined })));
   // stonework on a wall that turns its back to the sun gets none of it, whatever the coarse shadow picture says
   const carved = paint({ side: THREE.DoubleSide, roughness: .86, uniforms: { uSun: { value: sky.sunDir } }, types: { uSun: 'vec3' }, move: 'vSunny=1.;\n#ifdef USE_INSTANCING\nvSunny=smoothstep(-.01,.06,-dot(normalize(vec3(instanceMatrix[2][0],0.,instanceMatrix[2][2])),uSun));\n#endif\n', vary: 'varying float vSunny;', lit: 'reflectedLight.directDiffuse*=vSunny;reflectedLight.directSpecular*=vSunny;' }), parts = [], FAR = { cornice: 260, frieze: 170, rail: 300, stone: 260, iron: 200, loggia: 260, gable: 900, bracket: 120, pier: 90, pilaster: 130, window: 110, door: 110, shutters: 200, capital: 80, shield: 100 }; const gables = stone.gable || []; delete stone.gable; for (const k in FAR) { const l = k === 'gable' ? gables : 'live', from = parts.length, big = ['cornice', 'rail', 'stone', 'iron', 'loggia', 'gable'].includes(k), three = !!kit[k + '1'], near = k === 'gable' ? 70 : 24; parts.push(S(l, kit[k], carved, { max: near, cap: 400, shadow: big || k === 'pier', step: 4 }), S(l, kit[k + '0'], carved, { min: near, max: three ? 75 : FAR[k], cap: 3000, shadow: big, cast: 44, step: 8 })); if (three) parts.push(S(l, kit[k + '1'], carved, { min: 75, max: FAR[k], cap: 4000 })); if (l === 'live') cut[k] = parts.slice(from); }
   // Keep the skyline, the awnings and the shop windows. Only façade

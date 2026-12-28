@@ -2735,7 +2735,7 @@ if(only.includes('addresses'))jobs.addresses=async()=>{
         && old.every(m=>!scene.children.includes(m));
       return {valid:valid.length,atShop,fromLink,budget};
     });
-    ok('432 shareable addresses and clear arrivals',result.valid===432,result.valid);
+    ok('864 shareable addresses and clear arrivals',result.valid===864,result.valid);
     ok('Gauthier deep link and streamed facade',result.atShop&&result.fromLink);
     ok('Light mode drops stale meshes and respects the budget',result.budget);
     // Reproduce the three-stop ride from the map, including cancellation.
@@ -2749,7 +2749,7 @@ if(only.includes('addresses'))jobs.addresses=async()=>{
       const box=document.querySelector('#found'),{discovery}=ride.G;
       const rows=()=>[...box.querySelectorAll('ul:first-of-type .p')];
       const types=[];
-      for(const key of ['hotel','cafe','']){
+      for(const key of ['hotel','cafe','icons','']){
         box.querySelector('[data-theme="'+key+'"]').click();
         types.push(rows().map(r=>r.querySelector('small').textContent));
       }

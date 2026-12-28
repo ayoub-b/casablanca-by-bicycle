@@ -1,4 +1,23 @@
-# Casablanca à vélo · 18 secteurs
+# Casablanca à vélo · 35 secteurs
+
+[Explorer les 864 adresses](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#188-compare) · [Faire tourner la Villa des Arts](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#501-model) · [Consulter les mesures](mesures.md)
+
+## Du premier parcours de 432 adresses aux 864 actuelles
+
+Chaque image ci-dessous réunit deux vues depuis la même caméra dans le jeu. La version précédente est en haut. La nouvelle est en bas. Les véhicules et les passants peuvent se déplacer entre les deux prises. Ces liens ouvrent les images directement, sans WebGL.
+
+| Médina | Arts, culte et cafés | Hôtels |
+| --- | --- | --- |
+| [La Sqala](comparaison-115.webp) | [Villa des Arts](comparaison-501.webp) | [Mövenpick](comparaison-45.webp) |
+| [Dar Dada](comparaison-188.webp) | [Notre-Dame de Lourdes](comparaison-156.webp) | [Farah](comparaison-141.webp) |
+| [Hôtel Central](comparaison-492.webp) | [Oliveri](comparaison-234.webp) | [Café Rossini](comparaison-766.webp) |
+
+Le carnet permet de faire tourner les 864 façades, de passer du jour au soir et de voir les entrées de près. Les 459 façades avec étages détaillés sont signalées dans le filtre. Les vues isolées excluent les bâtiments voisins et les murs construits par le moteur de la ville.
+
+Les lieux proviennent de points cartographiques associés à une devanture accessible, à 6,94 m du point en médiane et à 29,48 m au maximum. Les 35 secteurs incluent des rues voisines. Le [registre des sources](../sources.json) distingue 47 photos de devanture, 50 vues partielles, 2 vues du bâtiment, 2 archives et 26 références d’enseigne. Les 737 autres adresses sont des interprétations sans photographie vérifiée.
+
+## Archive des 18 premiers secteurs
+
 
 [Choisir une adresse et jouer](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html) · [Retrouver les 240 premières comparaisons](../README.md)
 

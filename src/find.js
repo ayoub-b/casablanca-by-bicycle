@@ -1,3 +1,4 @@
+import {localNames} from './highlights.js';
 import {destination} from './address-book.js';
 // Finding an address: streets, crossings, districts, cafés, or a point copied from another map. Nothing typed here leaves the page.
 import { PLACES } from './words.js';
@@ -50,7 +51,7 @@ export class Finder {
         const view=front?.name===n && destination(C,front);
         // Use the directory category for filters and translated map labels.
         // The treatment of the display can be more specific (e.g. bakery).
-        if(view){add({...view,kind:d.kinds[k]},n);continue}
+        if(view){add({...view,kind:d.kinds[k]},n,...(localNames[point]||[]));continue}
         if (n !== 'Cafe de France' && n !== 'Mahkama of Pacha' && n !== 'Hyatt Regency Casablanca' && n !== 'Cinema Rialto' && n !== "Rick's Café Casablanca" && this.inside(x, z)) add({ kind: d.kinds[k], x, z, fr: n, en: n, ar: n, w: 1 }, n);
       }
     }
