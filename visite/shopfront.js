@@ -1,3 +1,4 @@
+import {novotel} from './hotel-lobbies.js';
 import {southStudy} from './south-shops.js';
 import {localStudy} from './local-shops.js';
 import {buildElevation} from './elevations.js';
@@ -8,7 +9,7 @@ import {amoudStudy} from '../src/amoud-study.js';
 import * as T from '../vendor/three.module.js';
 
 import {cafeStudy} from '../src/cafe-studies.js';
-import {hotelStudy} from '../src/hotel-studies.js';
+import {hotelStudy} from './hotel-studies.js';
 import {heritageStudy} from '../src/heritage-studies.js';
 import {windowGoods} from '../src/window-goods.js';
 
@@ -147,10 +148,11 @@ export function frontGeometry(shop,detail=true){
     if(!slope)for(let k=.43;k<W;k+=.85)
       panel(x-W/2+k,y-.09,depth+.005,.066,.037,'#ffdea2',bulb);
   }
-  const ctx={shop,quad,panel,block,column,slats,fan,planter,shrub,plaque,canopy,
+  const ctx={shop,detail,quad,panel,block,column,slats,fan,planter,shrub,plaque,canopy,
     wall,metal,width,step,lintel,doorW,entry,sign,glass,bulb,cloth,ceramic,
     marble,solid,nameUV,glassUV,ink,cream,white,wood,bronze,sides};
-  if(!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
+  if(id===41)novotel(ctx);
+  else if(!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
 
   function standardFront(){
     block(0,step*.5,.24,w,step,.48,sidewalk);
@@ -341,8 +343,25 @@ export function frontGeometry(shop,detail=true){
   if(shop.upper&&!buildElevation(shop,detail,{block,panel,quad}))throw Error('Missing elevation '+shop.point);
   const g=new T.BufferGeometry();
   g.userData.groundIndices=ground;
-  for(const [key,list,size] of [['position',pos,3],['uv',uv,2],['role',roles,1],['color',colors,3]])
-    g.setAttribute(key,new T.Float32BufferAttribute(list,size));
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('role',new T.Float32BufferAttribute(roles,1));
+  // Keep the atlas and linear colours precise even on thin gold letters
+  // and dark shop fittings. WebGL decodes normalized integers on fetch.
+  function unorm16(list,size){
+    const data=new Uint16Array(list.length);
+    for(let i=0;i<list.length;i++){
+      const v=list[i];
+      if(!(v>=0&&v<=1))throw Error('Invalid shop attribute at '+shop.point);
+      data[i]=Math.round(v*65535);
+    }
+    return new T.BufferAttribute(data,size,true);
+  }
+  g.setAttribute('uv',unorm16(uv,2));
+  g.setAttribute('color',unorm16(colors,3));
   g.setIndex(ix);g.computeVertexNormals();
+  // Accumulate face normals at full precision before the final packing.
+  const normal=g.attributes.normal.array,packed=new Int8Array(normal.length);
+  for(let i=0;i<normal.length;i++)packed[i]=Math.round(normal[i]*127);
+  g.setAttribute('normal',new T.BufferAttribute(packed,3,true));
   return g;
 }

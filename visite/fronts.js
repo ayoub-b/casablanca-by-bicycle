@@ -3,6 +3,16 @@ import {PHONE,THRIFT} from '../src/device.js';
 import {frontGeometry} from './shopfront.js';
 import {uploadOnce,releaseImage} from '../src/upload.js';
 
+// On the light path a uniform texture fetch was quicker at Maârif with
+// identical pixels. Keep the high-detail path selective for larger walls.
+// Derivatives must be evaluated before the non-uniform branch.
+const atlasRead=THRIFT
+  ? 'vec3 printInk=texture2D(map,st).rgb;'
+  : `vec2 dx=dFdx(st),dy=dFdy(st);
+     vec3 printInk=vec3(1.);
+     if((vRole>.5&&vRole<2.5)||(vRole>6.5&&vRole<7.5))
+       printInk=textureGrad(map,st,dx,dy).rgb;`;
+
 function material(image,night,spare){
   const map=uploadOnce(new T.Texture(image));
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
@@ -26,7 +36,7 @@ function material(image,night,spare){
           st=clamp(st-shift*vec2(.124,.18)/max(.4,dot(ray,normalize(vNormal))),
                    vec2(.007,.207),vec2(.993,.993));
         }
-        vec3 printInk=texture2D(map,st).rgb;
+        ${atlasRead}
         if(vRole>.5 && vRole<2.5) diffuseColor.rgb*=printInk;
         if(pane>.5){
           vec3 n=normalize(vNormal),v=normalize(vViewPosition);
@@ -66,8 +76,14 @@ function material(image,night,spare){
           mask*=mix(.67,1.08,key)*(.82+.18*st.y);
           light=mix(light,vec3(.36,.315,.255)*fold,curtain*.5+blind*.36);
           diffuseColor.rgb*=.42*fold*mask;
+          // The same apartment keeps its shade and colour temperature.
+          float lamp=floor((vRole-8.)*16.)/15.;
+          float falloff=.53+.47*smoothstep(.03,.46,1.-st.y);
+          vec3 warmth=mix(vec3(1.,.42,.14),vec3(.76,.81,.94),key*key);
+          float source=falloff*(.39+.72*fract(7.31*key))*(1.-.67*blind);
+          source*=mix(.72+.28*st.y,fold,curtain);
           totalEmissiveRadiance+=mask*(light*(.28+angle*angle*.65)*(1.-.94*uDusk)
-             +vec3(1.,.61,.29)*fold*(floor((vRole-8.)*16.)/15.)*uDusk);
+             +warmth*source*lamp*uDusk);
         }else if(vRole>6.5){
           diffuseColor.rgb*=printInk;
         }else if(vRole>5.5){

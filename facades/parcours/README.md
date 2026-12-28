@@ -4,7 +4,31 @@
 
 Ces images sont des rendus du jeu. Les photos restent chez leurs auteurs. Les 18 secteurs regroupent chacun 24 lieux, y compris les rues voisines. Les volumes, les hauteurs et les étages non documentés sont interprétés.
 
-## Douze vues en jeu
+## Cinq entrées d’hôtel
+
+Maquettes isolées vues de biais, à gauche de jour et à droite de nuit. En balade, ouvre la carte avec M et choisis « Relier les 3 adresses » pour enchaîner les suggestions. Les découvertes sont mémorisées dans le navigateur.
+
+[Novotel](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#41-lobby)
+
+![Novotel de jour et de nuit](hotel-41.webp)
+
+[Transatlantique](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#945-lobby)
+
+![Transatlantique de jour et de nuit](hotel-945.webp)
+
+[Prince de Paris](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#341-lobby)
+
+![Prince de Paris de jour et de nuit](hotel-341.webp)
+
+[Marriott](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#40-lobby)
+
+![Marriott de jour et de nuit](hotel-40.webp)
+
+[Royal Mansour](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#43-lobby)
+
+![Royal Mansour de jour et de nuit](hotel-43.webp)
+
+## Douze vues en jeu · archive de la première extension
 
 Même caméra et même heure dans les deux versions. À gauche, la première version publique à 240 adresses. À droite, la visite étendue.
 
@@ -104,7 +128,7 @@ Même caméra et même heure dans les deux versions. À gauche, la première ver
 
 ![Planche ziraoui](ziraoui.webp)
 
-## Mesures de rendu
+## Mesures de rendu · première extension
 
 Comparaison ponctuelle de la version à 240 adresses et de la visite étendue avant la dernière correction de quatre hôtels. Chromium, SwiftShader, 640 × 400, démarrage léger, niveau 1, même caméra et même heure. Les deux versions alternent la première place. Deux images par version et par point de vue, la première avec actualisation des ombres. Le temps inclut la synchronisation WebGL. Ces durées sont propres au rendu logiciel et ne prédisent pas la fluidité sur téléphone ou sur carte graphique.
 
@@ -124,3 +148,21 @@ Comparaison ponctuelle de la version à 240 adresses et de la visite étendue av
 | ziraoui | 2848.6 | 2682.4 | 166 | 166 |
 
 En moyenne, le temps à chaud diminue de 2,8 %. Il augmente pour cinq des douze vues. Les appels de rendu passent de 145,9 à 146,1 en moyenne. La visite étendue conserve un accès séparé pour que ces changements ne touchent pas le jeu principal.
+
+## Essais de la visite à trois étapes
+
+Les trois thèmes ont été vérifiés depuis les 432 départs sur la carte statique, soit 1 296 parcours. Les 3 888 tronçons comprennent trois liaisons qui dépendent d’un passage libre hors chaussée. Le test Chromium du parcours depuis le Transatlantique vérifie l’annulation, les distances, le passage à l’étape suivante et l’enregistrement des visites.
+
+La géométrie des devantures utilise environ 37 % de mémoire tampon en moins à modèle identique. Ce gain concerne les attributs et les indices. Le jeu ne charge qu’une fraction des façades simultanément.
+
+Au cinquième round, comparaison avec la version 6ef197a en rendu logiciel Chromium SwiftShader, mode léger, 512 × 320. Les versions alternent l’ordre de passage. Chaque ligne donne la médiane de trois images à chaud après une image de préparation. Une durée plus courte est préférable.
+
+| Lieu | Référence (ms) | Round 5 (ms) |
+| --- | ---: | ---: |
+| Racine | 1 835,6 | 1 672,2 |
+| Sidi Belyout | 1 855,7 | 1 784,6 |
+| Maârif Centre | 2 250,7 | 2 599,6 |
+| Centre-Ville | 1 791,2 | 1 850,8 |
+| Bachkou | 1 892,0 | 1 966,7 |
+
+La moyenne de ces médianes augmente de 2,6 %. Au sixième round, un essai séparé à Maârif Centre a alterné les deux méthodes de lecture de texture sur une seule scène, cinq fois chacune. La méthode initiale a donné une médiane de 2 274,4 ms contre 2 358,7 ms avec lecture conditionnelle. Les deux images contrôlées étaient identiques. Le mode léger reprend donc la méthode initiale. Ces essais ne garantissent pas la fluidité sur téléphone ou carte graphique.

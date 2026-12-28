@@ -117,10 +117,28 @@ function arcade(ctx,l,r){
   const {id,h,block,panel,pane,detail}=ctx;
   const W=r-l,x=(r+l)/2;
   const dark=[40,54,41,108,341].includes(id),trans=id===945;
-  const stone=trans?'#947460':id===41?'#e1ded6':dark?'#312e2a':id===43?'#d8c3a1':'#d7cdbf';
-  const base=trans?'#6a5c5b':dark?'#524845':'#a1917a';
+  const stone=trans?'#d7c6ae':id===41?'#e1ded6':dark?'#312e2a':id===43?'#d8c3a1':'#d7cdbf';
+  const base=trans?'#82777a':dark?'#524845':'#a1917a';
   const sill=trans?1.13:id===186?.881:dark?.29:.52;
   const count=Math.max(1,Math.floor(W/(trans?2.36:3.38))),pitch=W/count;
+  if(id===40&&W>5){
+    // A recessed continuous arcade behind the independently modelled piers.
+    panel(x,h*.5,.056,W,h,'#191c24');
+    const bays=Math.ceil(W/3.62),dx=W/bays;
+    for(let i=0;i<bays;i++){
+      const u=l+(i+.5)*dx;
+      pane(u,h*.438,.076,dx-.081,h*.801,i%3?'#242c35':'#383837',i%3?.14:.41);
+      panel(u,h*.74,.099,dx,.05,'#7d7568');
+      if(detail){
+        panel(u,h*.394,.1,.049,h*.787,'#877963');
+        panel(u,.179,.112,dx,.161,'#8e8879');
+      }
+      panel(u,h*.892,.115,dx*.291,.041,'#ffc177',3);
+    }
+    block(x,h-.16,.49,W,.283,.939,'#aea99c');
+    block(x,h-.339,.623,W,.065,.586,'#35302d');
+    return;
+  }
   if(id===41&&l<0){
     // Ground floor of the tall covered passage adjoining the glazed lobby.
     const gate=r-5.02,edge=gate-4.9;
@@ -139,14 +157,21 @@ function arcade(ctx,l,r){
   for(let i=0;i<count;i++){
     const X=l+pitch*(i+.5),B=pitch*(trans?.518:dark?.884:.706);
     const T=h-sill-(trans?.92:.55),Y=sill+T/2;
+    if(trans){
+      panel(X,.48,.246,B+.2,.443,'#837572',6);
+      panel(X,.473,.25,B,.326,'#30241f');
+      if(detail)for(let k=-2;k<=2;k++)panel(X+k*.158,.473,.254,.023,.326,'#675958');
+      for(const d of [-1,1])panel(X+d*(B*.5+.047),Y,.161,.078,T+.11,'#ded4ba');
+      panel(X,Y+T*.5+.05,.168,B+.224,.102,'#e6dccb');
+    }
     panel(X,Y,.095,B+.087,T+.128,'#241d17');
     pane(X,Y,.105,B,T,trans?'#34483f':dark?'#483833':'#484744',((id+i)%3===1)?.34:.071);
     block(X,Y-T*.5,.205,B+.123,.081,.254,stone);
+    if(trans)for(let j=-3;j<=3;j++)panel(X+j*.121,Y,.2,.038,T,'#649282');
     if(detail){
       block(X,Y,.129,.054,T,.075,base);
       block(X,Y+T*.247,.129,B,.063,.071,base);
       if(!trans)block(X+pitch*.435,h*.5,.183,.135,h,.203,stone);
-      else for(let j=0;j<7;j++)panel(X+j*.135-.395,Y,.2,.043,T,'#577868');
     }
   }
 }

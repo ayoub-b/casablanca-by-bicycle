@@ -1,6 +1,6 @@
 import {southInterior} from './south-shops.js';
 import {localInterior} from './local-shops.js';
-import {hotelInterior} from '../src/hotel-studies.js';
+import {hotelInterior} from './hotel-studies.js';
 import {iloliInterior} from '../src/iloli-study.js';
 import {amoudInterior} from '../src/amoud-study.js';
 import {heritageInterior} from '../src/heritage-studies.js';

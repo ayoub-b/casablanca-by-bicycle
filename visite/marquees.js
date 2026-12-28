@@ -2,7 +2,7 @@ import {southMarquee} from './south-shops.js';
 import {localMarquee} from './local-shops.js';
 import {iloliMarquee} from '../src/iloli-study.js';
 import {amoudMarquee} from '../src/amoud-study.js';
-import {hotelMarquee} from '../src/hotel-studies.js';
+import {hotelMarquee} from './hotel-studies.js';
 import {heritageMarquee} from '../src/heritage-studies.js';
 import {cafeMarquee} from '../src/cafe-studies.js';
 
