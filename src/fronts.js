@@ -1,0 +1,147 @@
+import * as T from '../vendor/three.module.js';
+import {PHONE,THRIFT} from './device.js';
+import {frontGeometry} from './shopfront.js';
+import {uploadOnce,releaseImage} from './upload.js';
+
+function material(image,night,spare){
+  const map=uploadOnce(new T.Texture(image));
+  map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
+  if(spare){spare.map=map;return spare}
+  const m=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.7,envMapIntensity:1.04});
+  m.onBeforeCompile=s=>{
+    s.uniforms.uDusk=night;
+    s.vertexShader='attribute float role; varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRole=role;vLocal=position;');
+    s.fragmentShader='varying float vRole; varying vec3 vLocal;uniform float uDusk;\n'+s.fragmentShader
+      .replace('#include <map_fragment>',`
+        float pane=0.;
+        vec2 st=vMapUv;
+        if(vRole>1.5 && vRole<2.5){
+          pane=1.;
+          vec3 ray=normalize(vViewPosition);
+          // Project into the room behind the outer glazing. Derivatives of
+          // position and UV share the local orientation on each flat pane.
+          vec3 eyeX=normalize(cross(viewMatrix[1].xyz,normalize(vNormal)));
+          vec2 shift=vec2(dot(ray,eyeX),-dot(ray,viewMatrix[1].xyz));
+          st=clamp(st-shift*vec2(.124,.18)/max(.4,dot(ray,normalize(vNormal))),
+                   vec2(.007,.207),vec2(.993,.993));
+        }
+        vec3 printInk=texture2D(map,st).rgb;
+        if(vRole>.5 && vRole<2.5) diffuseColor.rgb*=printInk;
+        if(pane>.5){
+          vec3 n=normalize(vNormal),v=normalize(vViewPosition);
+          vec3 refl=inverseTransformDirection(reflect(-v,n),viewMatrix);
+          float angle=1.-max(0.,dot(v,n));
+          float edgeShade=smoothstep(.204,.35,vMapUv.y)*smoothstep(0.,.07,min(vMapUv.x,1.-vMapUv.x));
+          float skyBand=smoothstep(.09,.43,refl.y);
+          vec3 glint=mix(vec3(.028,.021,.018),vec3(.39,.55,.72),skyBand);
+          totalEmissiveRadiance+=glint*(.125+.83*angle*angle)*(1.-.94*uDusk);
+          totalEmissiveRadiance+=printInk*mix(.79,1.67,uDusk)*(.46+.54*edgeShade);
+          diffuseColor.rgb*=.41;
+        }else if(vRole<.5){
+          float grime=.5+.5*sin(vLocal.x*34.7+sin(vLocal.x*12.7)+vLocal.y*.8);
+          diffuseColor.rgb*=1.-(.17+.16*grime)*(1.-smoothstep(.1,.78,vLocal.y));
+        }else if(vRole<1.5){
+          totalEmissiveRadiance+=printInk*(.44+uDusk*1.17);
+        }else if(vRole<3.5){
+          totalEmissiveRadiance+=diffuseColor.rgb*(.82+3.1*uDusk);
+        }else if(vRole>4.5){
+          vec2 p=abs(fract(vLocal.xy*6.)-.5);
+          float d=abs(p.x+p.y-.41);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.49,.21),.89*(1.-smoothstep(.026,.06,d)));
+        }
+      `)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.69,.16,pane);');
+  };
+  return m;
+}
+
+// Serial painting avoids bursts of uploads on arrival. A worker owns the
+// source images and font faces. Older WebKit can paint in an idle callback.
+function painter(size){
+  let worker,main,unsupported=!globalThis.OffscreenCanvas||!globalThis.Worker;
+  async function fallback(shop){
+    main??=import('./window-tile.js').then(async api=>[api,await api.samples()]);
+    const [api,photos]=await main;
+    await new Promise(done=>globalThis.requestIdleCallback?
+      requestIdleCallback(done,{timeout:160}):setTimeout(done,16));
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    return api.paintWindow(canvas,shop,photos);
+  }
+  return async shop=>{
+    if(!unsupported){
+      try{
+        worker??=new Worker(new URL('./window-worker.js',import.meta.url),{type:'module'});
+        const image=await new Promise((resolve,reject)=>{
+          const timeout=setTimeout(reject,10000);
+          worker.onmessage=e=>{clearTimeout(timeout);resolve(e.data)};
+          worker.onerror=()=>{clearTimeout(timeout);reject()};
+          worker.postMessage({shop,size});
+        });
+        if(image)return image;
+      }catch{ /* Worker modules and worker fonts are optional. */ }
+      worker?.terminate();unsupported=true;
+    }
+    return fallback(shop);
+  };
+}
+
+export function storefronts(scene,city,sky,reference){
+  const active=new Map(),paint=painter(THRIFT?480:PHONE?512:768);
+  const grid=new Map(),cap=THRIFT?5:PHONE?7:12,radius=THRIFT?66:92;
+  const cell=(x,z)=>Math.floor(x/100)*4096+Math.floor(z/100);
+  for(const s of city.addresses.values()){
+    const k=cell(s.x,s.z);
+    if(!grid.has(k))grid.set(k,[]);
+    grid.get(k).push(s);
+  }
+  let x0=Infinity,z0=Infinity,queue=[],current=[],pending,spare;
+  const dist=s=>(s.x-x0)**2+(s.z-z0)**2;
+  async function drain(){
+    while(queue.length){
+      const s=queue.shift();
+      if(active.has(s))continue;
+      try{
+        const image=await paint(s);
+        if(!current.includes(s) || active.size>=cap){releaseImage(image);continue}
+        const m=material(image,sky.night,spare);
+        spare=null;
+        const mesh=new T.Mesh(frontGeometry(s),m);
+        mesh.position.set(s.x,0,s.z);
+        mesh.rotation.y=Math.atan2(s.dz,-s.dx);
+        mesh.receiveShadow=true;
+        // Write opaque depth before the much more expensive city wall shader.
+        mesh.renderOrder=3;
+        mesh.onBeforeRender=()=>{m.envMap=reference.envMap};
+        mesh.name=s.name;
+        scene.add(mesh);active.set(s,mesh);
+      }catch(e){console.warn('Storefront unavailable',s.name,e)}
+    }
+  }
+  function focus(x,z){
+    if((x0-x)**2+(z0-z)**2<36)return;
+    x0=x;z0=z;
+    const k=cell(x,z),near=[];
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const rows=grid.get(k+i*4096+j);
+      if(rows)for(const s of rows)if(dist(s)<=radius*radius)near.push(s);
+    }
+    near.sort((a,b)=>dist(a)-dist(b));
+    if(near.length>cap)near.length=cap;
+    for(const [s,m] of active)if(!near.includes(s)){
+      scene.remove(m);active.delete(s);
+      m.geometry.dispose();
+      if(m.material.map.onUpdate)releaseImage(m.material.map.image);
+      m.material.map.dispose();m.material.map=null;
+      // Preserve one compiled program across gaps between shops. All texture
+      // storage can be returned immediately, even when leaving the district.
+      if(spare)m.material.dispose();
+      else spare=m.material;
+    }
+    current=near;
+    queue=near.filter(s=>!active.has(s));
+    if(queue.length&&!pending)pending=drain().finally(()=>{pending=null});
+  }
+  return {focus,ready:()=>pending??Promise.resolve(),active};
+}

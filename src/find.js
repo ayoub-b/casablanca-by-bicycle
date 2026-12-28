@@ -1,3 +1,4 @@
+import {destination} from './address-book.js';
 // Finding an address: streets, crossings, districts, cafés, or a point copied from another map. Nothing typed here leaves the page.
 import { PLACES } from './words.js';
 const KX = 111320 * Math.cos(33.595 * Math.PI / 180), KZ = 110920;
@@ -44,7 +45,15 @@ export class Finder {
     for (const [i, l] of S) { // the middle of the street, or of the longest of its pieces
       const n = C.names[i], sum = l.reduce((s, e) => s + e.len, 0); let x = 0, z = 0; for (const e of l) { const p = e.path.at(e.len / 2); x += p.x * e.len / sum; z += p.z * e.len / sum; } let D = 1e9, at = null; for (const e of l) { const p = e.path.at(e.len / 2), d = Math.hypot(p.x - x, p.z - z); if (d < D) { D = d; at = p; } }
       add({ kind: 'street', street: i, x: at.x, z: at.z, fr: n[0] || n[1], en: n[0] || n[1], ar: n[1] || n[0], w: 1 + Math.min(.12, sum / 20000) }, n[0], n[1]); }
-    const d = this.data; if (d) { for (const [fr, ar, x, z] of d.areas) add({ kind: 'area', x, z, fr, en: fr, ar: ar || fr, w: 1.16, off: !this.inside(x, z) }, fr, ar, ALSO[fr]); for (const [n, k, x, z] of d.list) if (n !== 'Cafe de France' && n !== 'Mahkama of Pacha' && n !== 'Hyatt Regency Casablanca' && n !== 'Cinema Rialto' && n !== "Rick's Café Casablanca" && this.inside(x, z)) add({ kind: d.kinds[k], x, z, fr: n, en: n, ar: n, w: 1 }, n); }
+    const d = this.data; if (d) { for (const [fr, ar, x, z] of d.areas) add({ kind: 'area', x, z, fr, en: fr, ar: ar || fr, w: 1.16, off: !this.inside(x, z) }, fr, ar, ALSO[fr]); for (const [point,[n,k,x,z]] of d.list.entries()) {
+        const front=C.addresses?.get(point);
+        const view=front?.name===n && destination(C,front);
+        // Use the directory category for filters and translated map labels.
+        // The treatment of the display can be more specific (e.g. bakery).
+        if(view){add({...view,kind:d.kinds[k]},n);continue}
+        if (n !== 'Cafe de France' && n !== 'Mahkama of Pacha' && n !== 'Hyatt Regency Casablanca' && n !== 'Cinema Rialto' && n !== "Rick's Café Casablanca" && this.inside(x, z)) add({ kind: d.kinds[k], x, z, fr: n, en: n, ar: n, w: 1 }, n);
+      }
+    }
     return L;
   }
   get all() { return this.items || this.build(); }

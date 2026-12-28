@@ -60,7 +60,7 @@ export function near(x, z, deadline = Infinity, cursor = { batch:0, item:0 }) {
     while (cursor.item < b.at.length) {
       const i = cursor.item++, [X,Z,q,top] = b.at[i], d2 = (X-x)**2+(Z-z)**2;
       const on = d2 < (R+q)**2 && d2*tiny*tiny < q*q &&
-        !(useWalls && b.userData.blocks && d2>300**2 && occludedBlock(X-x,Z-z,q,top,d2));
+        !(useWalls && (street || b.userData.blocks) && d2>300**2 && occludedBlock(X-x,Z-z,q,top,d2));
       if (b.getVisibleAt(i) !== on) b.setVisibleAt(i,on);
       if (!(cursor.item%64) && performance.now()>=deadline) return cursor;
     }
@@ -160,7 +160,8 @@ export function streetHorizon(city,x,z,enabled) {
 // A whole block may disappear only if its highest corner is below
 // the line from a 5 m eye to a continuous 12 m wall. Expand the angle
 // on each side for travel between checks. Preserve open views and towers.
-function occludedBlock(x,z,r,top,d2){
+export function occludedBlock(x,z,r,top,d2){
+  if(!useWalls)return false;
   const d=Math.sqrt(d2), front=d-r-24;
   if(front<215 || top>68)return false;
   const h=Math.round(Math.atan2(z,x)*rays/tau);

@@ -47,6 +47,10 @@ export function buildStreet(scene, city, time, lamps, clutter) {
       reserve(p,q);p=q;
     }
   }
+  for(const s of city.addresses?.values()??[]){
+    const end=t=>[s.x+s.dx*t+s.dz*.65,s.z+s.dz*t-s.dx*.65];
+    reserve(end(-s.w/2),end(s.w/2));
+  }
   function reserved(x,z) {
     let hit=false;
     paths.near(x,z,1.58,q=>{hit ||= closest(x,z,...q).d<1.58});

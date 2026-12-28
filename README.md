@@ -173,6 +173,29 @@ The four sidewalk patterns in `src/pavement.js` share a terrazzo texture with th
 
 These are exterior models. Heights, side elevations, signs and shop layouts are approximate. The stairs are decorative. Run `node scripts/check.mjs screenshots districts` with an existing output directory to check registration, search results, arrival points and visibility on return.
 
+## Ten more neighbourhood rides
+
+These 240 ground-floor frontages sit on 226 buildings. The names come from the game's Overture places index. Each group covers a neighbourhood and nearby streets. It follows the rideable map, so administrative boundaries may differ. The facades, furnishings and signs are artistic interpretations. Positions use nearby street-facing bays and business listings may have changed.
+
+| Start a ride | First address |
+| --- | --- |
+| [Gauthier](https://ayoub-b.github.io/casablanca-by-bicycle/?place=gauthier) | La Cantine de Gauthier |
+| [Racine](https://ayoub-b.github.io/casablanca-by-bicycle/?place=racine) | Organic Kitchen |
+| [Bourgogne](https://ayoub-b.github.io/casablanca-by-bicycle/?place=bourgogne) | Café Rossini |
+| [Palmiers](https://ayoub-b.github.io/casablanca-by-bicycle/?place=palmiers) | Bloom Chocolaterie |
+| [Les Hôpitaux](https://ayoub-b.github.io/casablanca-by-bicycle/?place=hopitaux) | Browse Coffee & Brunch |
+| [Derb Ghallef](https://ayoub-b.github.io/casablanca-by-bicycle/?place=derb-ghallef) | Boost Coffee Abdelmoumen |
+| [Belvédère](https://ayoub-b.github.io/casablanca-by-bicycle/?place=belvedere) | Amoud Belvédère |
+| [Liberté](https://ayoub-b.github.io/casablanca-by-bicycle/?place=liberte) | Eden Club Cinema |
+| [Sidi Belyout](https://ayoub-b.github.io/casablanca-by-bicycle/?place=sidi-belyout) | Royal Mansour Casablanca Hotel |
+| [Beauséjour](https://ayoub-b.github.io/casablanca-by-bicycle/?place=beausejour) | Jean Mermoz (Café Avion) |
+
+Search for an individual name in the game and use Share to copy its link. The first entry in each group in `src/addresses.js` uses the neighbourhood slug. Other entries use `?place=adresse-` followed by the place index.
+
+Each active shop uses one mesh with a texture painted in a worker. Nearby shops stream in within 92 metres (66 in light mode). At most 12 are retained on desktop, 7 on touch devices and 5 in light mode. The game releases the geometry and texture when the shop leaves this set. Older browsers can paint during idle time instead.
+
+After updating the map, run `node scripts/check-addresses.mjs` to verify the point indices, building edges, names, arrivals and geometry. Run `node scripts/check.mjs screenshots addresses districts` for the link, mesh retirement, scenery and landmark checks in Chromium.
+
 ## Between landmarks
 
 Start a free ride at the [neighbourhood café near the Rialto](https://ayoub-b.github.io/casablanca-by-bicycle/?place=shops) or the [msemen counter](https://ayoub-b.github.io/casablanca-by-bicycle/?place=bakery). Try 16:00 with sound on. Stop by the counter for a little while to hear an order. Shoppers, stock, shutters and lights follow each trade’s hours. An empty wooden counter remains after closing.

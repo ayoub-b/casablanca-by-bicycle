@@ -8,7 +8,7 @@ import {uploadOnce} from './upload.js';
 import { frontages } from './frontages.js';
 // The places people come to see, modelled by hand on their real footprints. Sizes in metres; angles follow the mapped outlines.
 import * as THREE from '../vendor/three.module.js';
-import { Shape, paint, gather } from './kit.js';
+import { Shape, paint, gather, occludedBlock } from './kit.js';
 import { groundMat } from './ground.js';
 import { buildMosque, slab, strip, rect, move, hip as greenHip, arch as horseshoe, spandrel, column } from './mosque.js';
 import { Parts, surface, picture } from './surface.js';
@@ -196,13 +196,18 @@ export function buildLandmarks(scene, city, time, night) {
   const kit={root,city,tex,painted:weather(paint(),true),site,night,mesh(...args){
     const object=mesh(...args);
     object.geometry.computeBoundingSphere();
+    object.geometry.computeBoundingBox();
     facades.push(object);
     return object;
   }};
   root.userData.focus=(x,z,far)=>{
     for(const object of facades){
       const {center,radius}=object.geometry.boundingSphere;
-      object.visible=(x-center.x)**2+(z-center.z)**2 < (far+radius)**2;
+      const dx=center.x-x,dz=center.z-z,d2=dx*dx+dz*dz;
+      // Use exactly the same street horizon and height limits as the blocks.
+      // Keep high rises, aerial views and shadow casters near the rider.
+      object.visible=d2 < (far+radius)**2 &&
+        (d2<=300**2 || !occludedBlock(dx,dz,radius,object.geometry.boundingBox.max.y,d2));
     }
   };
   const districts=[buildHotels,buildNations,buildHabous,buildMaarif,buildLincoln].map(draw=>draw(kit));

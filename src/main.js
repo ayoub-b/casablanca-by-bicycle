@@ -1,3 +1,5 @@
+import {storefronts} from './fronts.js';
+import {destination} from './address-book.js';
 import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
 import { showRecovery } from './recovery.js';
 import { pushBike } from './pass-gap.js';
@@ -627,7 +629,7 @@ function step(dt, now, catchUp = false) {
       if (d < coast) { coast = d; shore = p; }
     }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
   G.ground.focus(b.x,b.z);
-  G.marks.focus(b.x,b.z,G.scene.fog.far);
+  if(mode!=='title')G.fronts.focus(b.x,b.z);
   camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
     beamBlockers(b,life.cast);
     // A single deadline covers façade construction, culling and instance uploads.
@@ -635,6 +637,7 @@ function step(dt, now, catchUp = false) {
     // Reserve room for the last indivisible group of adjacent detail levels.
     const deadline=begin+(level<2?1.32:2);
     streetHorizon(G.city,f.x,f.z,level<2 && cam.position.y<5 && mode!=='title');
+    G.marks.focus(f.x,f.z,G.scene.fog.far);
     const distance = Math.hypot(f.x-tidy[0], f.z-tidy[1]);
     if (distance>15) {
       tidy[0]=f.x; tidy[1]=f.z;
@@ -872,6 +875,7 @@ async function boot() {
       probe.rain = set.rain;
     }
   };
+  G.fronts=storefronts(scene,city,sky,marks.glazing[0]);
   G.probe.use(sky.env.texture, ...G.marks.glazing, ...G.life.shiny, ...props.shiny, ...bike.shiny);
 
   guide = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: sky.time }, vertexShader: 'attribute vec2 aS;varying vec2 v;varying float d;void main(){v=aS;vec4 m=modelViewMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 v;varying float d;uniform float uT;void main(){float k=abs(v.y*2.-1.),c=fract((v.x+k*.75)/2.6-uT*.55);float a=smoothstep(.42,.5,c)*(1.-smoothstep(.92,1.,c))*(1.-smoothstep(.86,1.,k));gl_FragColor=vec4(.07,.33,.80,(.25+.65*a)*(1.-smoothstep(90.,170.,d)));\n#include <colorspace_fragment>\n}' })); guide.position.y = .045; guide.frustumCulled = false; guide.renderOrder = 80; guide.visible = false; scene.add(guide);
@@ -924,7 +928,10 @@ async function boot() {
       else if(id==='5km')shared={coast:true};
       else if(id==='maarif')shared={...PLACES.find(p=>p.id==='twins'),
         arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
-      else shared=southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
+      else {
+        const shop=Array.from(city.addresses.values()).find(p=>p.slug===id);
+        shared=(shop&&destination(city,shop)) || southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
+      }
       if (shared?.off) shared = null;
     }
   }

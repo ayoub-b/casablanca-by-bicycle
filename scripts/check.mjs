@@ -2705,6 +2705,41 @@ if(only.includes('hotels')||only.includes('hotelLinks'))jobs.hotelLinks=jobs.hot
 };
 // Test the world after the props pass, where trees, café furniture and
 // the market stalls have joined the collision grid.
+if(only.includes('addresses'))jobs.addresses=async()=>{
+  const p=await page({viewport:{width:720,height:450}},false,'?place=gauthier&startup=light');
+  try{
+    await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:150000,polling:50});
+    const result=await p.evaluate(async()=>{
+      const {city,bike,find,fronts,scene}=ride.G;
+      ride.level(0);ride.act.start('ride');ride.step(.02,0);
+      await find.load();
+      const sites=[...city.addresses.values()];
+      const entries=new Map(find.all.filter(o=>o.slug).map(o=>[o.slug,o]));
+      const valid=sites.filter(s=>{
+        const o=entries.get(s.slug);
+        if(!o || o.fr!==s.name || !ride.act.link(o).endsWith('?place='+s.slug))return false;
+        const {x,z}=find.spot(o);
+        return !city.roof(x,z)&&!city.railed(x,z,1.2)&&city.clearance(x,z,2)>1.24;
+      });
+      const {x,z}=entries.get('gauthier').arrival;
+      const atShop=Math.hypot(bike.x-x,bike.z-z)<.15;
+      await fronts.ready();ride.draw();
+      const fromLink=fronts.active.has(sites[0]);
+      const old=[...fronts.active.values()];
+      // Stress stale worker responses while switching districts in one frame.
+      for(const s of sites)fronts.focus(s.x,s.z);
+      fronts.focus(x,z);
+      await fronts.ready();ride.draw();
+      const budget=fronts.active.size<=5&&fronts.active.has(sites[0])
+        && [...fronts.active.keys()].every(s=>Math.hypot(s.x-x,s.z-z)<=66)
+        && old.every(m=>!scene.children.includes(m));
+      return {valid:valid.length,atShop,fromLink,budget};
+    });
+    ok('240 shareable addresses and clear arrivals',result.valid===240,result.valid);
+    ok('Gauthier deep link and streamed facade',result.atShop&&result.fromLink);
+    ok('Light mode drops stale meshes and respects the budget',result.budget);
+  }finally{await p.context().close()}
+};
 if(only.includes('districts'))jobs.districts=async()=>{
   const p=await page({viewport:{width:720,height:450}},false,'?place=maarif&startup=light');
   try{

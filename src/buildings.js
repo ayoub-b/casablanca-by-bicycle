@@ -1,3 +1,4 @@
+import {survey} from './address-book.js';
 import {uploadOnce} from './upload.js';
 import {threshold,thresholds,windowLight} from './thresholds.js';
 // 12,500 buildings. The walls are plain rectangles; the windows, shutters, shopfronts and balconies are worked out per pixel from the size of each wall.
@@ -387,6 +388,7 @@ void facade(inout vec3 c){
 }`;
 
 export async function buildBuildings(scene, city, sky, told = () => 0) {
+  survey(city);
   const aprons=[], signWalls=[];
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uRaise:{value:new Float32Array(6)}, tDisplays:{value:picture("displays.webp",true)}, uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
@@ -475,15 +477,16 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             if (b.style === 1) { const door = Math.abs((c + Math.floor(sd * 3)) % 3 - 1) < .5; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             for (let f = 1; f <= top; f++) if (rnd() < .07) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
             if (counter?.bay === c && !counter.outer) continue;
+            const namedBay=b.storefronts?.some(([edge,l,r])=>edge===i && u>l && u<r);
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { const turn=yaw+(rnd()-.5)*.3;
               // Leave the surveyed doors space for the full queue and turn.
-              if(!approaches.some(a=>Math.abs(a[1]-px)<5.4 && Math.abs(a[2]-pz)<5.4)) {
+              if(!namedBay && !approaches.some(a=>Math.abs(a[1]-px)<5.4 && Math.abs(a[2]-pz)<5.4)) {
                 cafes.push({ x:px, z:pz, yaw:turn, s:1 });
                 city.addSolid(px-dx*.6,pz-dz*.6,px+dx*.6,pz+dz*.6,.4);
               } } }
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && H > 13)) {
               const color=awnCols[Math.floor(rnd()*awnCols.length)];
-              if(counter?.bay!==c)awn.push({x,z,y:g-1.15,yaw,s:cw-.5,sy:1,sz:1,color});
+              if(counter?.bay!==c && !namedBay)awn.push({x,z,y:g-1.15,yaw,s:cw-.5,sy:1,sz:1,color});
             }
           }
         }
@@ -513,7 +516,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   signWalls.length=0;
   const kit = await KIT;
   const group = new THREE.Group(); scene.add(group);
-  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / (PHONE ? 8 : 4)), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(true), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
+  const cut = {}; { const list = [], yards = [], some = Math.ceil(tiles.size / (PHONE ? 8 : 4)), wrap = (reach = 0) => { if (!list.length) return; const m = batch(list, mat); m.name=reach ? "garden walls" : "city walls"; m.userData.reach = reach || 3600; m.userData.blocks=true; m.sortObjects=true; m.castShadow = m.receiveShadow = true; m.renderOrder = 10; m.layers.enable(1); group.add(m); list.length = 0; }; for (const [k, t] of tiles) { tiles.delete(k); if (due()) await rest(); if (t.homes.length) yards.push({ x: t.ox, z: t.oz, homes: t.homes, mesh: null }); if (t.m) list.push([t.build(true), new THREE.Matrix4().makeScale(.01, .01, .01).setPosition(t.ox, 0, t.oz)]); if (list.length >= some) wrap(); }
     wrap();
     for(const [k,t] of lows){
       lows.delete(k);
