@@ -192,6 +192,12 @@ These 240 ground-floor frontages sit on 226 buildings. The names come from the g
 
 Search for an individual name in the game and use Share to copy its link. The first entry in each group in `src/addresses.js` uses the neighbourhood slug. Other entries use `?place=adresse-` followed by the place index.
 
+This branch contains a study of the [240 models](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html#87). Compare each one with its predecessor in the [gallery](facades/README.md) or inspect the [ten street views](facades/rue/README.md). The [source register](facades/sources.json) records what each published image shows. It distinguishes 33 clear storefront views, 34 partial views, one archive, one building view and 21 brand references. The other 150 entries have no verified exterior. These designs are proposals. The game loads only the local design parameters and never requests photographs from third parties.
+
+The [16 individual studies](facades/selection/README.md) include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
+
+With Playwright installed, run `node scripts/render-facades.mjs screenshots 87 186 108` to recreate the three café studies. Omit the point IDs to check all 240 in sequence. The script isolates one model at a time, uses the street renderer’s materials, checks for retained textures and geometry, and frames tall projecting signs from further away. Use a street view to judge scale, neighbouring buildings and daylight.
+
 Each active shop uses one mesh with a texture painted in a worker. Nearby shops stream in within 92 metres (66 in light mode). At most 12 are retained on desktop, 7 on touch devices and 5 in light mode. The game releases the geometry and texture when the shop leaves this set. Older browsers can paint during idle time instead.
 
 After updating the map, run `node scripts/check-addresses.mjs` to verify the point indices, building edges, names, arrivals and geometry. Run `node scripts/check.mjs screenshots addresses districts` for the link, mesh retirement, scenery and landmark checks in Chromium.
@@ -288,7 +294,9 @@ Traffic contact uses the swept outlines of both vehicles. A scrape preserves mot
 
 A severe, direct collision throws the rider clear of a bicycle, motorbike or skateboard. Normal impact speed sets the threshold (7.25, 9.1 and 5.5 m/s respectively). Gravity controls the fall, then the rider slides, pushes up and remounts. Traffic brakes for the landing area. The camera briefly pulls out of first person and drive resumes after 2.86 seconds. The carrossa driver remains seated. Use `node scripts/check-tumble.mjs screenshots` for the three pose sheets, or set `MOVIE=1` for a 24 fps bicycle sequence.
 
-Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage fifteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
+Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. The [16 individual studies](facades/selection/README.md) include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
+
+With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage fifteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
 
 ## Street materials
 

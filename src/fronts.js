@@ -36,15 +36,22 @@ function material(image,night,spare){
           float skyBand=smoothstep(.09,.43,refl.y);
           vec3 glint=mix(vec3(.028,.021,.018),vec3(.39,.55,.72),skyBand);
           totalEmissiveRadiance+=glint*(.125+.83*angle*angle)*(1.-.94*uDusk);
-          totalEmissiveRadiance+=printInk*mix(.79,1.67,uDusk)*(.46+.54*edgeShade);
+          totalEmissiveRadiance+=printInk*mix(.61,1.54,uDusk)*(.46+.54*edgeShade);
           diffuseColor.rgb*=.41;
         }else if(vRole<.5){
           float grime=.5+.5*sin(vLocal.x*34.7+sin(vLocal.x*12.7)+vLocal.y*.8);
           diffuseColor.rgb*=1.-(.17+.16*grime)*(1.-smoothstep(.1,.78,vLocal.y));
         }else if(vRole<1.5){
-          totalEmissiveRadiance+=printInk*(.44+uDusk*1.17);
+          totalEmissiveRadiance+=printInk*(.19+uDusk*.94);
         }else if(vRole<3.5){
           totalEmissiveRadiance+=diffuseColor.rgb*(.82+3.1*uDusk);
+        }else if(vRole>6.5){
+          diffuseColor.rgb*=printInk;
+        }else if(vRole>5.5){
+          vec2 uv=vLocal.xy;
+          float line=uv.y*7.+uv.x*9.+sin(uv.y*7.+sin(uv.x*17.));
+          float vein=1.-smoothstep(.0,.17,abs(sin(line)));
+          diffuseColor.rgb*=.97+.04*sin(uv.x+line*.33)-.13*vein;
         }else if(vRole>4.5){
           vec2 p=abs(fract(vLocal.xy*6.)-.5);
           float d=abs(p.x+p.y-.41);

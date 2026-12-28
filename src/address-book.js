@@ -1,3 +1,4 @@
+import {design} from './front-style.js';
 import {districts, locations} from './addresses.js';
 
 const palette=[
@@ -31,6 +32,7 @@ export function survey(city){
       const seed=point+31,base=kind==='pharmacy'?'#146342':palette[district][seed%3];
       const slug=index===0?districts[district][0]:'adresse-'+point;
       const shop={point,name,kind,district,seed,base,trim:gold[seed%4],x,z,w,h,dx,dz,slug,lo,hi};
+      design(shop);
       (b.storefronts??=[]).push([i,lo,hi]);
       shops.set(point,shop);
     }
