@@ -1,6 +1,6 @@
 # Casablanca à vélo — 240 comparaisons
 
-[Comparateur interactif](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html) · [Dix vues en jeu](https://ayoub-b.github.io/casablanca-by-bicycle/facades/index.html)
+[Comparateur interactif](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html) · [16 nouvelles études](selection/README.md) · [Dix vues en jeu](https://ayoub-b.github.io/casablanca-by-bicycle/facades/index.html)
 
 ![Organic Kitchen, La Cantine de Gauthier et Bondi, avant et après](apercu.webp)
 
@@ -25,7 +25,7 @@ Chaque ligne associe **à gauche le modèle jouable** et **à droite la proposit
 9. Neroli Bar · photo non vérifiée
 10. Café Beverly Ice · photo non vérifiée
 11. Le QuatorZe · photo non vérifiée
-12. Iloli · photo non vérifiée
+12. Iloli · [vue partielle](<https://www.iloli-restaurant.com/le-restaurant/>)
 
 ### Adresses 13 à 24
 
@@ -230,7 +230,7 @@ Chaque ligne associe **à gauche le modèle jouable** et **à droite la proposit
 
 ![Comparaison des modèles à Belvédère](etude-belvedere-a.webp)
 
-1. Amoud Belvédère · [enseigne ou autre adresse](<https://www.tripadvisor.com/Restaurant_Review-g293736-d8056347-Reviews-Boulangerie_Patisserie_La_Maison_Amoud-Rabat_Rabat_Sale_Kenitra.html>)
+1. Amoud Belvédère · [vue de la façade](<https://www.amoud.ma/boutiques>)
 2. Luigi Mohamed 5 · [enseigne ou autre adresse](<https://www.tripadvisor.ru/Restaurant_Review-g293732-d7178572-Reviews-Restaurant_Luigi_Palmier-Casablanca_Casablanca_Settat.html>)
 3. Alforno Cabano · photo non vérifiée
 4. Hotel Cosmos · photo non vérifiée
