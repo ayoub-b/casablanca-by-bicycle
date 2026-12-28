@@ -1,0 +1,145 @@
+// Street planting, estimated from the Carte.ma views. Each sequence describes
+// successive stretches, not a random species per tree. A solid dash leaves
+// room for shop signs or a transport interchange. Distances are in metres.
+// F ficus, C clipped canopy, N young tree, P date palm, W Washingtonia,
+// S short fan palm. First row is the pavement, second is the divider.
+import { apart, Grid, seeded } from './city.js';
+
+const avenues = {
+  'mohammed-v':       ['-', 20, '-', 20],
+  far:                ['FFCCF-N', 8, 'NN--', 17],
+  anfa:               ['NN-CNF-WS', 12, '-', 20],
+  zerktouni:          ['N-NS--N', 16, '-', 20],
+  abdelmoumen:        ['N-NF--', 16, 'SSS-', 19],
+  'hassan-ii':        ['SSP-F', 14, '-', 20],
+  roudani:            ['N-N--F', 16, '-', 20],
+  'moulay-youssef':   ['PPPPWF', 10, 'WWWWPW', 10],
+  'mohammed-vi':      ['N-FNS-', 15, 'SS-W', 17],
+  ghandi:             ['FFP-WN', 15, 'PPPPP', 11],
+  anoual:             ['C-CF--', 14, 'W--', 23],
+  'el-fida':          ['NN---', 16, 'S--', 18],
+  resistance:         ['--N---', 17, '-', 20],
+  yacoub:             ['PP-PPC', 13, 'S--', 19],
+  bordeaux:           ['PPWNC-', 14, 'P-W', 18],
+  fes:                ['--N---', 18, 'FFFFFN', 10],
+  'al-qods':          ['N--FC-', 13, 'SNN-S', 15],
+  panoramique:        ['NC-CP-', 13, 'SP-', 16],
+  khattabi:           ['CCFFCF', 10, '-', 18],
+  'sidi-abderrahmane':['N-FN--', 14, 'NNN-F', 12],
+};
+
+// Horizontal and vertical scales are deliberately independent. Young
+// street trees have a narrow crown, but still let a pedestrian walk under.
+const sizes = { F:[1.07,1.08], C:[.84,.96], N:[.55,.86],
+  P:[.96,1.09], W:[.92,1.07], S:[.73,.54] };
+
+// Reserve the complete turning envelope even at a junction mapped as two
+// short overlapping segments. A parallel carriageway needs less clearance.
+export function clearCorner(city,e,x,z,r=4) {
+  let clear=true;
+  city.streets.near(x,z,12,([q,i])=>{
+    if(!clear || q===e || q.kind>4)return;
+    const margin=q.name===e.name ? .46 : q.kind<=2 ? r : r*.7;
+    const p=q.pts;
+    if(apart(x,z,p[i-2],p[i-1],p[i],p[i+1])<q.w*.5+margin)clear=false;
+  });
+  return clear;
+}
+
+// Determine the real width of the central reservation at this point.
+// Roads are digitised in the direction of traffic. Only one side plants
+// a narrow median. Keep the centre of wider tram reservations free.
+function divider(city,e,p) {
+  let other, width=20;
+  city.streets.near(p.x,p.z,27,([q,i])=>{
+    if(q===e||q.name!==e.name||!q.one)return;
+    const a=q.pts, dx=a[i]-a[i-2], dz=a[i+1]-a[i-1];
+    if(dx*p.dx+dz*p.dz>=-.85*Math.sqrt(dx*dx+dz*dz))return;
+    if(p.dz*(a[i]-p.x)-p.dx*(a[i+1]-p.z)<=0)return;
+    const w=apart(p.x,p.z,a[i-2],a[i-1],a[i],a[i+1])-(e.w+q.w)*.5;
+    if(w<width){width=w;other=q}
+  });
+  if(!other || width<1.2)return 0;
+  if(width>7.5)return 1.08;
+  return e.id<other.id ? width*.5 : 0;
+}
+
+export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,colors,hedges,reserved,roots=[]){
+  const occupied=new Grid(12), rows={F:trees,C:flat,N:trees,P:palms,W:talls,S:talls};
+  function block(x,z,d){occupied.addSegment(x,z,x,z,[x,z,d],d)}
+  function free(x,z,d){
+    let ok=true;
+    occupied.near(x,z,d,q=>{
+      if(ok&&(x-q[0])**2+(z-q[1])**2<(q[2]+d)**2)ok=false;
+    });
+    return ok;
+  }
+  for(const [x,z,r] of marks)block(x,z,r);
+  for(const s of city.addresses?.values()??[])block(s.x,s.z,2.4);
+  for(const [x,z] of city.stops)block(x,z,3);
+  for(const [x,z] of city.signals)block(x,z,2);
+  for(const [x,z] of city.crossings)if(city.axisAt(x,z,18))block(x,z,2.4);
+  // Only index objects near the axes; this grid is discarded after setup.
+  for(const row of [trees,flat,palms,talls,lamps])for(const q of row){
+    if(city.axisAt(q.x,q.z,20))block(q.x,q.z,row===lamps ? .72 : 2);
+  }
+  return e=>{
+    const id=e.axis?.id, plan=avenues[id];
+    if(!plan || e.kind>3 || e.side<1.4 || e.len<18 || !city.main[e.a])return;
+    const random=seeded(e.id*19937+e.name);
+    const at=(p,offset)=>[p.x-p.dz*offset,p.z+p.dx*offset];
+    for(const k of [1,-1]){
+      const median=e.one && k<0, pattern=plan[median?2:0],gap=plan[median?3:1];
+      if(pattern==='-')continue;
+      let kind=pattern[Math.floor(random()*pattern.length)];
+      const skip=e.axis.family==='market' ? .21 : .09;
+      for(let s=9+random()*gap*.6,i=0;s<e.len-8;s+=gap*(.94+.12*random()),i++){
+        const p=e.path.at(s);
+        if(i && i%5===0)kind=pattern[Math.floor(random()*pattern.length)];
+        // The mature shade trees opposite the FAR hotels end before the
+        // open junction. The block at the tram arcade is almost bare.
+        let species=kind;
+        if(id==='far'&&!median&&p.x>595&&p.x<815)species='F';
+        if(id==='anfa'&&p.x>-980)species=k===1?'S':'N';
+        if(species==='-'||random()<skip)continue;
+        const d=median?divider(city,e,p):Math.min(1.05,e.side*.38);
+        if(!d)continue;
+        const off=k*(e.w*.5+d),[x,z]=at(p,off);
+        if(!free(x,z,1.9)||reserved(x,z)||city.railed(x,z,3.55)||!clearCorner(city,e,x,z)||
+          !city.open(x,z,x,z,.36)||city.clearance(x,z,1.18)<1.18)continue;
+        if((species==='C'||species==='F')&&city.clearance(x,z,2.58)<2.58)species='N';
+        const broadleaf=species==='C'||species==='F'||species==='N';
+        const [width,height]=sizes[species],scale=width*(broadleaf ? .835+.32*random() : .91+.18*random());
+        const tall=id==='moulay-youssef'&&species==='W'?1.26:1;
+        const sy=height*(broadleaf ? .90+.25*random() : .91+.18*random())*tall;
+        const sz=scale*(broadleaf ? .81+.36*random() : .9+.18*random());
+        const yaw=random()*6.283;
+        rows[species].push({x,z,s:scale,sy,sz,yaw,color:colors[Math.floor(random()*colors.length)]});
+        roots.push({x,z,yaw,s:scale,sz});
+        // Low clipped planting on actual medians only. Share the existing
+        // hedge meshes and keep gaps at crossings and around tram platforms.
+        const longBed=id==='sidi-abderrahmane'||id==='al-qods';
+        if(median&&d>=.85&&(longBed||id==='abdelmoumen'||id==='far')){
+          for(const j of [-1,1])for(let n=0;n<(longBed?3:1);n++){
+            const a=e.path.at(s+j*(1.15+n*1.52)),[u,v]=at(a,off);
+            const dx=.79*a.dx,dz=.79*a.dz;
+            if(!free(u,v,.88)||reserved(u,v)||!clearCorner(city,e,u,v,5)||
+              !city.open(u-dx,v-dz,u+dx,v+dz,.57)||city.clearance(u,v,1.38)<1.38||
+              city.railed(u-dx,v-dz,3.55)||city.railed(u+dx,v+dz,3.55))break;
+            hedges.push({x:u,z:v,s:.92,sy:.65+.05*Math.sin(s*.43+j+n),sz:1.58,
+              yaw:Math.atan2(a.dx,-a.dz)});
+          }
+        }
+        block(x,z,2);
+        if(median||e.side<3.7||random()>.13||e.axis.family==='market')continue;
+        const q=e.path.at(s+2.7),[u,v]=at(q,off);
+        if(!free(u,v,.46)||reserved(u,v)||city.railed(u,v,4)||!clearCorner(city,e,u,v,5)||
+           !city.open(u-.85*q.dx,v-.85*q.dz,u+.85*q.dx,v+.85*q.dz,.4)||
+           city.clearance(u,v,1.5)<1.5)continue;
+        benches.push({x:u,z:v,yaw:Math.atan2(q.dz*k,q.dx*k),s:1});
+        city.addSolid(u-.7*q.dx,v-.7*q.dz,u+.7*q.dx,v+.7*q.dz,.27);
+        block(u,v,1.2);
+      }
+    }
+  };
+}

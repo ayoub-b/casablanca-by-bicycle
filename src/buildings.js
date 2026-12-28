@@ -1,3 +1,4 @@
+import {streetFinish,retailFront} from './axis-height.js';
 import {wallCover} from './wall-cover.js';
 import {planElevations} from './elevations.js';
 import {survey} from './address-book.js';
@@ -99,6 +100,13 @@ vec3 dado(vec2 xy, float seed, float blur){
 }
 void facade(inout vec3 c){
   recess=0.;facEmit=vec3(0.);facRough=.88;facMetal=0.;facN=vec3(0.,0.,1.);float H=vI.x,sd=vI.y,st=floor(vI.z+.5),L=vI.w,u=vF.x,v=vF.y;gx=dFdx(vF);gy=dFdy(vF);
+  // The wall seed occupies 9 bits of the packed short. Keep the low
+  // bits unchanged so the openings still line up with shops and awnings.
+  float form=floor(sd*.5);
+  sd-=2.*form;
+  bool retail=form>=16.;
+  if(retail)form-=16.;
+  bool office=form>=1.&&form<=3.;
   // High bits of the wall style select a specific counter on the centre bay.
   float business=floor(max(0.,st)/16.)-1.;
   st-=16.*(business+1.);
@@ -113,7 +121,7 @@ void facade(inout vec3 c){
   float fu=fwidth(u),fv=fwidth(v),w=max(fu,.004)*.8,wv=max(fv,.004)*.8;
   // weather: rain streaks from the parapet, damp and soot at the foot, patches where the render has come off
   {vec3 w0=mix(vec3(.78),pl.rgb,.6)/.80;float cl=dot(c,vec3(.33));if(st<2.5)c=mix(c,cl*vec3(1.015,1.,.97),.38)*1.05;c*=w0;}c*=.92+.12*hn(vF*.22+sd*50.);
-  bool tidy=st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.);
+  bool tidy=office||st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.);
   if(detail>0.) {
     // Roofs already returned. Normals decay to zero past the detail range.
     vec2 pn=textureGrad(tPn,vF/4.+sd*7.,gx*.25,gy*.25).xy*2.-1.;
@@ -177,7 +185,7 @@ void facade(inout vec3 c){
     if(vk>=.56&&vk<.68)c*=1.-.35*bx(abs(fract(v/.16)-.5),.40,.6,wv/.16)*bx(v,2.62,3.14,wv);
     if(vk>=.40&&vk<.56){vec2 z=abs(fract(vec2(u,v-H+.52)/.18)-.5);float star=step(min(max(z.x,z.y),(z.x+z.y)*.72),.30),k=bx(v,H-.52,H-.16,wv),fa=1.-smoothstep(.04,.12,fv);vec3 gz=fract(sd*7.)<.6?vec3(.05,.30,.20):vec3(.06,.17,.40);c=mix(c,mix(mix(gz,vec3(.8),.45),mix(gz,vec3(.82,.80,.74),star),fa),k*step(5.,H));facRough=mix(facRough,.35,k);}
     base=c;}
-  if(deco){float bandy=bx(y,0.,.16,wv)*step(.5,fl);c=mix(c,base*1.06,bandy*.8);c*=1.-.3*bx(y,2.98,3.2,wv)*step(.5,fl);}
+  if(deco&&!office){float bandy=bx(y,0.,.16,wv)*step(.5,fl);c=mix(c,base*1.06,bandy*.8);c*=1.-.3*bx(y,2.98,3.2,wv)*step(.5,fl);}
   if(n<1.||fl>top)return;
   float cw=L/n,co=floor(u/cw),x=(fract(u/cw)-.5)*cw,r=hh(vec2(co+sd*311.,fl+sd*77.)),lod=smoothstep(.35,1.3,max(fu,fv*.8));
   vec3 wood=medina&&fract(sd*9.)<.7?mix(vec3(.20,.47,.47),vec3(.10,.30,.52),fract(sd*5.)):paintOf(fract(sd*13.7));vec3 night=mix(vec3(1.,.56,.24),vec3(1.,.78,.52),fract(r*7.));float lit=step(1.-uLate,fract(r*3.7+.13))*uNight;
@@ -200,7 +208,37 @@ void facade(inout vec3 c){
         q=mix(q,o,d);}
       if(K==3&&!dr&&hw<.7&&fract(sd*17.)>.35){float sh=bx(abs(x),hw+.03,hw+.48,w)*bx(y,s,t,wv),k=1.-smoothstep(.04,.12,fv),ss=fract(y*15.);vec3 wd=fract(sd*27.)<.5?vec3(.20,.10,.05):fract(sd*27.)<.75?vec3(.05,.17,.12):vec3(.10,.22,.34);q=mix(q,wd*(.95+.3*hn(vec2(u*4.,v)))*(1.-k*.5*smoothstep(.6,1.,ss)),sh);if(sh>.5){facN=vec3(0.,k*.6*(ss-.5),1.);ro=.6;}}}
   }else
-  if(glass){float kd=fract(sd*23.),mu=bx(abs(x),cw*.5-.06,cw,w),sp=bx(y,0.,.75,wv);vec3 gl=mix(vec3(.02,.04,.055),vec3(.05,.08,.10),r),fa=base*.6;
+  if(office&&(glass||fl>.5)){
+    // Slabs with continuous casement ribbons, banks with deep vertical
+    // sunbreakers, or a precast grid. The returns of the fins are solid
+    // geometry at street range. Shading at the reveal survives the LOD.
+    float ax=abs(x),edge=.5*cw-ax;
+    bool fins=form==2.,grid=form==3.;
+    float pier=fins?.15:grid?.21:.045,sill=fins?.39:grid?.69:1.04;
+    float head=fl<.5?g-.4:grid?2.79:2.91;
+    float holeX=bx(edge,pier,cw,w),holeY=bx(y,sill,head,wv);
+    float opening=holeX*holeY;
+    float pane=abs(fract(x*(glass?1.:3.)/cw+.5)-.5);
+    float mullion=max(bx(pane,.467,.55,w),bx(y,head-.48,head-.435,wv));
+    // Blinds stop independently behind the three panes. The sky becomes
+    // visible above the opposite cornice as the rider looks up.
+    float blind=fract(r*45.+floor(x*(glass?1.:3.)/cw+.5)*.381);
+    float lower=head-(head-sill)*blind*step(.48,fract(blind*7.));
+    float shade=bx(y,lower,head,wv);
+    float sky=smoothstep(.04,.60,V.y+.10*fract(r*13.));
+    vec3 paneTint=grid?vec3(.080,.121,.121):fins?vec3(.079,.114,.145):vec3(.079,.095,.105);
+    vec3 reflection=vec3(.115,.170,.222)*sky;
+    vec3 inner=mix(paneTint*(.72+.65*fract(r*71.)),vec3(.37,.356,.313),shade)+reflection;
+    inner=mix(inner,vec3(.13,.135,.13),mullion);
+    float shadow=min(head-y,edge-pier);
+    inner*=.53+.47*smoothstep(-.02,fins?.44:.24,shadow);
+    q*=1.-.25*bx(y,sill-.095,sill,wv);
+    q=mix(q,inner,opening);
+    in0=opening*(1.-mullion)*(1.-shade*.85);
+    em=mix(vec3(.94,.91,.78),night,.4)*lit*in0*.47;
+    ro=mix(.73,.18,in0);
+    recess=opening*.72;
+  }else if(glass){float kd=fract(sd*23.),mu=bx(abs(x),cw*.5-.06,cw,w),sp=bx(y,0.,.75,wv);vec3 gl=mix(vec3(.02,.04,.055),vec3(.05,.08,.10),r),fa=base*.6;
     if(kd>.36){vec3 wh=mix(vec3(.80,.785,.75),vec3(.62,.50,.38),step(.90,kd))*pl.rgb/.80;float X=abs(x);
       if(kd<.58){sp=bx(y,0.,1.25,wv);mu*=.9;fa=wh*(1.-.4*bx(y,1.25,1.33,wv));} // white bands and long windows
       else if(kd<.80){float col=mod(co,2.)<.5?bx(x,-cw,-cw*.5+.34,w):bx(x,cw*.5-.34,cw,w);mu=max(col,mu*.8);sp=bx(y,0.,.62,wv);fa=wh*mix(1.,.82,step(.5,1.-col));gl*=1.-.55*bx(y,2.75,3.2,wv);} // a deep white grid
@@ -209,8 +247,18 @@ void facade(inout vec3 c){
   else if(fl<.5){
     bool shop=(medina?fract(sd*7.)>.5&&L>4.5:(deco||flats)&&fract(sd*7.)>.35&&L>6.),walk=shop&&deco&&H>13.5&&!gallery;
     bool counter=business>=0. && co==floor(n*.5);
+    // Reserve a narrower entrance rhythm to the flats above longer rows.
+    if(retail)shop=n<4.||co!=floor(n*fract(sd*11.7));
     if(counter){shop=true;walk=false;}
-    if(walk && far>62.){
+    if(retail&&shop&&far>65.){
+      // At street scale retain the lintel and a dark recess, no room trace.
+      float gap=bx(x,-cw*.5+.26,cw*.5-.26,w);
+      float dark=gap*bx(y,-1.,g-1.25,wv);
+      q=mix(q,base*(r>uOpen?.32:.12),dark);
+      q=mix(q,paintOf(fract(r*8.)),gap*bx(y,g-1.12,g-.42,wv));
+      em+=vec3(.18,.113,.066)*uNight*dark*step(r,uOpen);
+    }
+    else if(walk && far>62.){
       // A subpixel sign need not trace the ceiling and the back wall.
       float gap=bx(x,-cw*.5+.36,cw*.5-.36,w)*bx(y,-1.,g-.75,wv);
       q=mix(q,base*.195,gap);
@@ -310,7 +358,11 @@ void facade(inout vec3 c){
       q*=1.-post*(.26*exp(-v*5.)+.24*exp(-abs(b.w-v)*3.));
       q=mix(q,vec3(.10,.10,.11),post*step(.62,fract(sd*29.))*step(v,b.w)*.85);
     }
-    else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;float kd=trade(co,sd),va=floor(fract(r*37.)*4.);
+    else if(shop){vec4 b=vec4(-cw*.5+.26,0.,cw*.5-.26,g-1.25);float op=bx(x,b.x,b.z,w)*step(y,b.w),sg=bx(x,b.x,b.z,w)*bx(y,g-1.12,g-.42,wv);bool shut=r>uOpen;
+      // The long Al Qods block is made of several straight segments.
+      // Avoid restarting the same sign sequence at every bend.
+      float sequence=retail?fract(sd+floor(L*10.)*.381966):sd;
+      float kd=trade(co,sequence),va=floor(fract(r*37.)*4.);
       float row=kd,raised=shut?0.:1.,wares=-1.;
       if(gallery){
         // No repeated signs along the row. The café and bookshop use the
@@ -378,7 +430,7 @@ void facade(inout vec3 c){
           if(kd==2.||kd==5.||kd==3.){float fr=max(bx(abs(abs(x)-b.z*.36),-1.,.03,w),max(bx(abs(x),b.z-.07,b.z,w),bx(y,b.w-.45,b.w-.38,wv)));o=mix(o*.82,vec3(.30,.31,.32),fr);em*=1.-fr;ro=mix(.125,.35,fr);in0=1.-fr;recess=0.;}else ro=.85;}
         q=mix(q,o,op);}
       // A low tiled plinth and a contrasting painted surround on small shopfronts.
-      if(medina||fract(sd*19.)<.48){
+      if(medina||retail||fract(sd*19.)<.48){
         float trim=(1.-op)*bx(y,.06,g-1.23,wv);
         vec3 tile=dado(vec2(u,y),sd,max(fu,fv));
         q=mix(q,mix(tile,paintOf(fract(sd*8.)),smoothstep(.88,.9,y)),trim*.88);
@@ -388,36 +440,52 @@ void facade(inout vec3 c){
         sc=mix(sc,vec3(.84,.71,.46),rim*.78);
         q=mix(q,sc*.85,sg);if(sg>.5){facN=vec3(0.,0.,1.);ro=.4;}em+=sc*sg*(uNight*(shut?.05:.75)+(gallery?.18:0.));}
       q*=1.-.5*bx(x,b.x,b.z,w)*bx(y,g-1.25-.1,g-1.12,wv);q*=1.-.35*bx(x,b.x,b.z,w)*bx(y,g-.42,g-.2,wv);}
-    else{bool dr=mod(co,3.)<.5;float hw=dr?.62:.48,s=dr?0.:1.1,t=dr?2.45:2.35;vec4 b=vec4(-hw,s,hw,t);
+    else{
+      if(form>0.){
+        float plinth=office?g-.24:form==8.?1.21:.77;
+        q*=mix(vec3(1.),office?vec3(.32,.33,.32):vec3(.64,.59,.56),bx(y,-1.,plinth,wv));
+        q*=1.-.24*bx(y,plinth,plinth+.08,wv);
+      }
+      bool dr=mod(co,3.)<.5;float hw=dr?.62:.48,s=dr?0.:1.1,t=dr?2.45:2.35;vec4 b=vec4(-hw,s,hw,t);
       float ar=medina&&dr?t-hw+sqrt(max(0.,hw*hw-x*x)):t;float d=bx(x,-hw,hw,w)*bx(y,s-(dr?1.:0.),ar,wv),fr=bx(x,-hw-.16,hw+.16,w)*bx(y,s-.1,ar+.18,wv);
       q=mix(q,base*1.08,fr*.85);if(d>0.){vec4 h=hole(vec2(x,y),b,dr?.22:.16);vec3 o;if(h.w>.5)o=base*(h.w<1.5?.72:h.w<2.5?.95:.45);else{vec2 p=h.xy;if(dr){vec2 k=vec2(abs(p.x)/hw,fract(p.y/.8));float pn2=bx(k.x,.18,.86,.03)*bx(k.y,.12,.90,.02),stud=1.-smoothstep(.013,.019,length(vec2(fract(p.x/.155)-.5,fract(p.y/.2)-.5)*vec2(.155,.2)));o=wood*(medina?1.2:1.)*(.75+.35*hn(vec2(p.x*30.,p.y*1.2)));o*=medina?.9:.78+.3*pn2;if(medina)o=mix(o,vec3(.10,.09,.08),stud);o*=smoothstep(0.,.03,abs(p.x)*.9+.004);ro=.5;}
           else{float gr=(1.-smoothstep(.007,.012,abs(mod(p.x+.09,.18)-.09)))+(1.-smoothstep(.007,.012,abs(mod(p.y,.4)-.2)));o=mix(vec3(.02,.025,.03),vec3(.03),min(gr,1.));em=night*lit*.4*(1.-min(gr,1.));ro=mix(.08,.6,min(gr,1.));}
           o*=sunAt(p,dr?.22:.16,b);}q=mix(q,o,d);}
       if(medina){float dado=bx(v,-1.,1.15,wv)*step(.5,fract(sd*5.));q=mix(q,q*vec3(.50,.68,.88),dado*(1.-d));}}
   }else{
-    if(deco&&fl==top&&H>13.5&&fract(sd*19.)>.45){ // a gallery of small arches under the roof, behind a balustrade
+    if(deco&&(form==0.||form==6.)&&fl==top&&H>13.5&&fract(sd*19.)>.45){ // a gallery of small arches under the roof, behind a balustrade
       float hw=cw*.25-.13,X=(fract(u/cw*2.)-.5)*cw*.5,t=2.35-hw+sqrt(max(0.,hw*hw-X*X));float op=bx(X,-hw,hw,w)*bx(y,.95,t,wv),bl=bx(y,.12,.92,wv)*smoothstep(100.,130.,far),ba=1.-smoothstep(.03,.06,abs(fract(u*5.5)-.5)/5.5-.035*(.6+.4*sin(y*9.)));
       vec3 back=base*.50*(1.-.3*smoothstep(1.2,2.4,y));float dr=bx(X+rd.x/rd.z*1.2,-.45,.45,w)*step(y+rd.y/rd.z*1.2,2.2);back=mix(back,mix(wood*.6,vec3(.03),.5),dr);q=mix(q,back,op);q=mix(q,mix(back*.8,base*.98,ba),bl);q=mix(q,base*1.05,max(bx(y,.88,1.,wv),bx(y,.04,.14,wv)));q*=1.-.3*bx(abs(X),hw,hw+.05,w)*bx(y,1.,2.1,wv);em=night*op*lit*.25;ro=.85;
     }else{
     bool bal=(deco||flats)&&abs(mod(co+floor(sd*3.),3.)-1.)<.5;
+    bool loggia=form==5.&&mod(co+floor(sd*3.),4.)<2.;
+    if(form==5.)bal=loggia;
     float hw=medina?.42:deco?.62:flats?.7:.6;if(deco&&fract(sd*11.)>.6)hw=cw*.36;if(bal)hw=max(hw,.8);
-    float s=bal?.08:medina?1.15:.95,t=2.45;bool blank=medina&&r<.45;
+    if(form>=4.&&form!=6.)hw=form==4.?cw*.405:loggia?cw*.415:bal?.89:.70;
+    float s=bal?.08:medina?1.15:.95,t=2.45;
+    if(form==4.||loggia){
+      // Deep loggias have a dark soffit, especially behind the rail.
+      q*=.58+.42*smoothstep(0.,.39,3.2-y);
+      q*=1.-.24*bx(y,.12,2.88,wv);
+      if(form==4.)s=.12;
+    }
+    bool blank=medina&&r<.45;
     if(!blank){vec4 b=vec4(-hw,s,hw,t);float d=bx(x,-hw,hw,w)*bx(y,s,t,wv),fr=bx(x,-hw-.13,hw+.13,w)*bx(y,s-.13,t+.13,wv);
       q=mix(q,base*1.08,fr*.9);if(fr>.5&&d<.5){facN.x+=(x>0.?1.:-1.)*.4*bx(abs(x),hw+.07,hw+.2,.02);facN.y+=.5*bx(y,t+.07,t+.2,.02);}q*=1.-.45*bx(x,-hw-.05,hw+.05,w)*bx(y,s-.40,s-.13,wv)*(bal?0.:1.);
       if(!bal && y<=s-.1)
         q=mix(q,q*vec3(.66,.60,.54),.8*age*bx(abs(x),hw-.25,hw+.06,.06)*smoothstep(s-2.2,s-.1,y)*hn(vec2(u*9.,v*.6)));
-      float cover=step(.60,fract(r*5.1)),drop=t-(t-s)*mix(.25,1.,fract(r*17.));
+      float cover=step(form==8.?.31:form==7.?.45:form==4.?.52:.60,fract(r*5.1)),drop=t-(t-s)*mix(.25,1.,fract(r*17.));
       if(d>0.){vec4 h=hole(vec2(x,y),b,.24);vec3 o;
         if(h.w>.5){o=base*(h.w<1.5?.74:h.w<2.5?.98:.45)*sunAt(h.xy,h.z,b);ro=.9;}
         else{vec2 p=h.xy;float leaf=abs(p.x),k=1.-smoothstep(.04,.12,fv);
           if(cover>.5&&p.y>drop){float sl2=fract(p.y*13.);o=mix(wood,vec3(.56,.54,.48),step(.45,fract(sd*3.3)))*(.80+.2*hn(p*3.+r*40.))*(1.-k*.45*smoothstep(.65,1.,sl2));facN=vec3(0.,k*.5*(sl2-.5),1.);ro=.6;}
-          else{float bar=max(max(bx(leaf,-.045,.045,w),bx(leaf,hw-.07,hw+.1,w)),max(bx(p.y,s-.1,s+.09,wv),bx(p.y,t-.08,t+.1,wv)));if(bal)bar=max(bar,bx(leaf,hw*.5-.012,hw*.5+.012,w));bar=max(bar,bx(p.y,s+(t-s)*.66-.016,s+(t-s)*.66+.016,wv));
+          else{float bar=max(max(bx(leaf,-.045,.045,w),bx(leaf,hw-.07,hw+.1,w)),max(bx(p.y,s-.1,s+.09,wv),bx(p.y,t-.08,t+.1,wv)));if(bal||form==4.)bar=max(bar,bx(leaf,hw*.5-.012,hw*.5+.012,w));bar=max(bar,bx(p.y,s+(t-s)*.66-.016,s+(t-s)*.66+.016,wv));
             // behind the glass: curtains, then the dark of the room
             vec2 cq=p+rd.xy/rd.z*.10;float cu=step(.35,fract(r*29.)),edge=hw*mix(.25,1.05,fract(r*43.));float fold=.72+.28*sin(cq.x*38.+sin(cq.x*9.)*2.);vec3 room=vec3(.022,.024,.028)*(1.+2.*hn(cq*1.4+r*9.));float cur=cu*smoothstep(hw-edge-.02,hw-edge+.02,abs(cq.x));vec3 inn=mix(room,mix(vec3(.46,.44,.40),wood*1.6+.12,step(.8,fract(r*71.)))*fold*.55,cur);
             vec3 frame=mix(vec3(.62,.60,.56),wood,step(.5,fract(sd*3.3)));o=mix(inn,frame,bar);em=night*lit*(1.-bar)*mix(.55,.30*fold,cur)*(.65+.5*smoothstep(s,t,p.y));ro=mix(.04,.55,bar);in0=1.-bar;facN=vec3((hh(vec2(co*3.1,fl))-.5)*.05,(hh(vec2(fl,co))-.5)*.04,1.);}
           o*=sunAt(p,.24,b);}
         q=mix(q,o,d);}
-      if(!bal&&!deco&&fract(sd*17.)>.45){float sh=bx(abs(x),hw+.03,hw+.46,w)*bx(y,s,t,wv),k=1.-smoothstep(.04,.12,fv),ss=fract(y*15.);q=mix(q,wood*(.95+.3*hn(vec2(u*4.,v)))*(1.-k*.5*smoothstep(.6,1.,ss)),sh);if(sh>.5){facN=vec3(0.,k*.6*(ss-.5),1.);ro=.6;}q*=1.-.35*(bx(abs(x),hw+.46,hw+.54,w)*bx(y,s-.1,t,wv));}
+      if(!bal&&(!deco||form==8.)&&form!=4.&&fract(sd*17.)>.45){float sh=bx(abs(x),hw+.03,hw+.46,w)*bx(y,s,t,wv),k=1.-smoothstep(.04,.12,fv),ss=fract(y*15.);q=mix(q,wood*(.95+.3*hn(vec2(u*4.,v)))*(1.-k*.5*smoothstep(.6,1.,ss)),sh);if(sh>.5){facN=vec3(0.,k*.6*(ss-.5),1.);ro=.6;}q*=1.-.35*(bx(abs(x),hw+.46,hw+.54,w)*bx(y,s-.1,t,wv));}
       if(bal)q*=1.-.35*bx(x,-cw*.5+.12,cw*.5-.12,w)*bx(y,2.6,3.2,wv);}
     }
   }
@@ -467,30 +535,68 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     for (let i = 1; i < P.length; i++) { const [a, d] = P[i - 1], [e, f] = P[i], [A, D] = Q[i - 1], [E, F] = Q[i], l = Math.hypot(e - a, f - d) || 1, n = [(f - d) / l, 0, -(e - a) / l]; quad([a, y, d, e, y, f, e, y + h, f, a, y + h, d], n); quad([A, y, D, E, y, F, e, y, f, a, y, d], [0, -1, 0]); quad([a, y + h - .02, d, e, y + h - .02, f, E + (e - E) * .86, y + h - .02, F + (f - F) * .86, A + (a - A) * .86, y + h - .02, D + (d - D) * .86], [0, 1, 0]); quad([A, y + .14, D, a, y + .14, d, e, y + .14, f, E, y + .14, F], [0, 1, 0]); }
     for (const [p, q, s] of [[P[0], Q[0], 1], [P.at(-1), Q.at(-1), -1]]) { const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, w = [-(p[1] - q[1]) / l * s, 0, (p[0] - q[0]) / l * s]; quad(s > 0 ? [q[0], y, q[1], p[0], y, p[1], p[0], y + h, p[1], q[0], y + h, q[1]] : [p[0], y, p[1], q[0], y, q[1], q[0], y + h, q[1], p[0], y + h, p[1]], w); } };
   const area = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
-  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5)) t.homes.push(b); if (b.style === 5) { villa(b, t, TOOLS, !!fine); return; } col.set(b.color || pal[Math.floor(b.seed * 97) % pal.length]); const H = b.h, par = b.style === 4 ? .2 : .9;
+  const finishes=new WeakMap();
+  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5)) t.homes.push(b); if(!fine){
+      const finish=streetFinish(city,b);
+      if(finish) finishes.set(b,finish);
+    }
+    const finish=finishes.get(b),form=finish?.form||0,office=form>=1&&form<=3;
+    const classic=!form||form===6,facadeSeed=b.seed+2*form;
+    if (b.style === 5) {
+      if(finish){
+        const lime=limeOf(b.seed);
+        villa(b,t,{...TOOLS,colour:c=>TOOLS.colour(c===lime?finish.paint:c)},!!fine);
+      }else villa(b,t,TOOLS,!!fine);
+      return;
+    }
+    col.set(finish?.paint || b.color || pal[Math.floor(b.seed * 97) % pal.length]); const H = b.h, par = b.style === 4 ? .2 : .9;
     b.rings.forEach((r, ri) => {
       const ccw = area(r) > 0; // walls always face away from the building
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
         let [x1, z1, x2, z2] = [r[j], r[j + 1], r[i], r[i + 1]]; if (ccw === (ri > 0)) [x1, z1, x2, z2] = [x2, z2, x1, z1];
         const len = Math.hypot(x2 - x1, z2 - z1); if (len < .05) continue;
         const R = !ri && b.round, k0 = R ? i / 2 - R.i - 1 : -1; if (R && k0 >= 0 && k0 < R.n) { // one step of a rounded corner
-          const flip = ccw === (ri > 0), k = flip ? R.n - 1 - k0 : k0; wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col, k * R.len / R.n, R.len);
-          if (k === 0) { const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), full = (b.seed * 43) % 1 < .62; let pts = []; for (let q = 0; q <= R.n; q++) pts.push([r[(R.i + q) * 2], r[(R.i + q) * 2 + 1]]); if (flip) pts.reverse(); const out = d => pts.map(([x, z]) => [R.x + (x - R.x) * (1 + d / R.r), R.z + (z - R.z) * (1 + d / R.r)]); const tc = tone(col), along = (o, y, k) => { for (let q = 1; q < o.length; q++) { const [a, d] = o[q - 1], [e, h] = o[q], l = Math.hypot(e - a, h - d) || 1; set(k, { x: (a + e) / 2, z: (d + h) / 2, y, yaw: Math.atan2(h - d, e - a), s: l / 2, sy: 1, sz: 1, color: tc }); } };
-            if (b.style === 1) { along(pts, H - .36, 'cornice'); along(pts, g - .46, 'frieze'); if (full) for (let f = 1; f <= top; f++) along(out(1.05), g + (f - 1) * 3.2 + .1, 'rail'); if (H > 13 && (b.seed * 57) % 1 < .45) { const m = pts[pts.length >> 1], a = Math.atan2(m[0] - R.x, -(m[1] - R.z)); set('gable', { x: m[0] - Math.sin(a) * .3, z: m[1] + Math.cos(a) * .3, y: H + .3, yaw: a, s: Math.max(.6, Math.min(1.15, R.len / 6)), color: tc }); } }
-            for (let f = 1; f <= top; f++) full ? deck(t, out(1.05), pts, g + (f - 1) * 3.2 - .08, b.style === 1 ? .18 : 1.02, b.seed, col) : deck(t, out(.16), pts, g + (f - 1) * 3.2 - .1, .24, b.seed, col); deck(t, out(.42), pts, H - .05, .32, b.seed, col); }
+          const flip = ccw === (ri > 0), k = flip ? R.n - 1 - k0 : k0; wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed, b.style, col, k * R.len / R.n, R.len);
+          if (k === 0) { const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), full = form===4 || !office && (b.seed * 43) % 1 < .62; let pts = []; for (let q = 0; q <= R.n; q++) pts.push([r[(R.i + q) * 2], r[(R.i + q) * 2 + 1]]); if (flip) pts.reverse(); const out = d => pts.map(([x, z]) => [R.x + (x - R.x) * (1 + d / R.r), R.z + (z - R.z) * (1 + d / R.r)]); const tc = tone(col), along = (o, y, k) => { for (let q = 1; q < o.length; q++) { const [a, d] = o[q - 1], [e, h] = o[q], l = Math.hypot(e - a, h - d) || 1; set(k, { x: (a + e) / 2, z: (d + h) / 2, y, yaw: Math.atan2(h - d, e - a), s: l / 2, sy: 1, sz: 1, color: tc }); } };
+            if (classic && b.style === 1) { along(pts, H - .36, 'cornice'); along(pts, g - .46, 'frieze'); if (full) for (let f = 1; f <= top; f++) along(out(1.05), g + (f - 1) * 3.2 + .1, 'rail'); if (H > 13 && (b.seed * 57) % 1 < .45) { const m = pts[pts.length >> 1], a = Math.atan2(m[0] - R.x, -(m[1] - R.z)); set('gable', { x: m[0] - Math.sin(a) * .3, z: m[1] + Math.cos(a) * .3, y: H + .3, yaw: a, s: Math.max(.6, Math.min(1.15, R.len / 6)), color: tc }); } }
+            if(fine){
+              // Match the straight wing section on every facet of the bow.
+              const band=(y,h,d)=>{
+                const face=out(d);
+                for(let j=1;j<pts.length;j++){
+                  const [x,z]=pts[j-1],[X,Z]=pts[j],size=Math.hypot(X-x,Z-z)||1;
+                  const [a,c]=face[j-1],[A,C]=face[j],under=y-h*.6,above=y+h;
+                  flat4(t,[x,under,z,X,under,Z,A,y,C,a,y,c],[0,-1,0],y,b.seed,col);
+                  flat4(t,[a,y,c,A,y,C,A,above,C,a,above,c],[(Z-z)/size,0,(x-X)/size],y,b.seed,col);
+                  flat4(t,[a,above,c,A,above,C,X,above,Z,x,above,z],[0,1,0],y,b.seed,col);
+                }
+              };
+              if(!classic)band(g-.19,.20,office?.66:.45);
+              const edge=out(full?1.05:.16);
+              for(let f=1;f<=top;f++){
+                const y=g+(f-1)*3.2;
+                if(office)band(y+(form===1?.83:form===2?.21:.50),.15,form===2?.14:.36);
+                else if(full)deck(t,edge,pts,y-.08,form===4?.98:classic&&b.style===1?.18:1.02,b.seed,col);
+                else deck(t,edge,pts,y-.1,.24,b.seed,col);
+              }
+              if(classic)deck(t,out(.42),pts,H-.05,.32,b.seed,col);
+              else band(H+.04,.25,form===4?.66:.39);
+            }
+          }
           continue; }
         let low = 0; // how high the neighbour stands against this wall along its whole length
         if (b.style >= 0 && b.style < 4 && !ri) { low = 99; const k = Math.max(2, Math.ceil(len / 2)), a = (z2 - z1) / len * .9, c = -(x2 - x1) / len * .9; for (let i = 0; i < k && low > 0; i++) { const f = (i + .5) / k; low = Math.min(low, city.roof(x1 + (x2 - x1) * f + a, z1 + (z2 - z1) * f + c)); } if (low >= H + par) continue; }
         if (low > 2.5) { wall(t, x1, z1, x2, z2, low, H + par, H + .5, b.seed, 6, col); if (!fine && H - low > 6 && len > 7) blind.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, dx: (x2 - x1) / len, dz: (z2 - z1) / len, len, low, H }); continue; } // a party wall: blind
         const n = b.style >= 0 && b.style < 4 && b.style !== 3 ? bays(b.style, len) : 0;
+        const retail=!ri&&n>0&&finish?.market&&retailFront(city,b,x1,z1,x2,z2,len);
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
         if(!fine && !counter && !ri && b.style===1 && arcadeFront(x1,z1,x2,z2,n)){
           const {top,depth}=passage(scene,city,sky,x1,z1,x2,z2,n);
           const ax=(z1-z2)*depth/len, az=(x2-x1)*depth/len;
-          wall(t,x1,z1,x2,z2,top,H+par,H+.5,b.seed,b.style,col);
+          wall(t,x1,z1,x2,z2,top,H+par,H+.5,facadeSeed,b.style,col);
           wall(t,x1+ax,z1+az,x2+ax,z2+az,0,top,H+.5,b.seed,11,col);
         } else {
-          wall(t, x1, z1, x2, z2, 0, H + par, H + .5, b.seed, b.style, col);
+          wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed+(retail?32:0), b.style, col);
           if(!fine && !ri && (b.storefronts || len>=32) && len>=9 && H>6){
             // Use the rounded coordinates sent to the GPU. Skip party walls,
             // arcades, temporary detail, and any tile outside the packed range.
@@ -499,7 +605,11 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           }
         }
         if (n < 1 || ri) continue;
-        if(!fine)aprons.push(threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter));
+        if(!fine){
+          const step=threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter);
+          if(retail)step.sy=n+.5;
+          aprons.push(step);
+        }
         if (counter) {
           // Store the tile and offset. Its vertex array can grow during the build.
           const canopy={x:counter.x,z:counter.z,y:GROUND[b.style]-1.13,yaw:counter.yaw,
@@ -509,25 +619,76 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           signWalls.push({counter,canopy,t,start:t.n-4});
         }
         const upper=!ri&&b.upperWalls?.get(i);
-        if (!upper && H > 7 && (b.style === 1 || b.style === 2) && len > 2) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len, ox = uz, oz = -ux; ledge(t, x1, z1, x2, z2, ox, oz, H + .05, .30, b.style === 1 ? .32 : .42, b.seed, col); if (b.style === 1) { const k = Math.max(1, Math.round(len / 2)), tc = tone(col), yaw = Math.atan2(ox, -oz); for (let i = 0; i < k; i++) { const f = (i + .5) / k, q = { x: x1 + (x2 - x1) * f, z: z1 + (z2 - z1) * f, yaw, s: len / k / 2, sy: 1, sz: 1, color: tc }; set('cornice', { ...q, y: H - .36 }); set('frieze', { ...q, y: GROUND[1] - .46 }); } ledge(t, x1, z1, x2, z2, ox, oz, GROUND[1] - .16, .18, .12, b.seed, col); if (H > 14) ledge(t, x1, z1, x2, z2, ox, oz, H - 3.3, .14, .16, b.seed, col); } }
+        if (classic && !upper && H > 7 && (b.style === 1 || b.style === 2) && len > 2) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len, ox = uz, oz = -ux; ledge(t, x1, z1, x2, z2, ox, oz, H + .05, .30, b.style === 1 ? .32 : .42, b.seed, col); if (b.style === 1) { const k = Math.max(1, Math.round(len / 2)), tc = tone(col), yaw = Math.atan2(ox, -oz); for (let i = 0; i < k; i++) { const f = (i + .5) / k, q = { x: x1 + (x2 - x1) * f, z: z1 + (z2 - z1) * f, yaw, s: len / k / 2, sy: 1, sz: 1, color: tc }; set('cornice', { ...q, y: H - .36 }); set('frieze', { ...q, y: GROUND[1] - .46 }); } ledge(t, x1, z1, x2, z2, ox, oz, GROUND[1] - .16, .18, .12, b.seed, col); if (H > 14) ledge(t, x1, z1, x2, z2, ox, oz, H - 3.3, .14, .16, b.seed, col); } }
         const cw = len / n, dx = (x2 - x1) / len, dz = (z2 - z1) / len, nx = dz, nz = -dx, yaw = Math.atan2(nx, -nz);
         if (b.style === 1 || b.style === 2) {
-          const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), solid = (b.seed * 23) % 1 >= .5, long = H > 13 && len > 9 && (b.seed * 71) % 1 > .52, on = f => long && (f === 2 || f === top - 1 && top > 4 || (b.seed * 31) % 1 > .7 && f > 1 && f < top);
-          const sd = Math.floor(b.seed * 256 + .5) / 256, fr = k => (sd * k) % 1, tc = tone(col), arcs = b.style === 1 && H > 13.5 && fr(19) > .45, walk = b.style === 1 && H > 13.5 && fr(7) > .35 && len > 6, half = fr(11) > .6 ? cw * .36 : .62, posts = fr(31) > .55, arms = !posts && fr(5) > .5, open = half < .8 && !arms && fr(17) > .3, wood = WOOD[Math.min(4, fr(13.7) * 5 | 0)];
-          if (!upper && b.style === 1) for (let c = 0; c <= n; c++) { const x = x1 + dx * c * cw, z = z1 + dz * c * cw; if (city.roof(x + nx * 1.6, z + nz * 1.6)) continue; const p = { x, z, yaw, s: 1, color: tc }; if (walk) set('pier', { ...p, y: 0 }); if (c === 0 || c === n) continue; const last = arcs ? top - 1 : top; if (posts && last > 1) { for (let f = 1; f <= last; f++) if (!on(f)) set('pilaster', { ...p, y: g + (f - 1) * 3.2 }); if (!on(last)) set('capital', { ...p, y: g + last * 3.2 - .62 }); } else if (arms && top > 2 && !on(2)) set('shield', { ...p, y: g + 3.2 }); }
+          const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), solid = (b.seed * 23) % 1 >= .5, long = classic && H > 13 && len > 9 && (b.seed * 71) % 1 > .52, on = f => long && (f === 2 || f === top - 1 && top > 4 || (b.seed * 31) % 1 > .7 && f > 1 && f < top);
+          const sd = Math.floor(b.seed * 256 + .5) / 256, fr = k => (sd * k) % 1, tc = tone(col), arcs = classic && b.style === 1 && H > 13.5 && fr(19) > .45, walk = b.style === 1 && H > 13.5 && fr(7) > .35 && len > 6, half = fr(11) > .6 ? cw * .36 : .62, posts = fr(31) > .55, arms = !posts && fr(5) > .5, open = half < .8 && !arms && fr(17) > .3, wood = WOOD[Math.min(4, fr(13.7) * 5 | 0)];
+          if(fine&&retail){
+            // Short sloped canvas and valance, four triangles per awning
+            // in the existing trim buffer. Skip the mapped central counter.
+            const lobby=n<4?-1:Math.floor(n*fr(11.7));
+            for(let c=0;c<n;c++){
+              if(c===lobby||c===(n>>1)||(c+Math.floor(sd*7))%3===0)continue;
+              const a=c*cw+.19,d=(c+1)*cw-.19;
+              const x=x1+a*dx,z=z1+a*dz,X=x1+d*dx,Z=z1+d*dz;
+              if(city.roof((x+X)*.5+nx,(z+Z)*.5+nz))continue;
+              const depth=.78+.38*fr(37+c),A=nx*depth,B=nz*depth,h=g-1.14,k=h-.34;
+              const cloth=awnCols[(c+Math.floor(sd*41))%awnCols.length];
+              flat4(t,[x,h,z,X,h,Z,X+A,k,Z+B,x+A,k,z+B],[.32*nx,.95,.32*nz],h,sd,cloth);
+              flat4(t,[x+A,k-.17,z+B,X+A,k-.17,Z+B,X+A,k,Z+B,x+A,k,z+B],[nx,0,nz],h,sd,cloth);
+            }
+          }
+          // Retain the shop apertures and their piers, even where an
+          // office block replaces classical ornament on the upper floors.
+          if(fine&&!classic&&top>0){
+            const cap=(y,h,d)=>ledge(t,x1,z1,x2,z2,nx,nz,y,h,d,b.seed,col);
+            cap(H+.04,.25,form===4?.66:.39);
+            cap(g-.19,.20,office?.66:.45);
+            if(office||form===4){
+              for(let f=1;f<=top;f++){
+                const y=g+(f-1)*3.2;
+                if(form===4){
+                  deck(t,[[x1+nx*1.05,z1+nz*1.05],[x2+nx*1.05,z2+nz*1.05]],
+                    [[x1,z1],[x2,z2]],y-.08,.98,b.seed,col);
+                }else cap(y+(form===1?.83:form===2?.21:.50),.15,form===2?.14:.36);
+              }
+            }
+            if(form===2||form===3||form===5){
+              // A folded blade has two side returns plus a sunlit nose.
+              const depth=form===2?.72:form===5?.96:.40;
+              const halfWidth=form===2?.105:form===5?.09:.16;
+              const foot=g+.02,head=H+.04;
+              for(let i=1;i<n;i++){
+                if(form===5&&(i+Math.floor(sd*3))%2)continue;
+                const x=x1+dx*i*cw,z=z1+dz*i*cw;
+                if(city.roof(x+nx*depth,z+nz*depth))continue;
+                const panel=(a,d,A,D,ox,oz)=>flat4(t,[a,foot,d,A,foot,D,A,head,D,a,head,d],[ox,0,oz],head,b.seed,col);
+                const ax=x-dx*halfWidth,az=z-dz*halfWidth,bx=x+dx*halfWidth,bz=z+dz*halfWidth;
+                const X=nx*depth,Z=nz*depth;
+                panel(ax,az,ax+X,az+Z,-dx,-dz);
+                panel(ax+X,az+Z,bx+X,bz+Z,nx,nz);
+                panel(bx+X,bz+Z,bx,bz,dx,dz);
+                flat4(t,[ax,foot,az,bx,foot,bz,bx+X,foot,bz+Z,ax+X,foot,az],[0,-1,0],foot,b.seed,col);
+              }
+            }
+          }
+          if (!upper && b.style === 1 && (classic||walk)) for (let c = 0; c <= n; c++) { const x = x1 + dx * c * cw, z = z1 + dz * c * cw; if (city.roof(x + nx * 1.6, z + nz * 1.6)) continue; const p = { x, z, yaw, s: 1, color: tc }; if (walk) set('pier', { ...p, y: 0 }); if (!classic || c === 0 || c === n) continue; const last = arcs ? top - 1 : top; if (posts && last > 1) { for (let f = 1; f <= last; f++) if (!on(f)) set('pilaster', { ...p, y: g + (f - 1) * 3.2 }); if (!on(last)) set('capital', { ...p, y: g + last * 3.2 - .62 }); } else if (arms && top > 2 && !on(2)) set('shield', { ...p, y: g + 3.2 }); }
           if (!upper && long) for (let f = 2; f < Math.max(3, top); f++) if (on(f)) { const e = Math.min(1.1, len * .08), a = [x1 + dx * e, z1 + dz * e], c = [x2 - dx * e, z2 - dz * e]; if (!city.roof((a[0] + c[0]) / 2 + nx * 1.6, (a[1] + c[1]) / 2 + nz * 1.6)) { deck(t, [[a[0] + nx * 1.05, a[1] + nz * 1.05], [c[0] + nx * 1.05, c[1] + nz * 1.05]], [a, c], g + (f - 1) * 3.2 - .08, b.style === 1 ? .18 : 1.0, b.seed, col); if (b.style === 1) { const l = len - 2 * e, k = Math.max(1, Math.round(l / 2)), y = g + (f - 1) * 3.2 + .1; for (let i = 0; i < k; i++) { const u = e + (i + .5) * l / k; set('rail', { x: x1 + dx * u + nx * 1.05, z: z1 + dz * u + nz * 1.05, y, yaw, s: l / k / 2, sy: 1, sz: 1, color: tc }); } for (const u of [e + .08, len - e - .08]) set('rail', { x: x1 + dx * u + nx * .53, z: z1 + dz * u + nz * .53, y, yaw: yaw + (u < len / 2 ? -1 : 1) * Math.PI / 2, s: .5, sy: 1, sz: 1, color: tc }); for (let c = 0; c <= n; c++) { const u = Math.max(e + .25, Math.min(len - e - .25, c * cw)); set('bracket', { x: x1 + dx * u, z: z1 + dz * u, y: y - .19, yaw, s: 1.2, sy: 1, sz: 1.25, color: tc }); } } } }
           for (let c = 0; c < n; c++) {
             const u = (c + .5) * cw, x = x1 + dx * u, z = z1 + dz * u; if (city.roof(x + nx * 1.6, z + nz * 1.6)) continue;
             const custom=upper?.some(([l,r])=>u>l&&u<r);
-            if(!custom){
-            if(!fine && b.style===2 && ((c+Math.floor(sd*3))%3)!==1) {
+            if(!custom&&!office&&form!==4){
+            const doorBay=form===5?(c+Math.floor(sd*3))%4<2:((c+Math.floor(sd*3))%3)===1;
+            if(!fine && (b.style===2||!classic) && !doorBay) {
               for(let f=1;f<=Math.min(top,3);f++)if(!on(f))
                 framed.push({x,z,y:g+(f-1)*3.2,yaw,color:fr(53)>.22?IRON:tc});
             }
-            if (Math.abs((c + Math.floor(b.seed * 3)) % 3 - 1) < .5) for (let f = 1; f <= top; f++) if (!on(f) && !(arcs && f === top)) b.style === 1 ? set(solid ? 'stone' : 'iron', fine || { x, z, y: g + (f - 1) * 3.2 + .02, yaw, s: (cw - .24) / 2.96, sy: 1, sz: 1, color: tc }) : fine || bal.push({ x, z, y: g + (f - 1) * 3.2, yaw, s: cw - .24, sy: 1, sz: 1, color: solid ? col.clone() : IRON, solid });
-            if (b.style === 1) { const door = Math.abs((c + Math.floor(sd * 3)) % 3 - 1) < .5; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
+            if (doorBay) for (let f = 1; f <= top; f++) if (!on(f) && !(arcs && f === top)) classic && b.style === 1 ? set(solid ? 'stone' : 'iron', fine || { x, z, y: g + (f - 1) * 3.2 + .02, yaw, s: (cw - .24) / 2.96, sy: 1, sz: 1, color: tc }) : fine || bal.push({ x, z, y: g + (f - 1) * 3.2, yaw, s: cw - .24, sy: 1, sz: 1, color: solid ? col.clone() : IRON, solid });
+            if (classic && b.style === 1) { const door = doorBay; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             }
-            for (let f = 1; f <= top; f++) if (rnd() < .07 && !custom) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
+            const acTop=b.originalEave?Math.floor((b.originalEave+.5-g)/3.2+.1):top;
+            for (let f = 1; f <= acTop; f++) if (rnd() < .07 && !custom && !office && form!==4) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
             if (counter?.bay === c && !counter.outer) continue;
             const namedBay=b.storefronts?.some(([edge,l,r])=>edge===i && u>l && u<r);
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { const turn=yaw+(rnd()-.5)*.3;

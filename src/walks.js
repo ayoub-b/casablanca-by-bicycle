@@ -1,11 +1,24 @@
 // Where people may walk: a line along every pavement, joined round the corners and over the crossings (data/walks.json, made by scripts/walks.mjs).
 const undo = l => { const o = new Float32Array(l.length); let x = 0, z = 0; for (let i = 0; i < l.length; i += 2) { x += l[i]; z += l[i + 1]; o[i] = x / 10; o[i + 1] = z / 10; } return o; }, CELL = 40;
+// The pavement generator traces both sides of each FAR carriageway. The
+// two inward pavements coincide with the narrow planted reservations.
+// Retain crossings and their end nodes, but don't route along the planters.
+function planted(P,a,b){
+  const x=P[2*a],X=P[2*b];
+  if(x<350||x>700||X<350||X>700)return false;
+  const centre=u=>u<485?-187.1-.021*(u-385):-189.89-.034*(u-518);
+  if(Math.abs(P[2*a+1]-centre(x))>1.6||Math.abs(P[2*b+1]-centre(X))>1.6)return false;
+  const lo=Math.min(x,X),hi=Math.max(x,X);
+  return (lo<425&&hi>384)||(lo<465&&hi>441)||(lo<585&&hi>517)||(lo<671&&hi>617);
+}
 export class Walks {
   constructor(d) {
     this.pts = undo(d.points); this.spots = undo(d.spots); this.zebra = d.zebra.map(z => z.map(v => v / 10)); const L = d.links, n = L.length / 2, A = this.a = new Int32Array(n), B = this.b = new Int32Array(n), first = this.first = new Int32Array(this.pts.length / 2 + 1); this.over = new Uint8Array(n);
-    let a = 0; for (let i = 0; i < n; i++) { a += L[i * 2]; const v = L[i * 2 + 1]; this.over[i] = v & 1; A[i] = a; B[i] = a + (v >> 1); first[A[i] + 1]++; first[B[i] + 1]++; }
-    for (let i = 1; i < first.length; i++) first[i] += first[i - 1]; const at = first.slice(), l = this.links = new Int32Array(n * 2); for (let i = 0; i < n; i++) { l[at[A[i]]++] = i; l[at[B[i]]++] = i; }
-    this.cells = new Map(); const P = this.pts; for (let i = 0; i < n; i++) { if (this.over[i]) continue; const x = (P[A[i] * 2] + P[B[i] * 2]) / 2, z = (P[A[i] * 2 + 1] + P[B[i] * 2 + 1]) / 2, k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); this.cells.has(k) ? this.cells.get(k).push(i) : this.cells.set(k, [i]); }
+    // Temporarily complement the start index of excluded links while building
+    // adjacency and spawn cells. Restore it to keep external link IDs stable.
+    let a = 0; for (let i = 0; i < n; i++) { a += L[i * 2]; const v = L[i * 2 + 1]; this.over[i] = v & 1; A[i] = a; B[i] = a + (v >> 1); if(!this.over[i]&&planted(this.pts,A[i],B[i])){A[i]=~A[i];continue} first[A[i] + 1]++; first[B[i] + 1]++; }
+    for (let i = 1; i < first.length; i++) first[i] += first[i - 1]; const at = first.slice(), l = this.links = new Int32Array(n * 2); for (let i = 0; i < n; i++) { if(A[i]<0)continue; l[at[A[i]]++] = i; l[at[B[i]]++] = i; }
+    this.cells = new Map(); const P = this.pts; for (let i = 0; i < n; i++) { if(A[i]<0){ A[i]=~A[i]; continue; } if (this.over[i]) continue; const x = (P[A[i] * 2] + P[B[i] * 2]) / 2, z = (P[A[i] * 2 + 1] + P[B[i] * 2 + 1]) / 2, k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); this.cells.has(k) ? this.cells.get(k).push(i) : this.cells.set(k, [i]); }
   }
   // Project a shop exit onto a pavement, never onto a crossing. Use the
   // direction along the front of the shop to choose which end to walk to.

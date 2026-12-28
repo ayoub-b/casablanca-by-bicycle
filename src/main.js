@@ -1,3 +1,4 @@
+import {avenueStart} from './avenues.js';
 import {Discovery} from './discovery.js';
 import {storefronts} from './fronts.js';
 import {destination} from './address-book.js';
@@ -963,7 +964,7 @@ async function boot() {
         arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
       else {
         const shop=Array.from(city.addresses.values()).find(p=>p.slug===id);
-        shared=(shop&&destination(city,shop)) || southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
+        shared=avenueStart(city,id) || (shop&&destination(city,shop)) || southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
       }
       if (shared?.off) shared = null;
     }

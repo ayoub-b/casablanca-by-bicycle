@@ -1,3 +1,4 @@
+import {paintLanes} from './lane-paint.js';
 import {WetMirror} from './reflection.js';
 // Everything that lies flat. The city is level, so the layers are painted over each other after everything that stands on them, and leave no depth: they can never flicker, and what a house hides is never shaded.
 import { pools, poolGLSL } from './spray.js';
@@ -55,7 +56,8 @@ const LOOK = {
     vec3 ivory=mix(vec3(.61,.67,.70),vec3(.67,.645,.60),suburb);
     vec3 brick=mix(vec3(.47,.185,.126),vec3(.32,.23,.18),suburb);
     brick=mix(brick,vec3(.23,.265,.255),villa);
-    float pigment=1.-.40*gn(w*.116);
+    // Concrete repairs gradually break up the original red chevrons.
+    float pigment=.17+.66*smoothstep(.32,.68,gn(w*.054));
     vec3 cement=mix(ivory,brick,pigment*mix(.22-.11*villa,red*(1.-replacement),detail));
     cement=mix(cement,vec3(.43,.48,.48),replacement*.67*detail);
     cement*=1.-.27*smoothstep(.52,.92,gn(w*.48+10.)+.27*scar);
@@ -77,7 +79,17 @@ const LOOK = {
     `],
   setts: ['setts', 2.4, 'c*=.85+.28*gn(w*.12);'],
   plaza: ['esplanade', 12, 'c*=.88+.2*gn(w*.09);c*=.93+.12*gn(w*.9);'], green: ['grass', 2, 'c*=.75+.5*gn(w*.16);c=mix(c,c*vec3(1.5,1.15,.8),smoothstep(.55,.85,gn(w*.05+3.))*.6);'], pitch: ['grass', 2, 'c*=.95+.2*step(.5,fract(w.x/11.));'],
-  kerb: ['plaster', 3, 'c*=vec3(.62,.59,.54)*(.85+.3*gn(w*.8));c*=1.-.35*smoothstep(.95,.98,fract(vS.x));'], line: ['asphalt', 4, 'float wear=smoothstep(.30,.62,gn(w*2.3)*.55+gn(w*9.)*.35+gn(w*.3)*.2);c=mix(c*2.,vec3(.62,.60,.55)*(.8+c*2.4),wear);'], plain: ['asphalt', 4, ''] };
+  kerb: ['plaster', 3, `
+    float patina=gn(w*.8);
+    vec3 stone=vec3(.62,.59,.54);
+    if(vS.x< -1024.){
+      float color=step(.5,fract(.5*vS.x));
+      vec3 stripe=vS.x< -14336.?vec3(.09,.32,.49):vS.x< -10240.?vec3(.68,.46,.115):vec3(.68,.115,.071);
+      float strength=vS.x< -6144.&&vS.x> -10240.?.42:.76;
+      stone=mix(stone,mix(vec3(.86,.84,.75),stripe,color),strength*smoothstep(.21,.56,patina));
+    }
+    c*=stone*(.85+.30*patina)*(1.-.35*smoothstep(.95,.98,fract(vS.x)));
+  `], line: ['asphalt', 4, 'float wear=smoothstep(.30,.62,gn(w*2.3)*.55+gn(w*9.)*.35+gn(w*.3)*.2);c=mix(c*2.,vec3(.62,.60,.55)*(.8+c*2.4),wear);'], plain: ['asphalt', 4, ''] };
 const water = `if(uRain>.5){
   float pool=depthAt(w);
   c*=.66-.30*pool;
@@ -154,21 +166,23 @@ export function buildGround(scene, city, time, dark, wet) {
   for (const k of ['side', 'kerb', 'foot', 'ped', 'lane', 'road', 'line', 'zebra', 'rail', 'bed', 'edge', 'slot', 'lawn']) L[k] = new Flat(['side','lane','road','line','zebra'].includes(k)?128:260);
   const deg = city.adj.map(l => l.filter(e => e.kind <= 4).length);
   const rad = new Float32Array(city.adj.length), sid = new Float32Array(city.adj.length), kin = new Uint8Array(city.adj.length).fill(9);
+  // Reserve bands of the existing longitudinal coordinate for marking
+  // treatments. Nothing is added to the per-vertex stream or material count.
+  const kerbs={market:-4096,garden:-8192,mixed:-12288};
   for (const e of city.edges) {
+    const finish=e.axis?.id==='anfa'?-16384:kerbs[e.axis?.family]||0;
     const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : e.w < 4.6 ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
-    if (e.side > .3) { L.side.ribbon(e.pts, e.w / 2 + e.side); L.kerb.ribbon(e.pts, e.w / 2 + .18); }
+    if (e.side > .3) { L.side.ribbon(e.pts, e.w / 2 + e.side); L.kerb.ribbon(e.pts, e.w / 2 + .18, e.w / 2 + .18,finish); }
     for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : e.w < 4.6 ? 4 : 0); }
-    if (e.kind <= 3 && e.w > 5.8) { // lane paint, kept clear of the junctions
-      const a = deg[e.a] > 2 ? 11 : 0, b = e.len - (deg[e.b] > 2 ? 11 : 0), wide = e.w > 12;
-      const dash = (off, on, gap) => { for (let s = a; s + on < b; s += on + gap) { const p = e.path.at(s), q = e.path.at(s + on); L.line.ribbon([p.x - p.dz * off, p.z + p.dx * off, q.x - q.dz * off, q.z + q.dx * off], .07); } };
-      if (e.kind <= 2) for (const o of [-1, 1]) dash((e.w / 2 - .32) * o, 8, .01); if (e.one) { if (e.w > 6.2) dash(0, 3, 5); } else if (wide) { dash(-.12, 6, 0.01); dash(.12, 6, .01); dash(e.w / 4, 3, 5); dash(-e.w / 4, 3, 5); } else if (e.mood) dash(0, 3, 5); // no line in the villa streets
-    }
+    paintLanes(L,e,deg);
   }
   // pavement runs up to the walls
   const edges=IPHONE ? perimeters(city.buildings) : null;
   if(!edges)for (const b of city.buildings) { const p = b.rings[0], v = b.style === 5; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1]) > 3) (v ? L.lawn : L.side).ribbon([p[j], p[j + 1], p[i], p[i + 1]], v ? 11 : 2.4, 0); } // and lawns up to those of the villas
   for (const w of city.walls) if (w.gate && w.seed !== undefined) { const p = w.pts, l = Math.hypot(p[2] - p[0], p[3] - p[1]), nx = (p[3] - p[1]) / l, nz = -(p[2] - p[0]) / l, x = (p[0] + p[2]) / 2, z = (p[1] + p[3]) / 2; let d = 1; while (d < 9 && !city.roof(x + nx * d, z + nz * d)) d += .5; L.side.ribbon([x, z, x + nx * d, z + nz * d], l / 2); } // the way from the gate to the house
-  for (let n = 0; n < rad.length; n++) { const x = city.nodes[n * 2], z = city.nodes[n * 2 + 1]; L[kin[n] === 6 ? 'foot' : kin[n] === 5 ? 'ped' : kin[n] === 4 ? 'lane' : 'road'].disc(x, z, rad[n]); if (sid[n] > rad[n] + .3 && kin[n] < 5) { L.side.disc(x, z, sid[n]); L.kerb.disc(x, z, rad[n] + .18); } }
+  // A junction has no lateral lane coordinate. Use the road centre
+  // throughout its fill disc, otherwise tyre tracks form concentric rings.
+  for (let n = 0; n < rad.length; n++) { const x = city.nodes[n * 2], z = city.nodes[n * 2 + 1]; L[kin[n] === 6 ? 'foot' : kin[n] === 5 ? 'ped' : kin[n] === 4 ? 'lane' : 'road'].disc(x, z, rad[n],12,kin[n]<4); if (sid[n] > rad[n] + .3 && kin[n] < 5) { L.side.disc(x, z, sid[n]); L.kerb.disc(x, z, rad[n] + .18); } }
   for (const [x, z, X, Z] of city.walks.zebra) { // white bars from kerb to kerb, along the way the cars go
     const l = Math.hypot(X - x, Z - z), dx = (X - x) / l, dz = (Z - z) / l; for (let o = .55; o < l - .3; o += 1) { const cx = x + dx * o, cz = z + dz * o; L.zebra.ribbon([cx - dz * 1.5, cz + dx * 1.5, cx + dz * 1.5, cz - dx * 1.5], .25); }
   }
