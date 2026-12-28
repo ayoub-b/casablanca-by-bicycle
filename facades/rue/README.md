@@ -44,7 +44,7 @@ Cette adresse reste une interprétation sans photo de façade vérifiée.
 
 ![Avant et après à Belvédère](belvedere.webp)
 
-[Source de la référence](<https://www.tripadvisor.com/Restaurant_Review-g293736-d8056347-Reviews-Boulangerie_Patisserie_La_Maison_Amoud-Rabat_Rabat_Sale_Kenitra.html>) · Succursale de Rabat. Enseigne fine couleur bronze sur crépi blanc, épi et filets. Porte encadrée de deux piles brun rouge sous marquise vitrée et grande baie sombre à droite.
+[Source de la référence](<https://www.amoud.ma/boutiques>) · Boutique du 142 boulevard Émile-Zola. Trois arches de pierre dorée, enduit saumon, enseignes sur stores blancs, panneaux verticaux et épis sur les portes vitrées.
 
 ## Liberté · Eden Club Cinema
 

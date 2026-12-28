@@ -45,6 +45,8 @@ function material(image,night,spare){
           totalEmissiveRadiance+=printInk*(.19+uDusk*.94);
         }else if(vRole<3.5){
           totalEmissiveRadiance+=diffuseColor.rgb*(.82+3.1*uDusk);
+        }else if(vRole>6.5){
+          diffuseColor.rgb*=printInk;
         }else if(vRole>5.5){
           vec2 uv=vLocal.xy;
           float line=uv.y*7.+uv.x*9.+sin(uv.y*7.+sin(uv.x*17.));

@@ -13,8 +13,23 @@ const city=new City(read('city')), finder=new Finder(city);
 finder.data=read('places');
 const fronts=survey(city),slugs=new Set(),names=new Set(),offsets=[];
 assert.equal(fronts.size,240);
+// Keep photo attribution and share links in sync without shipping the
+// gallery, reference images or URLs in the game bundle.
+const gallery=readFileSync(new URL('../facades/atelier.html',import.meta.url),'utf8');
+const models=JSON.parse(gallery.match(/^const data=(.+);$/m)[1]);
+assert.equal(models.length,fronts.size);
+assert.equal(new Set(models.map(row=>row[2])).size,fronts.size);
 const sources=JSON.parse(readFileSync(new URL('../facades/sources.json',import.meta.url)));
 assert.deepEqual(Object.keys(references),Object.keys(sources));
+for(const [district,area,id,name,slug,level,note,url] of models){
+  const shop=fronts.get(id);
+  assert.deepEqual(districts[shop.district],[area,district]);
+  assert.equal(shop.name,name);
+  assert.equal(shop.slug,slug);
+  assert.equal(level,sources[id]?.level??'none',name);
+  assert.equal(note,sources[id]?.note??'',name);
+  assert.equal(url,sources[id]?.url??'',name);
+}
 for(const [id,source] of Object.entries(sources)){
   assert.ok(fronts.has(Number(id)),id);
   assert.ok(['front','partial','historic','building','brand'].includes(source.level),id);
@@ -54,6 +69,7 @@ for(const [id,s] of fronts){
   assert.ok(geo.attributes.uv.array.every(v=>v>=0&&v<=1),'UV outside atlas for '+name);
   assert.ok(geo.attributes.role.array.includes(1),'Missing sign for '+name);
   assert.ok(geo.index.array.every(i=>i<geo.attributes.position.count),name);
+  assert.ok(geo.attributes.role.array.every(role=>Number.isInteger(role)&&role>=0&&role<=7),name);
   assert.equal(geo.groups.length,0,'Extra material group for '+name);
   triangles+=geo.index.count/3;
   geo.dispose();

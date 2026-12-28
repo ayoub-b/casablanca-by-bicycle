@@ -102,10 +102,10 @@
     "level": "partial"
   },
   "333": {
-    "url": "https://www.tripadvisor.com/Restaurant_Review-g293736-d8056347-Reviews-Boulangerie_Patisserie_La_Maison_Amoud-Rabat_Rabat_Sale_Kenitra.html",
-    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/e2/e0/b8/la-maison-amoud.jpg?w=900&h=500&s=1",
-    "note": "Succursale de Rabat. Enseigne fine couleur bronze sur crépi blanc, épi et filets. Porte encadrée de deux piles brun rouge sous marquise vitrée et grande baie sombre à droite.",
-    "level": "brand"
+    "url": "https://www.amoud.ma/boutiques",
+    "image": "https://www.amoud.ma/assets/images/optimized/boutiques/casa-belvedere.webp?v=1798284850",
+    "note": "Boutique du 142 boulevard Émile-Zola. Trois arches de pierre dorée, enduit saumon, enseignes sur stores blancs, panneaux verticaux et épis sur les portes vitrées.",
+    "level": "front"
   },
   "570": {
     "url": "https://www.tripadvisor.ru/Restaurant_Review-g293732-d7178572-Reviews-Restaurant_Luigi_Palmier-Casablanca_Casablanca_Settat.html",
@@ -481,9 +481,10 @@
   },
   "108": {
     "url": "https://www.tripadvisor.com/Restaurant_Review-g293732-d8738443-Reviews-Bondi_Coffee_Kitchen-Casablanca_Casablanca_Settat.html",
-    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/34/c0/e7/df/caption.jpg",
-    "note": "Grand vitrage noir, enseigne ronde jaune à droite, fine avancée sombre et plantes dans des caisses de bois clair.",
-    "level": "front"
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/fb/69/6a/front.jpg",
+    "note": "Imposte réfléchissante, disque jaune citron à droite, caisson brun en saillie et bacs en lames de bois. Entrée de l’immeuble en retrait à droite.",
+    "level": "front",
+    "alternate": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/21/cf/89/33/exterior-front.jpg"
   },
   "725": {
     "url": "https://www.tripadvisor.com/Restaurant_Review-g293732-d25273509-Reviews-Black_Bean_Cafe-Casablanca_Casablanca_Settat.html",
@@ -532,5 +533,11 @@
     "image": "https://northernvirginiamag.com/wp-content/uploads/2023/02/neuhaus.jpg",
     "note": "Autre succursale du chocolatier, photographiée aux États-Unis. Store blanc avec nom en capitales noires hautes à droite, trois vitrines et porte vitrée décentrée. La boutique locale reste à confirmer.",
     "level": "brand"
+  },
+  "83": {
+    "url": "https://www.iloli-restaurant.com/le-restaurant/",
+    "image": "https://www.iloli-restaurant.com/wp-content/uploads/2020/07/06-3.jpg",
+    "note": "Vue de nuit partielle. Grande verrière à montants bronze, marquise suspendue, lettres rouges et éclairage intérieur ambré.",
+    "level": "partial"
   }
 }
