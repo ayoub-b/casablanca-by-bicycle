@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.js';
 import {PHONE,THRIFT} from './device.js';
+import {floorCull} from './floor-cull.js';
 import {flutter} from './hotel-wind.js';
 import {shelter} from './reveals.js';
 import {opposite,reflection,projectGlass} from './street-glass.js';
@@ -11,7 +12,11 @@ import {uploadOnce,releaseImage} from './upload.js';
 // identical pixels. Keep the high-detail path selective for larger walls.
 // Derivatives must be evaluated before the non-uniform branch.
 const atlasRead=THRIFT
-  ? 'vec3 printInk=texture2D(map,st).rgb;'
+  ? `// Only printed surfaces and lower glazing use ink. Other quads
+     // share a single texel instead of anisotropically filtering the
+     // entire atlas across a narrow bronze or marble return.
+     bool ink=(vRole>.5&&vRole<2.5)||(vRole>6.5&&vRole<7.5);
+     vec3 printInk=texture2D(map,ink?st:vec2(.5)).rgb;`
   : `vec2 dx=dFdx(st),dy=dFdy(st);
      vec3 printInk=vec3(1.);
      if((vRole>.5&&vRole<2.5)||(vRole>6.5&&vRole<7.5))
@@ -45,11 +50,12 @@ function material(image,night,spare,street,shade,time){
     s.uniforms.uLime={value:picture('plaster_c.webp',true)};
     s.uniforms.uDusk=night;
     s.uniforms.uBreeze=time??{value:0};
-    s.vertexShader=flutter+'uniform vec4 uFront,uLeft,uRight; varying vec4 vOpposite;varying float vAlong;attribute float role; varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
+    s.vertexShader=flutter+'uniform vec4 uFront,uLeft,uRight; varying vec4 vOpposite;varying float vAlong;attribute float role; flat varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRole=role;vLocal=position;if(role>10.5)transformed=billow(position,uv);'+projectGlass);
-    s.fragmentShader='varying float vRole; varying vec3 vLocal;uniform float uDusk; uniform vec3 uScale;uniform sampler2D uCover;\n'+reflection+s.fragmentShader
+    s.fragmentShader='flat varying float vRole; varying vec3 vLocal;uniform float uDusk; uniform vec3 uScale;uniform sampler2D uCover;\n'+reflection+s.fragmentShader
       .replace('#include <map_fragment>',`
         float pane=0.;
+        {
         vec2 faceUV=vLocal.xy*uScale.xy+vec2(uScale.z,0.);
         float lip=0.;
         if(vLocal.z>-.012&&vLocal.z<2.452)lip=textureLod(uCover,faceUV,0.).r*2.452;
@@ -59,24 +65,28 @@ function material(image,night,spare,street,shade,time){
         vec2 lx=dFdx(lime),ly=dFdy(lime);
         vec2 st=vMapUv;
         vec2 footprint=fwidth(st);
-        if(vRole>1.5 && vRole<2.5){
+        vec3 n,v;
+        float incidence=0.;
+        bool glazing=vRole>1.5 && vRole<2.5;
+        if(glazing || (vRole>7.5 && vRole<=9.5)){
+          n=normalize(vNormal);v=normalize(vViewPosition);
+          incidence=dot(v,n);
+        }
+        if(glazing){
           pane=1.;
-          vec3 ray=normalize(vViewPosition);
           // Project into the room behind the outer glazing. Derivatives of
           // position and UV share the local orientation on each flat pane.
-          vec3 eyeX=normalize(cross(viewMatrix[1].xyz,normalize(vNormal)));
-          vec2 shift=vec2(dot(ray,eyeX),-dot(ray,viewMatrix[1].xyz));
-          st=clamp(st-shift*vec2(.124,.18)/max(.4,dot(ray,normalize(vNormal))),
+          vec3 eyeX=normalize(cross(viewMatrix[1].xyz,n));
+          vec2 shift=vec2(dot(v,eyeX),-dot(v,viewMatrix[1].xyz));
+          st=clamp(st-shift*vec2(.124,.18)/max(.4,incidence),
                    vec2(.007,.207),vec2(.993,.993));
         }
         ${atlasRead}
         if(vRole>.5 && vRole<2.5) diffuseColor.rgb*=printInk;
         if(pane>.5){
-          vec3 n=normalize(vNormal),v=normalize(vViewPosition);
-
-          float angle=1.-max(0.,dot(v,n));
+          float angle=1.-max(0.,incidence);
           float edgeShade=smoothstep(.204,.35,vMapUv.y)*smoothstep(0.,.07,min(vMapUv.x,1.-vMapUv.x));
-          vec3 glint=facingStreet(n,v,uDusk);
+          vec3 glint=facingStreet(n,v,incidence,uDusk);
           totalEmissiveRadiance+=glint*(.108+.86*angle*angle)*(.35+.65*edgeShade);
           totalEmissiveRadiance+=printInk*mix(.61,1.54,uDusk)*(.46+.54*edgeShade);
           diffuseColor.rgb*=.41;
@@ -99,10 +109,8 @@ function material(image,night,spare,street,shade,time){
             *mix(vec3(1.),vec3(.69,.64,.59),damp);
         }else if(vRole>7.5){
           pane=1.;
-          vec3 n=normalize(vNormal),v=normalize(vViewPosition);
-
-          float angle=1.-clamp(dot(n,v),0.,1.);
-          vec3 light=facingStreet(n,v,uDusk);
+          float angle=1.-clamp(incidence,0.,1.);
+          vec3 light=facingStreet(n,v,incidence,uDusk);
           float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
           float mask=.48+.52*smoothstep(.0,.075,edge);
           // The pane seed travels with the model, including on oblique views.
@@ -147,6 +155,7 @@ function material(image,night,spare,street,shade,time){
           totalEmissiveRadiance+=vColor.rgb*diffuseColor.rgb*mix(vec3(.29,.335,.397),vec3(.014,.019,.032),uDusk);
         #endif
         totalEmissiveRadiance*=mix(shade,1.,.51+.49*uDusk);
+        }
       `)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.69,.16,pane);');
   };
@@ -212,7 +221,11 @@ export function storefronts(scene,city,sky,reference){
         mesh.receiveShadow=true;
         // Write opaque depth before the much more expensive city wall shader.
         mesh.renderOrder=3;
-        if(!THRIFT)mesh.onBeforeRender=()=>{m.envMap=reference.envMap};
+        const floors=s.upper&&floorCull(geo);
+        if(floors||!THRIFT)mesh.onBeforeRender=(renderer,scene,camera)=>{
+          if(!THRIFT)m.envMap=reference.envMap;
+          if(floors)floors(camera,mesh.matrixWorld);
+        };
         mesh.name=s.name;
         scene.add(mesh);active.set(s,mesh);
       }catch(e){console.warn('Storefront unavailable',s.name,e)}

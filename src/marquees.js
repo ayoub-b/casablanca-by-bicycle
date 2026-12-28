@@ -25,7 +25,7 @@ export function drawMarquee(g,shop){
   g.textAlign='center';g.textBaseline='middle';
   function word(s,x,y,width,h,font=face[d.type],color=ink){
     if(!s)return;
-    g.save();g.font=font||face.sans;
+    g.save();g.font=/[\u0600-\u06ff]/.test(s)?'52px Lalezar, Alexandria, sans-serif':font||face.sans;
     const m=g.measureText(s);
     const size=(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)||40;
     const offset=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)*.5;
@@ -50,6 +50,17 @@ export function drawMarquee(g,shop){
       g.beginPath();g.moveTo(192,6);g.bezierCurveTo(192-w,17,192-w,26,192,29);
       g.bezierCurveTo(192+w,26,192+w,17,192,6);g.stroke();
     }
+  }else if(i===182){
+    word('FITNESS PARK',192,37,324,49,'italic 900 46px Alexandria, sans-serif');
+    g.fillStyle='#ffcb18';g.fillRect(28,72,328,4);
+  }else if(i===315){
+    word(d.text,192,28,332,37,face.script,'#fff8e4');
+    word('Habous',192,66,139,27,face.script,'#fff8e4');
+  }else if(i===203){
+    word('RESTAURANT',92,46,124,23,face.serif);
+    word('PAUL',272,40,142,51,face.serif);
+  }else if(d.chain){
+    word(d.text,192,44,Math.min(308,116+d.text.length*21),d.type==='script'?61:53,face[d.type]);
   }else if(!d.level&&!d.sub){
     const t=d.text,arabic='52px Lalezar, Alexandria, sans-serif';
     const match=t.match(/^(Boulangerie P[âa]tisserie|Caf[eé]|Restaurant|Snack) +(.{3,})$/i);

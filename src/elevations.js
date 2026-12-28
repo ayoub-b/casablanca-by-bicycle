@@ -1,3 +1,6 @@
+import {civic,civicWall} from './civic-entries.js';
+import {landmarkPlan,landmarks,upperLandmark,landmarkWing} from './upper-landmarks.js';
+import {districtWalls,upperDistrict,districtBase} from './upper-districts.js';
 import {planReturns} from './hotel-returns.js';
 // Plan a single upper frontage for each surveyed wall. Coordinates have
 // the same handedness as the balcony generator and the shop mesh.
@@ -10,9 +13,9 @@ const blocks=new Set([799,659,620,1336,1286,259,352]);
 export function planElevations(city){
   const walls=new Map();
   for(const [id,,,index,edge] of locations.flat()){
-    if(!hotels.has(id)&&!heritage.has(id)&&!blocks.has(id))continue;
+    if(!civic.has(id)&&!hotels.has(id)&&!heritage.has(id)&&!blocks.has(id)&&!districtWalls.has(id)&&!landmarks.has(id))continue;
     const shop=city.addresses.get(id),b=city.buildings[index];
-    if(!shop||b.h-shop.h<1.6)continue;
+    if(!shop||!b.bastion&&b.h-shop.h<1.6)continue;
     const r=b.rings[0],i=edge*2,j=(i+r.length-2)%r.length;
     const length=Math.hypot(r[j]-r[i],r[j+1]-r[i+1]);
     const key=index+':'+edge;
@@ -25,11 +28,11 @@ export function planElevations(city){
     const ranges=[];
     for(const [k,s] of rows.entries()){
       // On very long retail blocks only claim the matching bays.
-      const isolated=narrow.has(s.point)||length>80||blocks.has(s.point)&&length>26;
+      const isolated=civic.has(s.point)&&length>35||districtWalls.has(s.point)&&length>34||narrow.has(s.point)||length>80||blocks.has(s.point)&&length>26;
       const lo=isolated?s.lo:k?(rows[k-1].hi+s.lo)/2:0;
       const hi=isolated?s.hi:k+1<rows.length?(s.hi+rows[k+1].lo)/2:length;
       ranges.push([lo,hi]);
-      s.upper={w:hi-lo-.024,x0:(s.hi+s.lo-lo-hi)/2,H:b.h+.9};
+      s.upper={w:hi-lo-.024,x0:(s.hi+s.lo-lo-hi)/2,H:b.bastion?.top??b.h+.9};
       const combined=s.point===43&&b.h>60;
       // Do not conceal a neighbour sharing this street edge.
       const centre=(lo+hi)/2;
@@ -62,6 +65,7 @@ export function planElevations(city){
       s.upper.x0*=-1;
       s.upper.wings=wings.reverse().map(([l,r])=>[-r,-l]);
       if([40,41,43,341,945].includes(s.point))planReturns(city,s,b);
+      if(landmarks.has(s.point))landmarkPlan(s,b);
     }
     spans.set(i,ranges);
   }
@@ -80,7 +84,14 @@ export function buildElevation(shop,detail,{block,panel,quad}){
       const light=Math.round(15*Math.min(1,Math.max(0,lit)));
       panel(x-x0,y,z,W,T,color,8+(light+.02+.96*key)/16);
     }};
-  for(const [l,r] of shop.upper.wings)arcade(ctx,l,r);
+  if(civic.has(id))return civicWall(ctx);
+  if(landmarks.has(id)){
+    for(const [l,r] of shop.upper.wings)landmarkWing(ctx,l,r);
+    return upperLandmark(ctx);
+  }
+  const district=districtWalls.has(id);
+  for(const [l,r] of shop.upper.wings)(district?districtBase:arcade)(ctx,l,r);
+  if(district)return upperDistrict(ctx);
   return hotels.has(id)?upperHotel(ctx):heritage.has(id)?upperHeritage(ctx):neighbourhood(ctx);
 }
 

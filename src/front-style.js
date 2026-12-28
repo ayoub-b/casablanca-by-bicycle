@@ -28,12 +28,38 @@ const curated={
   1275:[8,'Brioche Dorée'],258:[4,'PHARMACIE VITA'],106:[7,'Domino’s Pizza'],
   688:[9,'POMME DE PAIN'],570:[1,'Luigi'],424:[3,'Alforno Cabano']
 };
+// Keep chain lettering stable between districts. District names and branch
+// suffixes remain searchable in the map, even on a short shop sign.
+const chains=[
+  [/^starbucks/i,11,'STARBUCKS','#184d3a','#fffaf0','bold','solid'],
+  [/^mc ?donald/i,13,'McDonald’s','#3b3b37','#fff0bc','bold','flat'],
+  [/^burger king/i,9,'BURGER KING','#ba4025','#fff5dc','bold','flat'],
+  [/^pizza hut/i,13,'Pizza Hut','#a73028','#ffffff','script','solid'],
+  [/^domino/i,7,'Domino’s Pizza','#104e8c','#ffffff','bold','solid'],
+  [/^pralinor/i,8,'Pralinor','#562825','#f7d8ab','script','none'],
+  [/^oliveri/i,8,'OLIVERI','#faf6ef','#963630','serif','stripe'],
+  [/^amorino/i,10,'Amorino','#493226','#f5e1b5','script','solid'],
+  [/^venezia ice/i,4,'Venezia Ice','#f9efe0','#68513c','script','solid'],
+  [/^supeco/i,9,'supeco','#f8ca2d','#292822','bold','flat'],
+  [/^radisson blu/i,5,'Radisson Blu','#233d64','#f7f4e3','sans','flat'],
+  [/^carrefour/i,7,'Carrefour','#ffffff','#214880','bold','flat'],
+  [/^marjane/i,7,'Marjane','#21468a','#ffffff','bold','flat'],
+  [/^kfc\b/i,9,'KFC','#ae231f','#ffffff','bold','stripe'],
+  [/^paul\b/i,13,'PAUL','#221f1c','#fbebcd','serif','solid'],
+  [/^pomme de pain/i,9,'POMME DE PAIN','#912e25','#fff2db','bold','flat']
+];
 export function design(s){
   const {kind,name,point:i}=s;
   const r=references[i]||{},bits=Math.imul(i,2654435761)>>>0;
   const bim=/^Bim /i.test(name);
+  const brand=!r.level&&chains.find(([re])=>re.test(name));
   const family=curated[i]||[];
-  const idx=family[0]??(bim?9:kind==='bakery'?8:kind==='office'?12:
+  const program=r.level?null:/billard|pool\b/i.test(name)?'pool':
+    kind==='sport'||/fitness|gym /i.test(name)?'fitness':
+    kind==='school'||/lyc[eé]e|[eé]cole|institut|coll[eè]ge|universit/i.test(name)?'school':
+    /pharmacie/i.test(name)?null:kind==='health'||/clinique|h[oô]pital|clinic/i.test(name)?'health':
+    kind==='station'?'station':null;
+  const idx=brand?.[1]??family[0]??(bim?9:kind==='bakery'?8:kind==='office'?12:
     kind==='culture'?0:kind==='hotel'?13:bits%families.length);
   const [base,frame,ink,type,feature,awning]=families[idx];
   const text=family[1]||(bim?'BİM':name);
@@ -49,6 +75,22 @@ export function design(s){
     design.feature=r.feature||'stone';
   }
   if(bim&&!r.level)Object.assign(design,{base:'#b92227',ink:'#ffffff',type:'bold',feature:'stone',awning:'none'});
+  if(program){
+    design.program=program;
+    const active=program==='pool'||program==='fitness';
+    const palette=active?['#252a2d','#1b2022',program==='pool'?'#d8bc81':'#f1bb47']:
+      program==='health'?['#e3ebe9','#347377','#185961']:
+      [['#e2d9bf','#4c5648','#474e36'],['#ede8d3','#234568','#264b72'],['#f5e5d7','#743729','#823e23']][bits%3];
+    [design.base,design.frame,design.ink]=palette;
+    design.type=active?'bold':'sans';
+    design.feature=active?'fins':program==='health'?'stone':'bricks';
+    design.awning=active||bits%3===0?'none':'flat';
+  }
+  if(brand){
+    const [,,text,base,ink,type,awning]=brand;
+    Object.assign(design,{text,base,ink,type,awning,chain:true});
+  }
   if(i===258&&!r.level)Object.assign(design,{ink:'#107141',frame:'#21734b'});
+  if(!r.level&&(kind==="mosque"||kind==="worship"))Object.assign(design,{base:"#214844",ink:"#ebd8a2",type:"serif",awning:"none"});
   s.base=design.base;s.trim=design.ink;
 }

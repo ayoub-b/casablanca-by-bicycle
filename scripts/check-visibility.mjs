@@ -39,3 +39,51 @@ for(const reach of [.56,.89,1.2])for(const cell of [20,45,90]){
   }
 }
 console.log('900 views and shadow passes,',checks,'visible objects retained');
+
+// A colour-pass reduction must not change shadow rows, trigger uploads or
+// persist across two camera directions when the simulation has not stepped.
+let omitted=0,draws=0;
+const rigidGeo=new T.BoxGeometry(1,2.1,1.3).translate(.9,1.2,-.4);
+const staticItems=items.map((p,i)=>({...p,y:i%8*3,s:1+i%4,sy:.65,sz:i%2?-1:2,yaw:i*.33}));
+const camera=new T.PerspectiveCamera(60,1.6,.1,9000),matrix=new T.Matrix4(),frustum=new T.Frustum();
+const sphere=new T.Sphere(),world=new T.Matrix4();
+for(const max of [22,180]){
+  const opts={max,cap:600,shadow:true,cast:58,step:4};
+  const reference=new Scatter(scene,staticItems,rigidGeo,mat,opts);
+  const row=new Scatter(scene,staticItems,rigidGeo,mat,{...opts,rigid:true});
+  const m=row.mesh;
+  m.rotation.y=.23;m.updateMatrixWorld();
+  for(let i=0;i<60;i++){
+    const x=rand()*50,z=rand()*50,yaw=rand()*6.28;
+    for(const s of [reference,row])s.update(x,z,true,yaw,.84);
+    const count=m.count,version=m.instanceMatrix.version;
+    assert.equal(count,reference.mesh.count);
+    assert.deepEqual(m.instanceMatrix.array,reference.mesh.instanceMatrix.array);
+    for(const turn of [0,.5,2.9]){
+      camera.position.set(x,1.7,z);
+      camera.rotation.set(.26,yaw+turn,0,'YXZ');
+      camera.updateMatrixWorld();
+      m.onBeforeRender(null,scene,camera);
+      draws++;
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      for(let j=m.count;j<count;j++){
+        m.getMatrixAt(j,world);
+        sphere.copy(rigidGeo.boundingSphere).applyMatrix4(world.premultiply(m.matrixWorld));
+        assert(!frustum.intersectsSphere(sphere),'Lost a rigid object touching the camera frustum');
+        omitted++;
+      }
+      m.onAfterRender();
+      assert.equal(m.count,count);
+      m.onBeforeShadow();reference.mesh.onBeforeShadow();
+      assert.equal(m.count,reference.mesh.count);
+      m.onAfterShadow();reference.mesh.onAfterShadow();
+      assert.equal(m.count,count);
+      assert.equal(m.instanceMatrix.version,version);
+    }
+    m.onBeforeRender(null,scene,new T.OrthographicCamera());
+    assert.equal(m.count,count);
+    m.onAfterRender();
+  }
+}
+assert(omitted>0);
+console.log(draws,'rigid draws,',omitted,'off-camera copies trimmed, shadow rows identical');

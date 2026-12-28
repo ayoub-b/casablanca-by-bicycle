@@ -89,6 +89,25 @@ export class City {
     if(Math.abs(marriott.rings[0][0]-770)<1)marriott.h=35.9;
     if(Math.abs(mansour.rings[0][0]-534.7)<.2)
       for(const index of [23231,23232,23233])this.buildings[index].h=62.1;
+    // A ground floor and one upper storey at the Villa des Arts, and
+    // the low bastion at La Sqala. Guard the two survey IDs by location.
+    const villa=this.buildings[3203],sqala=this.buildings[8346];
+    if(Math.hypot(villa.rings[0][0]+910.3,villa.rings[0][1]-980.6)<.2)villa.h=8.21;
+    if(Math.hypot(sqala.rings[0][0]-72,sqala.rings[0][1]+875.3)<.2){
+      // Keep the low parapets either side of the gate. The upper tower
+      // is part of the static block so its silhouette survives streaming.
+      sqala.h=3.37;sqala.color='#c48635';
+      // Set the adjoining walls back from the two doors. Leave a path
+      // round the north end, close the other end against the next block.
+      const wings=[];
+      for(const side of [-1,1]){
+        const r=sqala.rings[0],x=r[6]-r[0],z=r[7]-r[1],l=Math.hypot(x,z);
+        const point=(u,v)=>[r[0]+(x*u+z*v)/l,r[1]+(z*u-x*v)/l];
+        const a=side<0?-3.93:l-.13,b=side<0?.13:l+5.52;
+        wings.push(Float32Array.of(...point(a,.52),...point(a,1.35),...point(b,1.35),...point(b,.52)));
+      }
+      sqala.bastion={span:.55,top:8.71,wings};
+    }
     // Place des Nations Unies. The hotel shares two mapped blocks with
     // neighbours. Keep their party walls identical on both sides of the split.
     const [west,east] = [this.buildings[7152],this.buildings[7151]];
@@ -138,8 +157,14 @@ export class City {
     this.lines = new Grid(20); for (const t of this.trams) if (t.length > 500) for (let i = 2; i < t.pts.length; i += 2) { const q = [t.pts[i - 2], t.pts[i - 1], t.pts[i], t.pts[i + 1]]; this.lines.addSegment(...q, q); }
     // streets that share the rails: no cars there
     { for (const e of this.edges) if (e.kind > 1 && e.kind < 5 && e.len > 8) { let n = 0; for (const k of [.2, .5, .8]) { const p = e.path.at(e.len * k); n += this.railed(p.x, p.z, 3.5); } e.rail = n > 1; } }
+    // The survey fence crossed the Villa des Arts stair and windows.
+    // Resume it at the far jamb, for rendering and collisions alike.
+    const gardenEdge=this.walls[683]?.pts;
+    if(gardenEdge?.length===4&&Math.hypot(gardenEdge[0]+913.3,gardenEdge[1]-957.3)<.2)
+      gardenEdge.set([-900.2,967.3]);
     this.solid = new Walls(16); this.streets = new Grid(50);
     for (const b of this.buildings) if (!b.skip) for (const r of b.rings) this.addSolidRing(r);
+    for(const wing of sqala.bastion?.wings??[])this.addSolidRing(wing);
     for (const p of this.ground.sea || []) for (const r of p) this.addSolidRing(r);
     for (const w of this.walls) for (let i = 2; i < w.pts.length; i += 2) this.addSolid(w.pts[i - 2], w.pts[i - 1], w.pts[i], w.pts[i + 1], .15);
     for (const e of this.edges) for (let i = 2; i < e.pts.length; i += 2) this.streets.addSegment(e.pts[i - 2], e.pts[i - 1], e.pts[i], e.pts[i + 1], [e, i], 0);

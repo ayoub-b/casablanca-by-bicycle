@@ -694,15 +694,17 @@ function rooms(ctx,sash,base,ledge){
   if(id===117){
     // Curved cobalt centre of the Palace d'Anfa with paired steel braces.
     const bottom=h+2*T,steps=detail?12:6;
-    const edge=(i,y)=>{const a=(i/steps-.5)*Math.PI;return [.151*w*Math.sin(a),y,.24+1.092*Math.cos(a)]};
+    const edge=(i,y,z=0)=>{const a=(i/steps-.5)*Math.PI;return [.151*w*Math.sin(a),y,.24+1.092*Math.cos(a)+z]};
     for(let j=0;j<steps;j++){
       const A=edge(j,bottom),B=edge(j+1,bottom),C=edge(j+1,top),E=edge(j,top);
       quad(A,B,C,E,'#205789',8);
+      if(detail)quad(edge(j,bottom,.019),edge(j+.057,bottom,.019),edge(j+.057,top,.019),edge(j,top,.019),ink);
       for(let i=2;i<n;i++){
         const Y=h+i*T;
-        quad(edge(j,Y),edge(j+1,Y),edge(j+1,Y+.105),edge(j,Y+.105),ink);
+        quad(edge(j,Y,.014),edge(j+1,Y,.014),edge(j+1,Y+.105,.014),edge(j,Y+.105,.014),ink);
       }
     }
+    for(let k=-5;k<=5;k++)block(k*w*.027,H-.112,.732,.095,.209,1.416,ink);
     for(const d of sides)for(let i=3;i<n;i++){
       const X=d*.171*w,Y=h+i*T;
       ledge(X,Y,.095*w,.107,.687,bronze);

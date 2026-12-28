@@ -46,10 +46,11 @@ export const projectGlass=`
 export const reflection=`
 varying vec4 vOpposite;varying float vAlong;
 uniform sampler2D uLime;
-vec3 facingStreet(vec3 n,vec3 eye,float night){
-  vec3 ray=reflect(-eye,n);
+vec3 facingStreet(vec3 n,vec3 eye,float incidence,float night){
+  // Reflection about a unit normal retains the angle of incidence.
+  vec3 ray=2.*incidence*n-eye;
   vec3 up=viewMatrix[1].xyz;
-  vec2 slope=vec2(dot(ray,cross(up,n)),dot(ray,up))/max(.32,dot(ray,n));
+  vec2 slope=vec2(dot(ray,cross(up,n)),dot(ray,up))/max(.32,incidence);
   float t=clamp(slope.x*1.18,-1.,1.);
   float height=mix(vOpposite.y,t<0.?vOpposite.x:vOpposite.z,abs(t));
   vec2 p=vec2(vAlong,vLocal.y)+slope*vOpposite.w;

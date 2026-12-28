@@ -17,8 +17,8 @@ const city=new City(read('city')), finder=new Finder(city);
 finder.data=read('places');
 const fronts=survey(city),slugs=new Set(),names=new Set(),offsets=[];
 planElevations(city);
-assert.equal(fronts.size,432);
-assert.equal([...fronts.values()].filter(s=>s.upper).length,60);
+assert.equal(fronts.size,864);
+assert.equal([...fronts.values()].filter(s=>s.upper).length,459);
 // Keep photo attribution and share links in sync without shipping the
 // gallery, reference images or URLs in the game bundle.
 const gallery=readFileSync(new URL('../facades/visite.html',import.meta.url),'utf8');
@@ -27,13 +27,15 @@ assert.equal(models.length,fronts.size);
 assert.equal(new Set(models.map(row=>row[2])).size,fronts.size);
 const sources=JSON.parse(readFileSync(new URL('../facades/sources.json',import.meta.url)));
 assert.deepEqual(Object.keys(references),Object.keys(sources));
-for(const [district,area,id,name,slug,level,note,url] of models){
+for(const [district,area,id,name,slug,level,note,url,day,dusk,street,image,upper] of models){
   const shop=fronts.get(id);
+  assert.equal(!!upper,!!shop.upper,shop.name);
   assert.deepEqual(districts[shop.district],[area,district]);
   assert.equal(shop.name,name);
   assert.equal(shop.slug,slug);
   assert.equal(level,sources[id]?.level??'none',name);
   assert.equal(note,sources[id]?.note??'',name);
+  assert.equal(image,sources[id]?.image??'',name);
   assert.equal(url,sources[id]?.url??'',name);
 }
 for(const [id,source] of Object.entries(sources)){
@@ -43,9 +45,9 @@ for(const [id,source] of Object.entries(sources)){
   assert.equal(new URL(source.url).protocol,'https:',id);
   assert.ok(source.note.trim(),id);
 }
-assert.equal(districts.length,18);
+assert.equal(districts.length,35);
 for(const [i,[slug]] of districts.entries()){
-  assert.equal(locations[i].length,24);
+  assert.ok(locations[i].length>=(i<18?24:1));
   assert.equal(fronts.get(locations[i][0][0]).slug,slug);
 }
 for(const {storefronts} of city.buildings)if(storefronts){
@@ -88,7 +90,11 @@ for(const [id,,,index,edge] of locations.flat()){
     assert.ok(Math.hypot(place.x-(r[8]+r[10])/2,place.z-(r[9]+r[11])/2)<.02);
   }
 }
-assert.equal(segments,19);
+assert.equal(segments,28);
+const gate=fronts.get(115),villa=fronts.get(501);
+assert.equal(gate.upper.H,city.buildings[8346].bastion.top);
+assert.ok(gate.upper.H>2*city.buildings[8346].h);
+assert.ok(villa.upper.H<10&&villa.upper.H>2*villa.h);
 let triangles=0;
 const memory=[{bytes:0,original:0},{bytes:0,original:0}];
 for(const [id,s] of fronts){
@@ -165,9 +171,9 @@ for(const [detail,{bytes,original}] of memory.entries()){
   assert.ok(bytes<=original*.63,'Expected at least 37% smaller geometry buffers');
   console.log(detail?'Full':'Light','geometry bytes including indices',original,'to',bytes);
 }
-assert.equal(slugs.size,432);
-assert.equal(names.size,432);
-assert.equal(finder.all.filter(p=>slugs.has(p.slug)).length,432);
+assert.equal(slugs.size,864);
+assert.equal(names.size,864);
+assert.equal(finder.all.filter(p=>slugs.has(p.slug)).length,864);
 offsets.sort((a,b)=>a-b);
-console.log('18 districts, 432 unique destinations, median and maximum offset in metres',
-  offsets[216].toFixed(2),offsets.at(-1).toFixed(2),'average triangles',Math.round(triangles/fronts.size));
+console.log('35 sectors, 864 unique destinations, median and maximum offset in metres',
+  offsets[432].toFixed(2),offsets.at(-1).toFixed(2),'average triangles',Math.round(triangles/fronts.size));

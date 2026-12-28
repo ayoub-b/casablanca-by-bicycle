@@ -1,3 +1,5 @@
+import {portal} from './civic-entries.js';
+import {medinaPortal,diningTrim} from './casa-counters.js';
 import {outsideFirst} from './front-depth.js';
 import {novotel} from './hotel-lobbies.js';
 import {southStudy} from './south-shops.js';
@@ -47,10 +49,10 @@ export function frontGeometry(shop,detail=true){
     quad([l,b,p],[r,b,p],[r,b,f],[l,b,f],C,role);
   }
   // Elliptical segment over a door or transom, with varying thickness.
-  function fan(x,y,z,rx,ry,c,thickness=.053){
+  function fan(x,y,z,rx,ry,c,thickness=.053,segments=20){
     const arc=(a,k)=>[x+Math.cos(a)*(rx-k),y+Math.sin(a)*(ry-k),z];
-    for(let i=0;i<20;i++){
-      const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
+    for(let i=0;i<segments;i++){
+      const a=i*Math.PI/segments,b=(i+1)*Math.PI/segments;
       quad(arc(a,0),arc(b,0),arc(b,thickness),arc(a,thickness),c);
     }
   }
@@ -153,9 +155,10 @@ export function frontGeometry(shop,detail=true){
     wall,metal,width,step,lintel,doorW,entry,sign,glass,bulb,cloth,ceramic,
     marble,solid,nameUV,glassUV,ink,cream,white,wood,bronze,sides};
   if(id===41)novotel(ctx);
-  else if(!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
+  else if(!portal(ctx)&&!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
 
   function standardFront(){
+    if(medinaPortal(ctx))return;
     block(0,step*.5,.24,w,step,.48,sidewalk);
     block(0,step-.012,.345,w,.025,.32,'#c5b7a4');
     if(hotel){
@@ -186,7 +189,7 @@ export function frontGeometry(shop,detail=true){
     // timber joinery for traditional shops, narrow single-leaf metal doors
     // for counter service, glass with brass fittings for confectioners.
     const generic=!d.level&&!hotel&&!film&&!blade;
-    const type=!generic?'original':
+    const type=!generic?'original':d.program?'steel':
       feature==='arch'||/artisan|riad|orient|thé|tea|مكتبة/i.test(shop.name)?'timber':
       /snack|juice|keb|sushi|tako|pizz|burger|bocadillo/i.test(shop.name)?'single':
       kind==='bakery'||feature==='brass'||seed%4===0?'brass':
@@ -232,7 +235,7 @@ export function frontGeometry(shop,detail=true){
         const n=Math.ceil(W/.25);
         for(let j=0;j<n;j++)block(a+s*W*(j+.5)/n,lintel/2,.159,.044,lintel,.113,frame);
       }
-      if(feature==='planters'||id===184||id===365)
+      if(feature==='planters'&&id!==88&&id!==203||id===184||id===365)
         planter(x,step,.376,Math.min(.91*W,.65),.39,id===184?'#553b29':'#64584a',16);
       if(id===206||id===871){
         panel(x,(lintel+step)/2,.135,W,lintel-step,'#b19b7c');
@@ -363,7 +366,7 @@ export function frontGeometry(shop,detail=true){
     if(blade){
       if(awning!=='none')canopy(0,w,cap,1.07,0);
       const tall=id===428?4.1:id===397?2.45:id===540?2.71:3.34;
-      const x=(id===397||id===139||id===47?1:-1)*w*.29,Y=lintel+.04;
+      const x=id===169?w*.433:(id===397||id===139||id===47?1:-1)*w*.29,Y=lintel+.04;
       const W=.59;
       // Faces read vertically both along the pavement and across the road.
       for(const y of [Y+.29,Y+tall-.3]){
@@ -410,6 +413,7 @@ export function frontGeometry(shop,detail=true){
       panel(0,step*.5,.618,W,step,C);
       for(const s of sides)block(s*(doorW*.5+.17),1.25,.198,.153,2.42,.144,metal);
     }
+    diningTrim(ctx);
     if(apron)windowGoods(shop,{block,panel,quad,inner:width,entry,doorW,ceramic});
     panel(0,lintel/2,.081,width,lintel,white,glass,glassUV);
     panel(0,h/2,.046,w,h,wall);

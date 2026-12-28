@@ -271,7 +271,7 @@ export class UI {
       const title=count===total?done:next;
       const upcoming=st.target?.sequence?[st.target,...st.target.sequence]
         .map(p=>'<bdi>'+esc(name(p))+'</bdi>').join(' · '):'';
-      const filters=[['',free],['cafe',coffee],['hotel',hotels]].map(([key,label])=>
+      const filters=[['',free],['icons',{fr:'Incontournables',ar:'معالم بارزة',en:'Icons'}[L]],['cafe',coffee],['hotel',hotels]].map(([key,label])=>
         `<button data-theme="${key}" aria-pressed="${key===st.discovery.theme}">${label}</button>`).join('');
       box.querySelector('.chips').insertAdjacentHTML('afterend',
         `<h3>${title} <small dir="ltr">${count}/${total}</small></h3>`+

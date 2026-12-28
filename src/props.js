@@ -114,12 +114,12 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     S(beside(city.signals, .5), sig, lampsMaterial, { max: 260 }), S(beside(city.stops, 1.3), stop, plain, { max: 300, shadow: true }),
     ...models.flatMap(([k,g])=>{
       const l=cars.filter(c=>c.model===k);
-      const near=S(l,g[0],carMat(g[0],night),{max:34,cap:40,shadow:true,step:6});
-      const mid=S(l,g[1],carMat(g[1],night,false),{min:34,max:75,cap:200,shadow:true,step:6});
+      const near=S(l,g[0],carMat(g[0],night),{max:34,cap:40,shadow:true,step:6,rigid:true});
+      const mid=S(l,g[1],carMat(g[1],night,false),{min:34,max:75,cap:200,shadow:true,step:6,rigid:true});
       if(PHONE)for(const row of [near,mid])carShadow(row.mesh,g[2],row);
       // Keep every LOD boundary on the same frame through turns and braking.
       const shell=PHONE?parkedSilhouette(g[2]):g[2];
-      const far=S(l,shell,carMat(shell,night,false),{min:75,max:480,cap:1200,step:6});
+      const far=S(l,shell,carMat(shell,night,false),{min:75,max:480,cap:1200,step:6,rigid:true});
       near.nextDetail=mid; mid.nextDetail=far; mid.follows=far.follows=true;
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;
