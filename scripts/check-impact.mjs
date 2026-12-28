@@ -197,3 +197,37 @@ for(const [d,roof,watch] of [[4,0,true],[5,7,false],[15,0,false]]) {
   assert.equal(life.news.length,0);
 }
 process.exit(0);
+
+// A close pass can trigger a warning, but only actual overlap makes cloth noise.
+{
+  const life=Object.assign(Object.create(Life.prototype),{city:{roof:()=>0},news:[]});
+  const p={x:0,z:0,yaw:0,v:5,vehicle:'bicycle'},q={X:.4,Z:-1.6};
+  life.react(q,p,.02,1.65,false);
+  assert.deepEqual(life.news.map(e=>e.k),['scare']);
+  q.Z=-.3;
+  for(let i=0;i<5;i++)life.react(q,p,.02,.5,false);
+  assert.deepEqual(life.news.map(e=>e.k),['scare','brush']);
+  q.X=2;
+  life.react(q,p,.02,2,false);
+  q.X=.8;
+  life.react(q,p,.02,.86,false);
+  assert.equal(life.news.length,2);
+}
+
+// A walker object can be reused after a long ride. Its next occupant
+// starts with no grudge, even when the mesh and the face are identical.
+{
+  const q={off:true,encounter:{wary:999},brushed:true,ph:0,pace:1};
+  const walks={pts:[65,0,85,0],over:[false],pick:()=>0,put:q=>Object.assign(q,{
+    from:0,to:1,s:0,len:20,dx:1,dz:0,link:0
+  })};
+  const life=Object.assign(Object.create(Life.prototype),{
+    city:{walks},r:()=>.5,on:{people:0},want:{people:1},level:[[],[],[1]],top:1,
+    kind:()=>0,stride:()=>1,show(){},news:[],footways:new Map(),time:{value:10}
+  });
+  const b={x:0,z:0,yaw:0,v:0};
+  life.walk(q,.02,b,b,false,false,0,-1);
+  assert.equal(q.off,false);
+  assert.equal(q.encounter,null);
+  assert.equal(q.brushed,false);
+}

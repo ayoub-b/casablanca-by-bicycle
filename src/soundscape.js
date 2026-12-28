@@ -72,6 +72,8 @@ export class Soundscape {
     this.traffic = new Map();
     this.nextVoice = 0;
     this.speakers=new Set();
+    this.heardLines=new Map();
+    this.cats=new WeakMap();
     this.clips=new Map();
     this.spatial=new Spatial(this.c,globalThis.navigator?.hardwareConcurrency<=4 ? 2 : 3);
   }
@@ -79,7 +81,7 @@ export class Soundscape {
   load() {
     if (this.ready) return this.ready;
     this.pcmBytes = 0;
-    const queue = ['chain', 'tread', 'hub', 'motor', 'petrol', 'scooter', 'close', 'voices', 'horns',
+    const queue = ['chain', 'tread', 'hub', 'details', 'motor', 'petrol', 'scooter', 'close', 'voices', 'horns',
       'bus', 'rail', 'stall', 'brass', 'birds', 'gulls', 'valve', 'neighbours', 'shops', 'foley', 'braking','street','friends','cab'];
     // Limit decoded memory independently of the hardware sample rate.
     const decoder = rate => {
@@ -91,7 +93,7 @@ export class Soundscape {
         const response = await fetch(new URL('../assets/audio/' + name + '.mp3', import.meta.url));
         if (!response.ok) throw Error(response.status);
         const bytes = await response.arrayBuffer();
-        const context=name==='vendor' ? dialogue : zone || ['cab','foley','braking','street','close','chain','hub','tread','showers','bus','motor','petrol','scooter'].includes(name) ? effects
+        const context=name==='vendor' || name==='details' ? dialogue : zone || ['cab','foley','braking','street','close','chain','hub','tread','showers','bus','motor','petrol','scooter'].includes(name) ? effects
           : name==='voices' ? speech : ['neighbours','shops','friends'].includes(name) ? dialogue : street;
         const buffer=await context.decodeAudioData(bytes);
         this.pcmBytes += buffer.numberOfChannels * buffer.length * 4;
@@ -241,6 +243,7 @@ export class Soundscape {
       this.speakers.delete(spatial);
       spatial.channel.close();
       spatial.send.disconnect();
+      spatial.image?.out.disconnect();
       if (this.voice === spatial) this.voice = null;
       if (this.background === spatial) this.background = null;
     };
@@ -258,11 +261,66 @@ export class Soundscape {
     source.start(t, start, duration);
   }
 
+  // details.mp3 contains five calls, a purr, four fabric contacts,
+  // three panels and the last two seconds of a tram braking.
+  cat(cat,d,rider,yaw,city,found=false) {
+    if(!this.audio.on || !this.buffers.details || d>38) return;
+    const now=this.c.currentTime;
+    let state=this.cats.get(cat);
+    if(!state) {
+      state={rate:1/(cat.s||1),next:0,rest:0,visits:0};
+      this.cats.set(cat,state);
+    }
+    const purr=found || d<2.8 && Math.abs(rider.v)<1.6;
+    if(purr) {
+      if(now<state.rest || (!found && now<this.catUntil))return;
+    } else if(d<3 || now<state.next || now<this.catUntil || now<this.nextVoice)return;
+    const x=cat.x-rider.x,z=cat.z-rider.z;
+    if(obstructed(city,rider,x,z)) { state.next=now+2; state.rest=now+1; return; }
+    // A passing bicycle gets a call. A rider who lingers hears breathing,
+    // then a long rest. Circling back does not reset this cat's memory.
+    const soft=d<10 || state.visits%2;
+    const i=purr?5:soft?2+this.audio.rhythm.take('chirrup',3):this.audio.rhythm.take('meow',2);
+    const [start,duration]=[[0,1.3],[1.3,1.5],[2.8,1],[3.8,1],[4.8,1],[5.8,5.8]][i];
+    const rate=state.rate*(.98+Math.random()*.04);
+    state.visits++;
+    state.next=now+(purr?60:13)+Math.random()*18;
+    if(purr) state.rest=now+80+Math.random()*60;
+    const [rx,rz]=relative(x,z,yaw);
+    const channel=this.spatial.channel(rx,rz,-1.23,true);
+    const input=this.c.createBiquadFilter(), level=this.audio.gain(0,channel.node);
+    if(purr) {
+      const body=this.c.createBiquadFilter();
+      body.type='highshelf';
+      body.frequency.value=165;
+      body.gain.value=5;
+      input.connect(body).connect(level);
+    } else input.connect(level);
+    channel.node.connect(this.audio.world);
+    const send=this.audio.gain(.1,this.audio.echo);
+    channel.node.connect(send);
+    const until=this.catUntil=now+duration/rate;
+    const cue={input,level,channel,send,cat,purr,until};
+    this.speakers.add(cue);
+    this.play('details',start,duration,1,0,0,rate,cue);
+    this.audio.duck(purr?3:1.2,.56);
+  }
+
+  brush(event,rider,yaw) {
+    const t=this.c.currentTime;
+    if(!this.audio.on || !this.buffers.details || t<this.nextBrush) return;
+    const [right]=relative(event.X-rider.x,event.Z-rider.z,yaw);
+    const speed=Math.min(1,event.v/7);
+    this.nextBrush=t+.28;
+    this.play('details',11.6+.65*this.audio.rhythm.take('cloth',4),.65,
+      .14+.27*speed,clamp(right*1.6,-.9,.9),0,.87+.23*speed);
+  }
+
   bird(name, pan, far) {
     if (!this.buffers[name]) return false;
     const gull = name === 'gulls';
     const cuts = gull ? [[.4, 1.94], [2.28, 2.76], [5, 1.4]] : [[.5, 2.5], [3, 1.6], [4.8, 2.6]];
-    const [start, length] = cuts[Math.floor(Math.random() * cuts.length)];
+    const [start, length] = cuts[this.audio.rhythm.take(name,cuts.length)];
     this.play(name, start, length, (gull ? .13 : .095) * (1 - far), pan, far, .9 + .2 * Math.random());
     return true;
   }
@@ -276,8 +334,9 @@ export class Soundscape {
 
   takes(person) {
     if (!this.buffers.voices) return [];
-    if (person?.f == null) return voices;
-    return voices.filter(([id]) => (id[0] === 'f') === person.f);
+    const now=this.c.currentTime;
+    return voices.filter(([id,ar]) => (person?.f == null || (id[0] === 'f') === person.f)
+      && !(this.heardLines.get(ar)>now));
   }
 
   speak(ar, person, pan, far) {
@@ -289,6 +348,7 @@ export class Soundscape {
     const same = matches.filter(v => v[0] === person?.voice);
     const pool = same.length ? same : fresh.length ? fresh : matches;
     const [id, , start, duration] = pool[Math.floor(Math.random() * pool.length)];
+    this.heardLines.set(ar,now+90);
     this.lastVoice = id;
     if (person) person.voice = id;
     this.utter('voices', start, duration, person, pan, far);
@@ -310,6 +370,16 @@ export class Soundscape {
     const send = this.audio.gain(.2, this.audio.echo);
     stereo.connect(send);
     const voice = { input, level, stereo, channel, send, person, ambient, behind, until:this.c.currentTime+duration, distance:far*24, calling:name==='stall' && !start };
+    // One early reflection before the diffuse reverb. Keep its delay
+    // fixed for each line so changing the nearest wall cannot bend pitch.
+    if(placed && !behind && this.facades?.length) {
+      const delay=this.c.createDelay(.12), surface=this.c.createBiquadFilter();
+      const bounce=this.c.createStereoPanner(), out=this.audio.gain(0,this.audio.world);
+      surface.frequency.value=3600;
+      level.connect(delay).connect(surface).connect(bounce).connect(out);
+      voice.image={delay,bounce,out};
+    }
+    voice.reaction=name==='reaction';
     this.speakers.add(voice);
     if(behind) this.background=voice;
     else this.voice=voice;
@@ -339,13 +409,13 @@ export class Soundscape {
     if(!scene && d<11 && Number.isFinite(cafe.x+cafe.z)) {
       if(!this.nextCafe) this.nextCafe=now+.65;
       if(now<this.nextCafe)return;
-      const index=((this.cue??-1)+1+Math.floor(Math.random()*3))%4;
+      const index=this.audio.rhythm.take('counter',4);
       this.cue=index;
       const [start,duration,volume]=[[8.95,2.95,.51],[11.9,1.1,.38],[13,1.6,.41],[14.6,3.4,.31]][index];
       const input=this.c.createBiquadFilter(),level=this.c.createGain();
       level.gain.value=0;
       const [right,back]=relative(cafe.x,cafe.z,yaw);
-      const channel=this.spatial.channel(right,back,-.53,false);
+      const channel=this.spatial.channel(right,back,-.53,d<5 && !this.voice);
       input.connect(level).connect(channel.node).connect(this.audio.world);
       const send=this.audio.gain(.2,this.audio.echo);
       channel.node.connect(send);
@@ -414,6 +484,7 @@ export class Soundscape {
       pass=owner.pass={tone,channel,amp,bounce,reflected,end:now+(span-skip)/rate,train:q.train};
       owner.again=now+(tram?9:5);
       this.nextPass=now+.74;
+      this.lastPass=now+time;
     }
     const distance=tram?q.d:d;
     const volume=blocked || speed<1 || (tram && q.train!==pass.train) ? 0
@@ -473,7 +544,7 @@ export class Soundscape {
     for(const voice of this.speakers) {
       if(!voice || now>=voice.until) continue;
       // A one-shot with only a pan and distance has no position to track.
-      const speaker = voice?.person, sx = speaker?.X ?? speaker?.x, sz = speaker?.Z ?? speaker?.z;
+      const speaker = voice.cat || voice.person, sx = speaker?.X ?? speaker?.x, sz = speaker?.Z ?? speaker?.z;
       if (rider && Number.isFinite(sx) && Number.isFinite(sz)) {
         const x = sx - rider.x, z = sz - rider.z;
         const d = Math.hypot(x, z);
@@ -481,18 +552,49 @@ export class Soundscape {
         voice.distance=d;
         voice.blocked=blocked;
         const rear=clamp((z*Math.cos(yaw)-x*Math.sin(yaw))/Math.max(1,d),0,1);
+        if(voice.cat) {
+          const gain=voice.purr ? .48*clamp(1-d/6,0,1) : .42*clamp(1-d/39,0,1)/(1+d*.14);
+          set(voice.level.gain,gain*(blocked?.12:1),.035);
+          set(voice.input.frequency,blocked?680:12500/(1+d*.11+rear));
+          voice.channel.steer(x,z,yaw);
+          continue;
+        }
         const level=voice.ambient ? (voice.calling ? .62 : .51)*Math.max(0,1-d/22)/(1+d*.10)
-          : .58*Math.max(0,1-d/35)/(1+d*.052);
+          : (voice.reaction?.68:.58)*Math.max(0,1-d/35)/(1+d*.052);
         set(voice.level.gain, level * (voice.channel.hrtf ? 1.16 : 1) * (voice.behind ? .52 : 1) * (blocked ? .28 : 1));
         voice.channel.steer(x,z,yaw);
-        set(voice.input.frequency, blocked ? 860 : 14700 / (1 + d * .105 + rear*1.35));
+        // A speaker addressing a companion projects less treble away
+        // from their face. Direct reactions are aimed at the rider.
+        const partner=voice.ambient && speaker.partner;
+        const dx=partner?.X-sx, dz=partner?.Z-sz;
+        const away=partner && Number.isFinite(dx+dz)
+          ? clamp((dx*x+dz*z)/Math.max(.5,d*Math.hypot(dx,dz)),0,1) : 0;
+        set(voice.input.frequency,blocked?760:15400/(1+d*.10+rear*1.5+away*1.7));
+        const image=voice.image;
+        if(image) {
+          const wall=!blocked && d<24 && reflection(this.facades,x,z,yaw);
+          if(wall) {
+            if(!image.ready) {
+              image.delay.delayTime.value=wall.delay;
+              image.ready=true;
+            }
+            set(image.bounce.pan,wall.pan,.055);
+          }
+          set(image.out.gain,wall?wall.gain*1.25:0,.07);
+        }
         set(voice.send.gain, .19 + Math.min(.49, d * .034));
       }
     }
     if (rail && w.tram) {
       const tr = Math.max(0, 1 - w.tram.d / 65), speed = Math.min(1, (w.tram.v || 0) / 10);
       const blocked=tr>0 && Number.isFinite(w.tram.ax) && obstructed(city,rider,w.tram.ax,w.tram.az);
-      this.approach(w.tram,rail,blocked,yaw,true);
+      const q=w.tram;
+      if(q.carriage && q.carriage===rail.lastCarriage && rail.lastSpeed>6 && q.v<=6 &&
+          q.d<32 && !blocked && this.audio.on && this.buffers.details)
+        this.play('details',15.94,2.1,.38*(1-q.d/32),q.pan,q.d/45,.97+Math.random()*.05);
+      rail.lastCarriage=q.carriage;
+      rail.lastSpeed=q.v;
+      this.approach(q,rail,blocked,yaw,true);
       set(rail.gain,(blocked?.09:rail.pass?.25:.46)*tr*tr*speed);
       set(rail.cutoff,blocked?680:13500);
       set(rail.rate, .6 + .6 * speed);
@@ -500,20 +602,27 @@ export class Soundscape {
     }
     if (chain) {
       const shifting=rider?.shift>0;
-      if(shifting && !this.shifting && this.buffers.close && this.audio.on) {
+      if(!alternate && shifting && !this.shifting && this.buffers.close && this.audio.on) {
         this.play('close',19.96+((rider.gear||1)-1)*.7,.7,.33,.13,0,.96+.08*Math.random());
       }
       this.shifting=shifting;
-      set(chain.gain, w.pedal && !shifting ? moving * (.13 + .12 * (rider?.pressure || 0)) : 0, .052);
+      set(chain.gain, !alternate && w.pedal && !shifting ? moving * (.13 + .12 * (rider?.pressure || 0)) : 0, .052);
+      // The tight run of chain brightens under the loaded pedal.
+      set(chain.cutoff,3900+7000*clamp(rider?.pressure||0,0,1),.04);
+      set(chain.pan,.12+.055*Math.sin(rider?.crank||0),.045);
       set(chain.rate, .58 + (rider?.cadence ?? speed) * .072);
     }
     if (tread) {
       set(tread.gain, alternate?0:moving * (w.ground === 'asphalt' ? .17 : .1));
+      const surface={asphalt:7400,setts:3900,paving:5700,dirt:2650};
+      set(tread.cutoff,(surface[w.ground]||7400)+speed*270+(rider?.wet?1900:0));
       set(tread.rate, .58 + .066 * speed);
     }
     if (hub) {
-      set(hub.gain, alternate || w.pedal || speed < .7 ? 0 : .15 * Math.sqrt(moving), .045);
-      set(hub.rate, clamp(speed / 5.8, .26, 1.85));
+      const spin=speed*(1-clamp(rider?.skid||0,0,1));
+      set(hub.gain,alternate || w.pedal || spin<.7 ? 0 : .15*Math.sqrt(moving),.045);
+      set(hub.rate,clamp(spin/5.8,.26,1.85));
+      set(hub.cutoff,2300+spin*1150);
     }
 
     // Life reuses each vehicle's ear object. Hold onto its source as distances swap.
@@ -537,7 +646,9 @@ export class Soundscape {
         this.traffic.set(car, engine);
       }
       const loop = this.traffic.get(car), bus = car.kind === 'bus';
-      const proximity = (1 - car.d / 48) ** 2 / (1 + car.d / 13);
+      const distance=bus && Number.isFinite(car.dx+car.dz)
+        ? Math.hypot(car.x-car.dx*3.6,car.z-car.dz*3.6) : car.d;
+      const proximity = Math.max(0,1-distance/48) ** 2 / (1+distance/13);
       const load = Math.min(1, car.v / 11);
       const acceleration = (car.v - (loop.lastSpeed ?? car.v)) / Math.max(.02, w.dt || .05);
       loop.lastSpeed = car.v;
@@ -566,7 +677,15 @@ export class Soundscape {
       this.approach(car,loop,loop.blocked,yaw);
       const rear=clamp(((car.z||0)*Math.cos(yaw)-(car.x||0)*Math.sin(yaw))/Math.max(1,car.d),0,1);
       set(loop.rate, pitch * (1 + clamp(car.close / 343, -.08, .08)));
-      set(loop.pan, car.pan, .055);
+      // The bus engine sits over the rear axle, several metres behind
+      // the front that reaches the rider first.
+      let pan=car.pan;
+      if(bus && Number.isFinite(car.dx+car.dz)) {
+        const x=car.x-car.dx*3.6,z=car.z-car.dz*3.6;
+        const [right]=relative(x,z,yaw);
+        pan=right/Math.max(2.2,Math.hypot(x,z));
+      }
+      set(loop.pan,pan,.055);
       set(loop.cutoff, loop.blocked ? 630 : (850 + 9100 * proximity)/(1+rear*1.45));
       set(loop.gain, (loop.blocked ? .23 : 1) * proximity * (bus ? .67 : loop.pass ? .31 : .48) * (.38 + .47 * load + .31 * loop.power));
     }

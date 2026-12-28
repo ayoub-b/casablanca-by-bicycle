@@ -1,11 +1,12 @@
 // Sampled street sounds and dialogue share the procedural mix, echo and mute control.
 import { Soundscape } from './soundscape.js';
+import { Rhythm } from './rhythm.js';
 import { Radio } from './radio.js';
 const PRAYER = [5.4, 12.8, 16.2, 19.1, 20.6];
 const R = Math.random, pick = l => l[Math.floor(R() * l.length)];
 
 export class Audio {
-  constructor() { this.on = true; this.station = 0; this.near = []; this.events = 0; this.say = null; }
+  constructor() { this.on = true; this.station = 0; this.near = []; this.events = 4; this.rhythm = new Rhythm(); this.say = null; }
   start() {
     if (this.c) { this.c.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.build(new C());
   }
@@ -121,8 +122,14 @@ export class Audio {
     if(!this.c) return;
     const to=this.chain(1,pan,.05), k=Math.min(1,v/9);
     const wood=vehicle==='skateboard'||vehicle==='carrossa';
+    const panel=this.street?.buffers.details && kind!=='moped';
+    if(panel) {
+      const rate=kind==='bus'?.74:kind==='tram'?.64:1;
+      this.street.play('details',14.2+.58*this.rhythm.take('panel',3),.58,
+        (.23+.62*k)*(glancing?.65:1),pan,.02,rate*(.96+.08*R()));
+    }
     const body=kind==='bus'?.78:kind==='moped'?1.25:1;
-    const strike=glancing?k*.52:k;
+    const strike=k*(glancing?.52:1)*(panel?.29:1);
     this.hiss(170*body,0,.3,.9*strike,.7,to);
     this.tone(68*body,0,.26,.5*strike,'sine',to,.6);
     // Keep ringing metal short on a wooden cart or deck. A grazing hit
@@ -138,8 +145,6 @@ export class Audio {
   breath(x) { this.br = !this.br; this.hiss(this.br ? 1500 : 950, 0, .34, .03 + .05 * x, .9); }
   whoosh(pan) { if (!this.c) return; const to = this.chain(1, pan, 0); this.hiss(700, 0, .22, .35, .7, to); this.hiss(1500, .05, .3, .16, .8, to); }
   kick(pan, far) { if (!this.c) return; const to = this.chain(1, pan, Math.min(.9, far)); this.tone(150, 0, .12, .5, 'sine', to, .55); this.hiss(900, 0, .04, .3, 1, to); if (!this.street.locations?.audible && R() < .22) this.call(pan, Math.min(.9, far + .1)); }
-  meow(pan, far) { const f = 520 + R() * 140; this.voice([[0, f * .8, .1], [.1, f * 1.35, .22], [.34, f * .95, .28]], .34, pan, Math.min(.75, far), 'iao', 0); this.duck(1.1, .4); }
-  purr() { this.duck(2.6, .25); for (let i = 0; i < 46; i++) this.hiss(230 + (i % 12 < 6 ? 60 : 0), i * .045, .035, .55 * Math.sin((i + 1) / 47 * Math.PI), 2); this.meow(0, 0); }
   fanfare() { const st = .13; [[0, 294], [1, 370], [2, 440], [3, 587], [5, 554], [6, 587], [8, 740], [9, 587], [10, 740], [11, 880], [14, 880]].forEach(([i, f]) => { this.radio?.pluck(f, i * st, .15, this.world); this.radio?.pluck(f / 2, i * st, .09, this.world); }); if (this.radio && this.c) for (let i = 0; i < 18; i++) { const t = this.c.currentTime + i * st; this.radio.hit(i % 3 ? 'tak' : 'dum', t, i % 3 ? .11 : .22, 1, this.world); if (i % 3 === 2) this.radio.hit('clap', t, .11, 1, this.world); } this.youyou(.2, .3, 1.1); this.duck(3.4, .3); }
   /** The high trill women give at a wedding or for good news. */
   youyou(pan, far, at = 0) { const n = []; for (let i = 0; i < 22; i++) n.push([at + i * .062, i % 2 ? 1180 : 990, .06]); this.voice(n, .10, pan, far, 'ui', 0); }
@@ -166,7 +171,21 @@ export class Audio {
     if(this.street?.buffers.close) return this.street.play('close',6.8,2.1,.4,pan,.16);
     const to = this.chain(1, pan, .15); for (const t of [0, .3, .6]) for (const [f, v] of [[784, .12], [1175, .07], [1976, .035], [3140, .012]]) this.tone(f, t, 1.1, v, 'sine', to); }
   horn(pan = 0, far = 0, kind = Math.floor(R() * 3)) { if (!this.c || this.street.horn(pan, far, kind)) return; const to = this.chain(1, pan, far), [a, b] = [[415, 523], [349, 440], [466, 587]][kind]; const beats = pick([[[0, .22]], [[0, .11], [.17, .28]], [[0, .09], [.14, .09], [.28, .2]]]); for (const [t, l] of beats) { const c = this.c, s = c.currentTime + t, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .5; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.07, s + .01); g.gain.setValueAtTime(.07, s + l); g.gain.linearRampToValueAtTime(0, s + l + .03); g.connect(f).connect(to); for (const q of [a, b]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = q; o.connect(g); o.start(s); o.stop(s + l + .05); } } }
-  flutter() { for (let i = 0; i < 22; i++) this.hiss(700 + R() * 900, i * .045 + R() * .03, .06, .72 * Math.exp(-i * .07), .9, i % 3 ? this.world : this.echo); this.duck(1.4, .3); }
+  flutter(flock,yaw) {
+    if(!this.c || !this.on)return;
+    const d=Math.hypot(flock.x,flock.z);
+    const pan=(flock.x*Math.cos(yaw)+flock.z*Math.sin(yaw))/Math.max(2,d);
+    for(const side of [-1,1]) {
+      const to=this.chain(.66/(1+d*.14),pan+.19*side,d/25);
+      let t=R()*.09;
+      for(let i=0;i<7;i++) {
+        const effort=Math.exp(-i*.26);
+        this.hiss(280+R()*220,t,.105,.76*effort,.8,to);
+        this.hiss(2600+R()*1200,t+.021,.072,.29*effort,1.2,to);
+        t+=.11+.045*R();
+      }
+    }
+  }
   gull(pan, far) { if (this.street.bird('gulls', pan, far)) return; const to = this.chain(.09, pan, far), n = 2 + R() * 4 | 0; for (let i = 0; i < n; i++) { const t = i * (.24 + R() * .06), f = 1150 + R() * 250; this.tone(f, t, .2, .8, 'sawtooth', to, .62); this.tone(f * 1.5, t, .16, .25, 'triangle', to, .66); } }
   sparrow(pan, far) { if (this.street.bird('birds', pan, far)) return; const to = this.chain(.05, pan, far), n = 2 + R() * 6 | 0; for (let i = 0; i < n; i++) this.tone(3300 + R() * 1500, i * (.09 + R() * .06), .05, .8, 'sine', to, .75 + R() * .6); }
   dove(pan, far) { const to = this.chain(.12, pan, far); [[0, 470, .16], [.24, 520, .34], [.72, 455, .22]].forEach(([t, f, l]) => this.tone(f, t, l, .7, 'sine', to, .96)); }
@@ -200,19 +219,22 @@ export class Audio {
     s(this.windR.l.frequency,330+air*64);
     const G = { asphalt: [1500, .05, .16, 0], setts: [950, .055, .42, 7.5], paving: [1200, .045, .26, 3.3], dirt: [2600, .085, .30, 0] }[w.ground] || [1500, .05, .16, 0], k = Math.min(1, a / 7); s(this.tyre.l.frequency, G[0] + a * 60); s(this.tyre.g, k * G[1] * (ride==='skateboard'?0:ride==='carrossa'?.18:samples.tread?.4:1)); s(this.rumble.g, k * G[2]);
     if (G[3] && a > .6) { this.knock = (this.knock || 0) + a * dt * G[3] * .5; if (this.knock > 1) { this.knock %= 1; this.hiss(260 + R() * 260, 0, .035, .10 + .10 * R() * k, 1.4); if (R() < .16) this.tone(2600 + R() * 1500, 0, .09, .008); } }
-    if (ride==='bicycle' && !samples.hub && !w.pedal && a > 1) { this.tick = (this.tick || 0) + a * dt * 4.6; if (this.tick > 1) { this.tick %= 1; this.hiss(4600, 0, .010, .13, 4); this.hiss(2500, .003, .012, .05, 5); } } else if (w.pedal) { this.crank = (this.crank || 0) + dt * (.6 + a * .16) * 2; if (this.crank > 1) { this.crank %= 1; this.hiss(1900, 0, .03, .014, 3); if (R() < .3) this.tone(610, .02, .07, .006, 'triangle'); } }
+    if (ride==='bicycle' && !samples.hub && !w.pedal && a > 1) { this.tick = (this.tick || 0) + a * dt * 4.6; if (this.tick > 1) { this.tick %= 1; this.hiss(4600, 0, .010, .13, 4); this.hiss(2500, .003, .012, .05, 5); } } else if (ride==='bicycle' && w.pedal && !samples.chain) { this.crank = (this.crank || 0) + dt * (.6 + a * .16) * 2; if (this.crank > 1) { this.crank %= 1; this.hiss(1900, 0, .03, .014, 3); if (R() < .3) this.tone(610, .02, .07, .006, 'triangle'); } }
     if (ride==='bicycle' && !samples.braking && w.brake > .4 && a > 2.5 && t > (this.sq || 0)) { this.sq = t + .26; this.tone(2480 + R() * 90, 0, .3, .010 * a / 5, 'triangle', this.world, 1.03); this.hiss(3400, 0, .28, .028, 3); }
     const sea = Math.max(0, 1 - w.coast / 420) ** 1.4, sw = x => .5 + .5 * Math.sin(x) ** 3; s(this.seaL.g, this.street.locations?.audible ? 0 : sea * (.10 + .24 * sw(t * .62)), .3); s(this.seaR.g, this.street.locations?.audible ? 0 : sea * (.10 + .24 * sw(t * .55 + 1.1)), .3); s(this.seaL.l.frequency, 380 + 900 * sw(t * .62), .3); s(this.seaR.l.frequency, 380 + 900 * sw(t * .55 + 1.1), .3);
-    const calm = this.quiet = (this.quiet ?? w.calm ?? 0) + ((w.calm ?? 0) - (this.quiet ?? w.calm ?? 0)) * Math.min(1, dt / 4), loud = 1 - calm; /* turning off a boulevard closes a door behind you */ s(this.city.g, (this.street.locations?.audible ? .024 : .20) * (1 - sea * .6) * (.55 + .45 * day) * (1 - .72 * calm), .5); s(this.air.g, .010, .5); s(this.crowdN.g, this.street.locations?.audible ? 0 : .030 * w.crowd * (.7 + .5 * R()), .25); s(this.crowdN.l.frequency, 480 + 320 * R(), .2); s(this.fount.g, .09 * Math.max(0, 1 - w.fountain / 55) ** 2, .3);
+    const calm = this.quiet = (this.quiet ?? w.calm ?? 0) + ((w.calm ?? 0) - (this.quiet ?? w.calm ?? 0)) * Math.min(1, dt / 4); /* turning off a boulevard closes a door behind you */ s(this.city.g, (this.street.locations?.audible ? .024 : .20) * (1 - sea * .6) * (.55 + .45 * day) * (1 - .72 * calm), .5); s(this.air.g, .010, .5); s(this.crowdN.g, this.street.locations?.audible ? 0 : .030 * w.crowd * (.7 + .5 * R()), .25); s(this.crowdN.l.frequency, 480 + 320 * R(), .2); s(this.fount.g, .09 * Math.max(0, 1 - w.fountain / 55) ** 2, .3);
     this.street.update(w, calm, sea, day);
-    const tr = Math.max(0, 1 - w.tram.d / 55) ** 2; s(this.tramN.g, (samples.rail ? .045 : .22) * tr); s(this.tramN.p, w.tram.pan); s(this.humG.gain, (samples.rail ? .009 : .05) * tr); s(this.hum, 70 + (w.tram.v || 0) * 9);
+    const tr = Math.max(0, 1 - w.tram.d / 55) ** 2; s(this.tramN.g, (samples.rail ? 0 : .22) * tr); s(this.tramN.p, w.tram.pan); s(this.humG.gain, (samples.rail ? 0 : .05) * tr); s(this.hum, 70 + (w.tram.v || 0) * 9);
     this.eng.forEach((e, i) => { const q = w.cars[i], g = q ? Math.max(0, 1 - q.d / 48) ** 2 : 0, rpm = q ? 34 + (q.v % 5.5) * 7 + q.v * 1.6 : 34; s(e.g, samples[q?.kind === 'scooter' ? 'scooter' : 'motor'] ? 0 : g * .15); s(e.w.g, g * (samples.close ? .026 : .13) * Math.min(1, (q?.v || 0) / 9)); if (!q) return; const dop = 1 + Math.max(-.08, Math.min(.08, q.close / 340 * 1.6)); s(e.o.frequency, rpm * dop, .08); s(e.o2.frequency, rpm * dop / 2, .08); s(e.l.frequency, 190 + g * 420 + q.v * 14); s(e.p, q.pan); s(e.w.p, q.pan); });
-    // little things that happen around the rider
-    if ((this.events -= dt) < 0) { this.events = (1.1 + R() * 2.6) * (1 + 1.7 * calm); const pan = R() * 1.8 - .9, far = .25 + R() * .55, l = [];
-      const add = (n, f) => { if (n > 0) l.push([n, f]); }; add((1.6 + calm) * day * (1 - sea * .5), () => this.sparrow(pan, far * .8)); add(1.1 * calm * day, () => this.yard(pan, far)); add(day * (.8 * w.green + 1.3 * calm), () => this.dove(pan, far)); add(2.4 * sea * (.3 + .7 * day), () => this.gull(pan, far)); add((this.street.locations?.audible ? .3 : 1.1) * (.35 + .65 * day) * (1 - sea) * loud * loud, () => this.horn(pan, .45 + far * .6)); if (!samples.scooter) add(.8 * (1 - sea * .7) * (.12 + .88 * loud), () => this.moped(Math.sign(pan) * .9, far)); if (!this.street.locations?.audible) add(2.2 * w.crowd + .5 * w.medina * loud, () => this.call(pan, far * (1 - .4 * w.crowd))); add(1.6 * w.night * (.3 + w.green + calm), () => this.cricket(pan, far * .5)); add(.35 * w.night, () => this.bark(pan, .8)); if (w.hour > 16.5 && w.hour < 23.8) add(.12 * (1 - sea) * loud, () => this.wedding(pan));
-      let q = R() * l.reduce((n, x) => n + x[0], 0); for (const [n, f] of l) if ((q -= n) < 0) { f(); break; } }
+    if ((this.events -= dt) <= 0) {
+      const busy = !this.on || t < this.street.nextVoice || t < this.street.nextPass ||
+        t < this.street.catUntil || w.tram.d < 16 || w.cars.some(q=>q.d<6);
+      const event = this.rhythm.next(t,w,calm,sea,day,this.street.locations?.audible,busy);
+      this.events = event.wait;
+      if (event.name) this[event.name](event.pan,event.far);
+    }
     { // five times a day, from the great mosque and, further off, from every quarter
-      const h = w.hour, h0 = this.clock ?? h; this.clock = h; const near = w.mosque < 700; if (h !== h0 && Math.abs(h - h0) < .5 && PRAYER.some(q => h0 < q && h >= q)) this.minaret(near ? .45 + .4 * w.mosque / 700 : .93); else if (!w.flow && near && t > (this.prayer ?? (this.prayer = t + 25 + R() * 30))) { this.prayer = t + 210 + R() * 90; this.minaret(.45 + .4 * w.mosque / 700); } }
+      const h = w.hour, h0 = this.clock ?? h; this.clock = h; const near = w.mosque < 700; if (h !== h0 && Math.abs(h - h0) < .5 && PRAYER.some(q => h0 < q && h >= q)) this.minaret(near ? .45 + .4 * w.mosque / 700 : .93); }
     this.radio.feel(a); this.radio.run(t);
   }
 }

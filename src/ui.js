@@ -176,11 +176,20 @@ export class UI {
   }
   /** What is left of the rider's breath; shown only while it is not full. */
   breath(k, tired) { const b = $('breath'); if (!b) return; const q = Math.round(k * 50); if (q === this.lastBreath && b.isConnected) return; this.lastBreath = q; b.style.opacity = k > .995 ? 0 : 1; b.firstChild.style.width = q * 2 + '%'; b.className = tired ? 'hot' : ''; }
-  /** Speech above people's heads. l: [{p, a, b, t, id}] */
-  bubbles(l, cam) {
-    if (this.clear) return;
-    const box = $('says'); if (!box) return; for (const e of [...box.children]) if (!l.some(q => q.id === +e.dataset.id)) e.remove(); if (!l.length) return; const v = this.v3 ||= cam.position.clone();
-    for (const q of l) { let e = [...box.children].find(c => +c.dataset.id === q.id); if (!e) { e = el(`<div class="say" data-id="${q.id}" dir="auto"><b>${esc(q.a)}</b>${q.b ? `<span>${esc(q.b)}</span>` : ''}</div>`, box); q.w = e.offsetWidth; } v.set(q.p.X ?? q.p.x, q.p.y ?? 2.05, q.p.Z ?? q.p.z).project(cam); const on = v.z < 1, w = innerWidth, x = Math.max(q.w / 2 + 12, Math.min(w - q.w / 2 - 12, (v.x * .5 + .5) * w)), y = Math.max(110, Math.min(innerHeight * .62, (.5 - v.y * .5) * innerHeight)); e.style.opacity = on ? Math.min(1, q.t * 3) : 0; e.style.transform = `translate(${x - q.w / 2}px,${y}px) translateY(-100%)`; }
+  // Keep the street unobstructed. Only the most recent line is captioned.
+  bubbles(lines) {
+    const box = $('says');
+    if (!box) return;
+    const line = this.set.subtitles && !this.clear && lines.at(-1);
+    if (!line) {
+      if (box.firstChild) box.replaceChildren();
+      return;
+    }
+    if (box.firstChild?.dataset.id !== String(line.id)) {
+      box.replaceChildren();
+      el(`<div class="subtitle" data-id="${line.id}" dir="auto">${esc(line.b || line.a)}</div>`, box);
+    }
+    box.firstChild.style.opacity = Math.min(1, line.t * 4);
   }
   /** The station's name slides in when the radio changes. */
   onair(i) { const b = $('air'); if (!b) return; b.innerHTML = i ? `<i></i><b lang="ar">${STATIONS[i].ar}</b><span lang="fr" dir="ltr">${STATIONS[i].fr}</span>` : `<span>${this.t.radio}: ${this.t.silent}</span>`; b.className = 'on'; clearTimeout(this.ta); this.ta = setTimeout(() => { b.className = ''; }, 3200); }
@@ -207,7 +216,7 @@ export class UI {
         `<button class="ask coast" data-a="coastRide">${G('road')}<span><b>${coast[0]}</b>${coast[1]}</span></button>`}
       <div class="tiles">${tile('map', 'point', t.map, s.game ? `${st.reached}/${PLACES.length} ★` : '')}${tile('garage', 'bike', t.garage, s.game ? `${st.cats}/30` : '')}${tile('photo', 'photo', t.photo)}${tile('tour', 'tour', t.tour)}${tile('street', 'road', f.stuck, st.racing ? '+3 s' : '')}${tile('home', 'home', t.home)}</div>
       <section><h3>${f.time}<output dir="ltr">${hh(hour)}</output></h3><div class="four">${TIMES.map(([g, h], i) => `<button data-h="${h}" aria-pressed="${Math.abs(h - hour) < .6}">${G(g)}<span>${f.when[i]}</span></button>`).join('')}</div><input id="hour" type="range" min="0" max="23.75" step=".25" value="${hour}" aria-label="${t.hour}">${sw('flow', t.flow)}${st.racing ? '<p>🔒 ' + (s.rain ? t.rain : t.dry) + '</p>' : sw('rain', t.rain)}</section>
-      <section><h3>${f.soundS}</h3>${sw('sound', t.sound)}${this.act.feedback.available ? `<h3>${t.vibration[0]}</h3>${seg('haptics', ['off','light','full'].map((k,i) => [k,t.vibration[i+1]]))}` : ''}${seg('radio', STATIONS.map((q, i) => [i, q ? (s.lang === 'ar' ? q.ar : q.fr) : t.silent]))}</section>
+      <section><h3>${f.soundS}</h3>${sw('sound', t.sound)}${sw('subtitles', t.subtitles)}${this.act.feedback.available ? `<h3>${t.vibration[0]}</h3>${seg('haptics', ['off','light','full'].map((k,i) => [k,t.vibration[i+1]]))}` : ''}${seg('radio', STATIONS.map((q, i) => [i, q ? (s.lang === 'ar' ? q.ar : q.fr) : t.silent]))}</section>
       <details ${more ? 'open' : ''}><summary>${G('gear')}<b>${f.settings}</b></summary>${sw('game', t.game)}${st.racing?'':`<button class="cart-mode" data-ride="carrossa" aria-pressed="${s.vehicle==='carrossa'}">${t.rides[4]}</button>`}${s.game?'':sw('clearView',t.clearView)}<div class="set"><span>${t.camera}</span>${seg('cam', [['third', t.third], ['first', t.first]])}</div><div class="set"><span>${t.quality}</span>${seg('quality', [['auto', t.auto], ['low', t.low], ['high', t.high]])}</div>${this.touch ? sw('look', t.look) : ''}<div class="set"><span>${t.controls}</span><p>${this.touch ? t.keysT : t.keys + '. ' + t.cam}</p></div>${st.metrics?.frames ? `<div class="set"><span>${t.performance}</span><p dir="ltr">${st.metrics.fps.toFixed(1)} fps · P95 ${st.metrics.p95} ms · P99 ${st.metrics.p99} ms</p></div>
         ${Object.values(st.scenes).map((q,i) => q.frames ?
           `<div class="set"><span>${t.motionStats[i]}</span><p dir="ltr">${q.seconds.toFixed(1)} s · ${q.fps} fps · P95 ${q.p95} ms</p></div>` : '').join('')}

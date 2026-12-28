@@ -359,6 +359,8 @@ export class Life {
       q.concern=0;
       if(!obstructed(this.city,p,q.X-p.x,q.Z-p.z)){
         q.concern=d<5?1:d<8?.81:.47;
+        if(!q.mouth && !q.talking && (this.witness?.fall!==fall || d<this.witness.d))
+          this.witness={fall,person:q,d};
         q.wave=0;
       }
     }
@@ -373,8 +375,8 @@ export class Life {
       const side=x*Math.cos(p.yaw)+z*Math.sin(p.yaw);
       // Commit to one side throughout the pass, even if the rider steers.
       q.makeRoom=(side<0?-1:1)*((q.dx||0)*Math.sin(p.yaw)-(q.dz||0)*Math.cos(p.yaw));
-      if(!q.sits && !(q.talking>0) && !q.mouth && !(q.listener>0) && !q.committed) {
-        if(p.v<2.1 && q.link==null && !q.shop && !q.phone && !q.inside) q.wave=2.6;
+      if(!(q.talking>0) && !q.mouth && !(q.listener>0) && !q.committed) {
+        if(!q.sits && p.v<2.1 && q.link==null && !q.shop && !q.phone && !q.inside) q.wave=2.6;
         this.news.push({k:'greet',person:q,say:q.vendor,X:q.X,Z:q.Z,f:q.f,who:q.who});
       }
     }
@@ -400,6 +402,19 @@ export class Life {
       q.look=(q.look||0)+(aim-(q.look||0))*Math.min(1,dt*(glance?8:5));
       if(!aim && Math.abs(q.look)<.001) q.look=0;
       if(!focus && Math.abs(q.gaze)<.001) q.gaze=0;
+    }
+    // A warning is not contact. A sleeve can brush a handlebar at walking
+    // speed too. Latch until separated so pushing past gives one rustle.
+    if(d>1.3) q.brushed=false;
+    if(!fall && !p.onFoot && !q.sits && !q.brushed && d<1.2 && Math.abs(p.v)>.55) {
+      const x=q.X-p.x,z=q.Z-p.z;
+      const across=x*Math.cos(p.yaw)+z*Math.sin(p.yaw);
+      const along=x*Math.sin(p.yaw)-z*Math.cos(p.yaw);
+      const width=p.vehicle==='carrossa'?1.01:p.vehicle==='skateboard'?.48:.58;
+      if(Math.abs(across)<width && Math.abs(along-.26)<.5 && !obstructed(this.city,p,x,z)) {
+        q.brushed=true;
+        this.news.push({k:'brush',person:q,v:Math.abs(p.v),X:q.X,Z:q.Z,f:q.f});
+      }
     }
     // Only startle someone still in the path. Do not trigger a jump as a
     // rider passes safely alongside or pulls away.
@@ -659,7 +674,7 @@ export class Life {
       this.show(q,eye,q.yaw,pose);
       return;
     }
-    const W = this.city.walks; if (!q.paid && !q.off && this.spare(q, this.on.people, this.want.people, p, 45)) { q.off = true; this.on.people--; return; } if (q.off || Math.hypot(q.X - p.x, q.Z - p.z) > 105) { if (!q.off) { q.off = true; this.on.people--; } if (this.on.people >= this.want.people) return; const a = this.r() * 6.28, l = first ? 8 : 42, d = l + this.r() * (95 - l), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, i = W.pick(x, z, () => this.r()); if (i < 0 || this.level[2][this.kind(i)] < this.top * this.r()) return; W.put(q, i, () => this.r()); const g = W.pts, X = g[q.from * 2] + q.dx * q.s, Z = g[q.from * 2 + 1] + q.dz * q.s, D = Math.hypot(X - p.x, Z - p.z); if (D > 100 || D < (first ? 5 : 38)) return; q.off = false; q.carry=false; q.passing=null; q.notice=q.gaze=q.look=q.avoid=0; q.voice = null; this.on.people++; q.keep = .12 + this.r() * .3; q.X = X - q.dz * q.keep; q.Z = Z + q.dx * q.keep; q.yaw = Math.atan2(q.dx, -q.dz); }
+    const W = this.city.walks; if (!q.paid && !q.off && this.spare(q, this.on.people, this.want.people, p, 45)) { q.off = true; this.on.people--; return; } if (q.off || Math.hypot(q.X - p.x, q.Z - p.z) > 105) { if (!q.off) { q.off = true; this.on.people--; } if (this.on.people >= this.want.people) return; const a = this.r() * 6.28, l = first ? 8 : 42, d = l + this.r() * (95 - l), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, i = W.pick(x, z, () => this.r()); if (i < 0 || this.level[2][this.kind(i)] < this.top * this.r()) return; W.put(q, i, () => this.r()); const g = W.pts, X = g[q.from * 2] + q.dx * q.s, Z = g[q.from * 2 + 1] + q.dz * q.s, D = Math.hypot(X - p.x, Z - p.z); if (D > 100 || D < (first ? 5 : 38)) return; q.off = false; q.carry=false; q.passing=null; q.notice=q.gaze=q.look=q.avoid=0; q.voice = null; q.encounter=null; q.approachAt=-Infinity; q.brushed=false; this.on.people++; q.keep = .12 + this.r() * .3; q.X = X - q.dz * q.keep; q.Z = Z + q.dx * q.keep; q.yaw = Math.atan2(q.dx, -q.dz); }
     const dx = q.X - p.x, dz = q.Z - p.z, d = Math.hypot(dx, dz), w = this.react(q, p, dt, d, bell), over = W.over[q.link], g = W.pts; let pose = w;
     if (over && q.wait > 0) { q.wait += dt; q.ask = (q.ask || 0) - dt; if (q.ask <= 0) { q.ask = .3; if (q.wait > .6 && this.gap(q, p, fx, fz)) q.wait = 0; else if (q.wait > 14) { q.tired = true; const t = q.from; q.from = q.to; q.to = t; q.dx *= -1; q.dz *= -1; W.next(q, () => this.r()); } } }
     let pace = this.wet && !q.umbrella ? 1.24 : 1, stepAside = 0, shopping=0, nearest=2;
@@ -696,6 +711,20 @@ export class Life {
     }
     // A witness on the pavement slows over a step. Keep crossings clear.
     if(!over && q.attention)pace*=Math.max(0,1-q.attention*1.1);
+    // A thank-you needs an actual stop for a crossing pedestrian, not
+    // simply riding past someone who was already walking away.
+    if(d<10 && (over || q.wait>0)) {
+      const along=dx*fx+dz*fz, side=Math.abs(dx*fz-dz*fx);
+      if(along>1 && side<3.6 && p.v>3 && !q.brushed)q.approachAt=this.time.value;
+      if(along>.8 && side<4 && p.v>=0 && p.v<.9 && this.time.value-q.approachAt<3 &&
+          !q.brushed && !q.hop && !p.impact?.fall && !obstructed(this.city,p,dx,dz)) {
+        q.approachAt=-Infinity;
+        if(!(this.yieldUntil>this.time.value)) {
+          this.news.push({k:'yield',person:q});
+          this.yieldUntil=this.time.value+6;
+        }
+      }
+    }
     const hold=q.wait>0, moving=w<0 && !hold;
     const advance=moving ? (over?Math.max(1.55,q.pace*1.15):q.pace*pace)*dt : 0;
     if(moving) {
@@ -786,7 +815,7 @@ export class Life {
       for (const [o, end, flip] of SET) { const u = t.path.at(Math.max(.1, t.s + o + 4), P), x0 = u.x, z0 = u.z, w = t.path.at(Math.max(0, t.s + o - 4), P3), yaw = Math.atan2(x0 - w.x, -(z0 - w.z)), away = Math.hypot((x0 + w.x) / 2 - eye.x, (z0 + w.z) / 2 - eye.z), m = (end ? this.mEnd : this.mMid)[away > 45 ? 1 : 0]; if (away > 900) continue;
         // Outside the camera cone retain nearby cars for shadows and keep
         // all tram movement, warnings and collision checks in the simulation.
-        if (this.fine<1 && (away>450 || this.unseen((x0+w.x)/2-eye.x,(z0+w.z)/2-eye.z,away,48))) continue; m.setColorAt(m.count, o > -1 ? LEAD : REAR); place(m.instanceMatrix.array, m.count++, (x0 + w.x) / 2, 0, (z0 + w.z) / 2, yaw + flip * Math.PI, 1, Math.max(.05, fade), 1); const X = p.x - (x0 + w.x) / 2, Z = p.z - (z0 + w.z) / 2, sx = Math.sin(yaw), sz = -Math.cos(yaw), al = X * sx + Z * sz, ac = X * -sz + Z * sx; if (Math.abs(al) < 4.9 && Math.abs(ac) < 1.7) { const pu = (1.7 - Math.abs(ac)) * (Math.sign(ac) || 1); p.x += -sz * pu; p.z += sx * pu; if (p.v > 2.5 && !(t.hc > 0)) { t.hc = 2; this.news.push({ k: 'crash', v: p.v, pan: 0, X: p.x, Z: p.z }); p.v *= .3; } p.v *= .9; } }
+        if (this.fine<1 && (away>450 || this.unseen((x0+w.x)/2-eye.x,(z0+w.z)/2-eye.z,away,48))) continue; m.setColorAt(m.count, o > -1 ? LEAD : REAR); place(m.instanceMatrix.array, m.count++, (x0 + w.x) / 2, 0, (z0 + w.z) / 2, yaw + flip * Math.PI, 1, Math.max(.05, fade), 1); const X = p.x - (x0 + w.x) / 2, Z = p.z - (z0 + w.z) / 2, sx = Math.sin(yaw), sz = -Math.cos(yaw), al = X * sx + Z * sz, ac = X * -sz + Z * sx; if (Math.abs(al) < 4.9 && Math.abs(ac) < 1.7) { const pu = (1.7 - Math.abs(ac)) * (Math.sign(ac) || 1); p.x += -sz * pu; p.z += sx * pu; if (p.v > 2.5 && !(t.hc > 0)) { t.hc = 2; this.news.push({ k: 'crash', kind: 'tram', v: p.v, pan: Math.sign(ac)*(sz*Math.cos(p.yaw)-sx*Math.sin(p.yaw)), X: p.x, Z: p.z }); p.v *= .3; } p.v *= .9; } }
   }
   update(dt, p, coast, bell, eye) {
     this.wet = !!p.wet;
@@ -862,7 +891,12 @@ export class Life {
     for (const t of this.trams) this.train(t, dt, p, eye);
     for (const m of this.mTram) { this.fin(m, m.count); m.visible = m.count > 0; } 
     const T = this.time.value, G = this.mGull; let n = 0; if (coast < 500) for (let i = 0; i < 16; i++) { const w = T * .16 + i * 1.7, R = 18 + i * 5; place(G.instanceMatrix.array, n++, p.x + Math.cos(w) * R + 20, 15 + Math.sin(T * .4 + i) * 4 + i, p.z - 30 + Math.sin(w) * R, w + Math.PI, 2.4); } this.fin(G, n);
-    n = 0; const [jx, jz] = this.marks.fountain, D = Math.hypot(p.x - jx, p.z - jz); this.jet.visible = D < 260; if (D < 220) for (const q of this.pigeons) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q.t <= 0 && d < (bell ? 16 : 5.5)) { q.t = 7 + this.r() * 5; q.T = q.t; q.w = this.r() * 6.28; this.flutter = true; } if (q.t > 0) { q.t -= dt; const u = Math.min(1, (q.T - q.t) / 1.4), e = Math.min(1, q.t / 2.2), h = Math.min(u, e); q.w += dt * .9; const R = 13 + (q.hx * 7 % 9); const tx = jx + Math.cos(q.w) * R, tz = jz + Math.sin(q.w) * R, ox = q.x, oz = q.z; q.x = q.hx + (tx - q.hx) * h * h; q.z = q.hz + (tz - q.hz) * h * h; q.y = .1 + h * (6 + q.hz * 5 % 4); q.a = Math.atan2(q.x - ox, -(q.z - oz)); } else { q.y = .1; if (this.r() < .02) q.a += (this.r() - .5) * 2; } place(this.mPig.instanceMatrix.array, n++, q.x, q.y, q.z, q.a); } this.fin(this.mPig, n);
+    n = 0; const [jx, jz] = this.marks.fountain, D = Math.hypot(p.x - jx, p.z - jz); this.jet.visible = D < 260; if (D < 220) for (const q of this.pigeons) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q.t <= 0 && !(q.settledUntil > T) && d < (bell ? 16 : 5.5)) { q.t = 7 + this.r() * 5; q.T = q.t; q.w = this.r() * 6.28;
+      q.settledUntil=T+q.t+18+this.r()*30;
+      if(!(this.nextFlutter>T)) {
+        this.flutter={x:q.x-p.x,z:q.z-p.z};
+        this.nextFlutter=T+1.6;
+      } } if (q.t > 0) { q.t -= dt; const u = Math.min(1, (q.T - q.t) / 1.4), e = Math.min(1, q.t / 2.2), h = Math.min(u, e); q.w += dt * .9; const R = 13 + (q.hx * 7 % 9); const tx = jx + Math.cos(q.w) * R, tz = jz + Math.sin(q.w) * R, ox = q.x, oz = q.z; q.x = q.hx + (tx - q.hx) * h * h; q.z = q.hz + (tz - q.hz) * h * h; q.y = .1 + h * (6 + q.hz * 5 % 4); q.a = Math.atan2(q.x - ox, -(q.z - oz)); } else { q.y = .1; if (this.r() < .02) q.a += (this.r() - .5) * 2; } place(this.mPig.instanceMatrix.array, n++, q.x, q.y, q.z, q.a); } this.fin(this.mPig, n);
   }
   /** What the rider can hear: nearby vehicles, the nearest tram, how many people are about. pan: -1 left, 1 right. */
   hear(p, yaw = p.yaw) {
@@ -877,7 +911,7 @@ export class Life {
       h.kind=c.model || 'scooter';
       h.d=d;
       h.pan=(x*rx+z*rz)/Math.max(2.2,d);
-      h.v=c.v;
+      h.v=c.v; h.dx=c.dx; h.dz=c.dz;
       h.vx=c.dx*c.v-vx;
       h.vz=c.dz*c.v-vz;
       h.close=-(x*h.vx+z*h.vz)/Math.max(1,d);
@@ -906,7 +940,7 @@ export class Life {
         if(d>=tr.d) continue;
         tr.d=d;
         tr.pan=(dx*rx+dz*rz)/Math.max(4,d);
-        tr.v=t.v;
+        tr.v=t.v; tr.carriage=t;
         tr.ax=dx; tr.az=dz;
       }
     }

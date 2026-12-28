@@ -815,7 +815,7 @@ const jobs = {
       chat.update(play);
       return { dialogue, leftScene: replies.length===4 && !chat.scene, dry, rain, valid, stable, wall, bytes: s.pcmBytes, released: !s.traffic.size, count: Object.keys(s.buffers).length, left: energy(0), right: energy(1) };
     });
-    ok('all sound files decode and voice cues match captions', r.count === 26 && r.dry === 25 && r.rain > 12 && r.valid, JSON.stringify(r));
+    ok('all sound files decode and voice cues match captions', r.count === 27 && r.dry === 26 && r.rain > 12 && r.valid, JSON.stringify(r));
     ok('two neighbours trade lines, honour cooldown and stop when out of earshot', r.dialogue && r.leftScene);
     ok('decoded street audio stays under 45 MiB', r.bytes > 0 && r.bytes < 45 * 1048576);
     ok('vehicle audio follows identity and releases distant sources', r.stable && r.released);
@@ -828,12 +828,19 @@ const jobs = {
   async nav() { const p = await fast(); await p.click('[data-mode=ride]'); const r = await p.evaluate(() => { const { G, act, step, state, aim } = ride, o = []; for (const id of ['mosque', 'marina', 'clock', 'globe', 'port', 'market', 'square', 'coeur', 'park', 'twins', 'cil', 'cfc']) { const t0 = performance.now(); aim(id); const len = state().route?.length | 0, ms = performance.now() - t0 | 0; let n = 0; while (state().target && n++ < 60 * 700) { G.bike.update(1 / 30, { go: 0, turn: 0 }, null); if (n % 2) step(1 / 30, 0); } o.push([id, len, ms, n, state().target ? 'STUCK ' + [G.bike.x | 0, G.bike.z | 0] : 'there']); if (state().target) act.jump(id); } return o; }); for (const q of r) ok('the bike finds its own way to ' + q[0], q[4] === 'there', q.join(' ')); },
   async streets() { const p = await fast(); const r = await p.evaluate(() => { const c = ride.G.city, bad = []; let n = 0; for (const e of c.edges) { if (e.kind > 5 || !c.main[e.a]) continue; n++; for (let s = .5; s < e.len; s += 1.5) { const q = e.path.at(s); if (c.clearance(q.x, q.z, 1) < .44) { bad.push([e.kind, e.w, q.x | 0, q.z | 0]); break; } } } return { n, bad: bad.length, some: bad.slice(0, 14) }; }); ok('every street can be ridden', r.bad === 0, JSON.stringify(r)); },
   async play() {
-    const p = await fast(); await p.evaluate(()=>ride.act.set('game',true)); await p.click('[data-mode=ride]'); const r = await p.evaluate(() => { const { G, play, step, act } = ride, b = G.bike, o = {}, c = play.cats[3]; Object.assign(b, { x: c.x + 6, z: c.z, v: 0 }); step(.03, 0); o.near = !!play.cat; b.x = c.x + 2; step(.03, 0); o.cats = play.cats.length; o.stroked = play.h.save.cats.length; act.jump('market'); for (let i = 0; i < 90; i++) step(1 / 30, i); o.around = G.life.around; act.bell(); step(.03, 0); step(.03, 0); o.said = play.bubbles.length; o.pitch = !!G.life.pitch;
+    const p = await fast(); await p.evaluate(()=>ride.act.set('game',true)); await p.click('[data-mode=ride]'); const r = await p.evaluate(() => { const { G, play, step, act } = ride, b = G.bike, o = {}, c = play.cats[3]; Object.assign(b, { x: c.x + 6, z: c.z, v: 0 }); step(.03, 0); o.near = !!play.cat; b.x = c.x + 2; step(.03, 0); o.cats = play.cats.length; o.stroked = play.h.save.cats.length; act.jump('market'); for (let i = 0; i < 90; i++) step(1 / 30, i); o.around = G.life.around; act.bell(); step(.03, 0); step(.03, 0); o.said = play.chat > 0;
+      o.clean = !play.bubbles.length && !document.querySelector('#says *');
+      act.set('subtitles',true);
+      play.bubble(b,'Salam','Hello',2);
+      step(.03,0);
+      o.caption=document.querySelector('#says')?.textContent;
+      act.set('subtitles',false);
+      o.clean &&= !document.querySelector('#says *'); o.pitch = !!G.life.pitch;
       // a car meets the rider head on and must find a way round
       ride.set.radio = 2; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r' })); o.radio = ride.set.radio; const s = G.city.nearestStreet(420, -40, e => e.kind <= 3 && !e.one && e.w > 5.5 && e.len > 40, 900); const q = s.edge.path.at(20); Object.assign(b, { x: q.x, z: q.z, yaw: Math.atan2(q.dx, -q.dz), v: 0 }); const k = G.life.cars.find(c => c.model !== 'bus'); for (const c of G.life.cars) c.off = true; G.life.cars = [k]; Object.assign(k, { off: false, edge: s.edge, dir: -1, s: 0, X: undefined, v: 6 }); let t = 0; while (t < 25 && !(k.X !== undefined && (k.X - q.x) * q.dx + (k.Z - q.z) * q.dz < -5)) { step(1 / 30, 0); t += 1 / 30; if (k.off) break; } o.passed = t; act.set('cam', 'first'); for (const i of ['market', 'globe']) { act.jump(i); for (let j = 0; j < 270; j++) step(1 / 30, 0); } o.wear = play.h.save.wear; o.text = document.getElementById('toast').textContent;
       // sits down for a tea, then rides on; drinks a juice from a cart
       const near = k => { const q = [...ride.stops.cells.values()].flat().find(q => q.k === k && [0, 1, 2, 3, 4, 5].some(a => { const x = q.x + Math.sin(a) * 2.6, z = q.z + Math.cos(a) * 2.6; return !G.city.roof(x, z) && G.city.clearance(x, z, 1) > .6 && (Object.assign(b, { x, z, v: 0 }), true); })); for (let i = 0; i < 15; i++) step(1 / 30, 0); return document.getElementById('stop').innerText; }; o.tea = near('tea'); act.stop(); for (let i = 0; i < 240; i++) step(1 / 30, 0); o.seat = ride.stops.seated && ride.stops.level > .5; act.stop(); o.up = !ride.stops.at && b.rider.group.visible; o.juice = near('juice'); act.stop(); for (let i = 0; i < 150; i++) step(1 / 30, 0); o.boost = ride.stops.boost > 50 && !ride.stops.at; return o; });
-    ok('a cat is found', r.near && r.stroked === 1 && r.cats === 30, JSON.stringify(r)); ok('people are about and answer the bell', r.around > 3 && r.said > 0); ok('R changes the station', r.radio === 3); ok('a car finds its way round the rider', r.passed < 24); ok('there is a football game', r.pitch); ok('places give things for the bike', r.wear.load === 'flowers' && r.wear.frame === 'taxi', r.text.slice(-40)); ok('one can stop for a tea and a juice', /tea/.test(r.tea) && r.seat && r.up && /juice/.test(r.juice) && r.boost, JSON.stringify([r.tea, r.seat, r.up, r.juice, r.boost])); await p.evaluate(() => ride.act.garage()); await p.click('[data-id=oranges]'); ok('and they can be changed', await p.evaluate(() => ride.play.h.save.wear.load) === 'oranges'); if (out) await p.screenshot({ path: out + '/garage.png' }); await p.keyboard.press('Escape'); await shot(p, 'play'); },
+    ok('a cat is found', r.near && r.stroked === 1 && r.cats === 30, JSON.stringify(r)); ok('people are about and answer the bell', r.around > 3 && r.said > 0); ok('subtitles are opt-in and clear immediately', r.clean && r.caption==='Hello'); ok('R changes the station', r.radio === 3); ok('a car finds its way round the rider', r.passed < 24); ok('there is a football game', r.pitch); ok('places give things for the bike', r.wear.load === 'flowers' && r.wear.frame === 'taxi', r.text.slice(-40)); ok('one can stop for a tea and a juice', /tea/.test(r.tea) && r.seat && r.up && /juice/.test(r.juice) && r.boost, JSON.stringify([r.tea, r.seat, r.up, r.juice, r.boost])); await p.evaluate(() => ride.act.garage()); await p.click('[data-id=oranges]'); ok('and they can be changed', await p.evaluate(() => ride.play.h.save.wear.load) === 'oranges'); if (out) await p.screenshot({ path: out + '/garage.png' }); await p.keyboard.press('Escape'); await shot(p, 'play'); },
   async screens() { const p = await page(); await p.click('[data-mode=ride]'); await p.evaluate(() => ride.act.map()); await p.click('#found [data-id=clock]'); await p.evaluate(() => __raf && __raf(0)); if (out) await p.screenshot({ path: out + '/map.png' }); await p.keyboard.press('Escape'); ok('Escape closes the map', await p.locator('#veil').count() === 0); await p.keyboard.press('Escape'); await p.click('#veil [data-l=ar]'); ok('Arabic runs right to left', await p.evaluate(() => document.getElementById('ui').dir) === 'rtl'); if (out) await p.screenshot({ path: out + '/menu-ar.png' }); },
   async find() { const p = await fast(); await p.click('[data-mode=ride]'); await p.click('#bMap'); await p.waitForFunction(() => ride.G.find.data, null, { timeout: 20000 });
     const first = async s => { await p.fill('#q', s); return p.evaluate(() => document.querySelector('#found .p')?.innerText.replace(/\n/g, ' ') || document.querySelector('#found .fine')?.innerText || ''); }, all = {}; for (const [s, want] of [['bd zerktoni', /Zerktouni/], ['شارع الزرقطوني', /Zerktouni/], ['anfa zerktouni', /Anfa × .*Zerktouni/], ['23 rue tata', /Rue de Tata/], ['33.5842, -7.6325', /This point/], ['https://www.google.com/maps/place/X/@33.59,-7.62,17z/data=!3m1!3d33.6012!4d-7.6194', /This point/], ['https://maps.app.goo.gl/abc', /Short links/], ['xqxqxq', /Nothing found/]]) { const g = await first(s); if (!want.test(g)) all[s] = g; } ok('addresses, corners and map links are found', !Object.keys(all).length, JSON.stringify(all));
@@ -1190,6 +1197,243 @@ if(only.includes('listen')) jobs.listen=async()=>{
   if(out) await writeFile(out+'/ride.pcm',Buffer.from(await p.evaluate(()=>window.pcm),'base64'));
   await p.close();
 };
+// Fixed listening route. Uses the same 20 Hz updates as the game.
+if(only.includes('corniche')) jobs.corniche=async()=>{
+  const {writeFile}=await import('node:fs/promises');
+  const p=await browser.newPage();
+  await p.goto(url+'src/audio.js');
+  const result=await p.evaluate(async()=>{
+    let seed=381;
+    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const {Audio}=await import('./audio.js');
+    const rate=48000,seconds=33,c=new OfflineAudioContext(2,rate*seconds,rate),audio=new Audio();
+    audio.build(c);
+    audio.events=Infinity;
+    const s=audio.street,l=s.locations;
+    await s.ready;
+    await l.prepare('alley');
+    const rider={x:0,z:0,yaw:0,v:0,vehicle:'bicycle',gear:1};
+    const cat={x:1.2,z:-5,s:1.03}, train={},bus={kind:'bus',dx:0,dz:1,v:9};
+    const w={dt:.05,rider,yaw:0,night:0,coast:999,calm:.24,green:0,fountain:400,
+      mosque:2000,flow:true,ground:'asphalt',cars:[],crowd:.25,hour:15,tram:{d:999,pan:0,v:0}};
+    let wall=false;
+    w.city={roof:(x,z)=>wall && x<-4?8:0};
+    const cues=[],sides=[];
+    const play=s.play.bind(s);
+    s.play=(...args)=>{
+      if(args[0]==='details')cues.push(args[1]);
+      return play(...args);
+    };
+    const tick=async i=>{
+      const t=i*.05;
+      w.medina=t<11;
+      w.v=rider.v=t<.5?0:t<2.5?2.45:t<7.5?0:t<10?(t-7.5)*2.5:t<15?6.25:t<17?(17-t)*3.125:0;
+      rider.z-=w.v*.05;
+      w.pedal=t>7.5 && t<10;
+      rider.crank=t*6;
+      rider.pressure=Math.sin(t*6)**2;
+      w.brake=t>=15 && t<17?.55:0;
+      if(t>=.4 && t<9)s.cat(cat,Math.hypot(cat.x,cat.z-rider.z),rider,w.yaw,w.city);
+      if(i===168)audio.bell();
+      if(i===204)s.brush({X:-.5,Z:rider.z,v:w.v},rider,0);
+      if(i===209)s.speak('خلعتيني!',{X:-1.3,Z:rider.z-1,f:true},-.65,.04);
+      if(t>11 && t<16) {
+        bus.x=-3;bus.z=(t-13.6)*15.25;bus.d=Math.hypot(bus.x,bus.z);
+        Object.assign(bus,{vx:0,vz:15.25,close:-15.25*bus.z/bus.d,pan:bus.x/bus.d});
+        w.cars=[bus];
+      } else w.cars=[];
+      if(i===339)audio.crash(4.5,.65,'bicycle','car',false);
+      if(i===350)s.speak('ما كاتشوفش؟',{X:1.9,Z:rider.z-1,f:false},.65,.05);
+      if(t>=17 && t<24) {
+        const v=Math.max(0,Math.min(9,9-4*(t-20)));
+        const x=t<20?(t-20)*9-6:4.125-v*v/8,z=-5,d=Math.hypot(x,z);
+        w.tram={x,z,ax:x,az:z,vx:v,vz:0,d,v,pan:x/d,front:d,frontSpeed:v,train,carriage:train};
+        if(i===374)audio.tram(x/d);
+      }
+      if(i===457)await l.prepare('surf3');
+      if(t>=24) {
+        w.coast=22;w.shore=[-22,rider.z];
+        w.yaw=Math.PI*Math.max(0,Math.min(1,(t-26)/2.5));
+        wall=t>29.5 && t<31.6;
+        if(i===506)audio.gull(-.56,.32);
+        if(i===518 || i===584 || i===620) {
+          const bed=s.beds[l.current];
+          sides.push([bed.pan.value,bed.cutoff.value]);
+        }
+      }
+      audio.mix(w);
+      await l.pending;
+    };
+    await tick(0);
+    const steps=Array.from({length:seconds*20-1},(_,i)=>c.suspend((i+1)*.05)
+      .then(async()=>{try{await tick(i+1)}finally{await c.resume()}}));
+    const buffer=await c.startRendering();
+    await Promise.all(steps);
+    const pcm=new Int16Array(buffer.length*2);
+    let peak=0;
+    for(let k=0;k<2;k++) {
+      const channel=buffer.getChannelData(k);
+      for(let i=0;i<channel.length;i++) {
+        peak=Math.max(peak,Math.abs(channel[i]));
+        pcm[2*i+k]=channel[i]*32767;
+      }
+    }
+    const raw=new Uint8Array(pcm.buffer);
+    let bytes='';
+    for(let i=0;i<raw.length;i+=32768)bytes+=String.fromCharCode(...raw.subarray(i,i+32768));
+    window.pcm=btoa(bytes);
+    return {peak,cues,sides};
+  });
+  const {peak,cues,sides}=result;
+  ok('one call, purr, sleeve, panel and tram brake',peak<1 && cues.length===5 &&
+    cues[0]<5.8 && cues[1]===5.8 && cues[2]>=11.6 && cues[2]<14.2 &&
+    cues[3]>=14.2 && cues[3]<15.94 && cues[4]===15.94,JSON.stringify(result));
+  ok('shore changes sides and loses treble behind a wall',
+    sides[0][0]<-.45 && sides[1][0]>.45 && sides[2][1]<1500);
+  if(out) await writeFile(out+'/corniche.pcm',Buffer.from(await p.evaluate(()=>window.pcm),'base64'));
+  await p.close();
+};
+// A repeatable loop around a café. Stage the movement and encounters,
+// leaving clip selection, voices, reflections and distance to the live mixer.
+for(const name of ['neighbours','impatient'])if(only.includes(name))jobs[name]=async()=>{
+  const {writeFile}=await import('node:fs/promises');
+  const p=await browser.newPage();
+  await p.goto(url+'src/audio.js');
+  const report=await p.evaluate(async impatient=>{
+    const {Audio}=await import('./audio.js'), {Encounters}=await import('./encounters.js');
+    const {replies}=await import('./replies.js');
+    const {Conversations}=await import('./conversations.js'),{localTalk}=await import('./local-talk.js');
+    let seed=312;
+    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const rate=48000,seconds=impatient?39:42,c=new OfflineAudioContext(2,rate*seconds,rate);
+    const audio=new Audio();
+    audio.build(c); audio.events=Infinity;
+    const s=audio.street,l=s.locations;
+    await s.ready;
+    if(!impatient)for(const key in replies) {
+      const buf=await s.exchange('reactions/'+key);
+      if(!buf || buf.duration>3 || !buf.getChannelData(0).some(x=>Math.abs(x)>.1))throw Error(key);
+    }
+    await l.prepare('terrace');
+    const rider={x:0,z:0,yaw:0,v:0,vehicle:'bicycle',gear:1};
+    const lady={X:-2.2,Z:-1,here:true,f:true,face:3};
+    const walker={X:1,Z:-21,here:true,f:false,face:5};
+    const table=[{X:1.55,Z:-2,f:false,here:true,sits:true},{X:3.3,Z:-.5,f:false,here:true,sits:true}];
+    const city={roof:(x,z)=>Math.abs(x)> (z<-15?9:4.7)?9:0};
+    const life={pairs:[table]},G={life,city,bike:rider,sky:{hour:16}};
+    const lines=[],heard=[],encounters=new Encounters(),chat=new Conversations();
+    const play={chat:0,h:{audio,G,set:{lang:'fr'}},bubble:(q,ar)=>lines.push(ar)};
+    const w={dt:.05,rider,city,live:true,yaw:0,night:0,coast:999,calm:.17,green:0,fountain:400,
+      mosque:1200,flow:true,ground:'asphalt',cars:[],crowd:.32,hour:16,tram:{d:999,pan:0,v:0}};
+    const car={kind:'taxi',v:9,dx:0,dz:1};
+    let size=0,image=false;
+    const exchange=async topic=>{
+      const cues=localTalk.find(([name])=>name===topic)[2],clip=await s.exchange(topic);
+      chat.scene={pair:table,people:table,topic,cues,clip,lines:[0,1],turn:0,bank:'local'};
+      play.chat=chat.next=0;
+    };
+    const offer=async(k,person)=>{
+      encounters.offer(play,{k,person});
+      await encounters.pending?.ready;
+    };
+    const tick=async i=>{
+      const t=i*.05;
+      // Ride out, brake beside a walker, turn, then approach the same table.
+      const speed=t<13?0:t<15?(t-13)*3:t<17?6:t<18?(18-t)*6:
+        t<26?0:t<28?(t-26)*3:t<29.5?6:t<31.5?(31.5-t)*3:0;
+      rider.v=w.v=speed;
+      rider.z+=(t<24?-1:1)*speed*.05;
+      w.yaw=life.listenerYaw=t<5?.45:t<13?-.83:t<20?.23:t<24?(t-20)*Math.PI/4:
+        t<36?Math.PI:t<40?Math.PI+(t-36)*Math.PI/4:0;
+      w.pedal=t>=13 && t<15.2 || t>=26 && t<28;
+      rider.pressure=Math.sin(t*7)**2;
+      w.brake=t>=17 && t<18 || t>=29.5 && t<31.5?.7:0;
+      const d=Math.hypot(2,-1-rider.z);
+      table.distance=d;
+      w.cafe=d<13?{d,x:2,z:-1-rider.z,pan:(2*Math.cos(w.yaw)+(-1-rider.z)*Math.sin(w.yaw))/d}:null;
+      w.medina=rider.z<-9;
+      w.step=t>15 && t<22 && i%10===2?{id:Math.floor(i/10)%8,x:walker.X,z:walker.Z,size:.98}:null;
+      w.cup=i===87?{id:8,x:2.1,z:-1,size:1}:null;
+      if(t>21 && t<27) {
+        const z=9*(t-24),d=Math.hypot(2.6,z);
+        Object.assign(car,{x:-2.6,z,d,vx:0,vz:9,close:-9*z/d,pan:(-2.6*Math.cos(w.yaw)+z*Math.sin(w.yaw))/d});
+        w.cars=[car];
+      } else w.cars=[];
+      if(impatient) {
+        // Same route, but the neighbour steps into the path. Pass without
+        // stopping, ride around the corner and come back to her.
+        lady.X=-2.2+1.78*Math.max(0,1-Math.abs(t-14.8)/2);
+        lady.Z=-5.4;
+        w.step=i%10===2 && t>12 && t<17?{id:Math.floor(i/10)%8,x:lady.X,z:lady.Z,size:.97}:null;
+        if(i===295) {
+          s.brush({X:lady.X,Z:lady.Z,v:speed},rider,w.yaw);
+          await offer('brush',lady);
+        }
+        if(i===636) { audio.bell();await offer('greet',lady); }
+        if(t>18 && t<24)w.cafe=null;
+      } else {
+        if(i===21)await exchange('halfMilk');
+        if([119,198,685].includes(i)) {
+          audio.bell();await offer('greet',lady);
+        }
+        if(i===351) {
+          walker.X=.43;
+          s.brush({X:walker.X,Z:walker.Z,v:3},rider,w.yaw);
+          await offer('brush',walker);
+        }
+        if(t>17.6 && t<23)walker.X-=.026;
+
+        // A café group already spoke on the way out. Detect the second
+        // visit from its actual distance, then let the live scheduler reply.
+        if(i===21)table.until=90;
+      }
+      life.pairs=d<14?[table]:[];
+      play.chat=Math.max(0,play.chat-.05);
+      const key=encounters.update(play);
+      if(key)heard.push(key);
+      if(!impatient && i>=21 && !encounters.pending) {
+        chat.update(play);
+        if(chat.scene?.request && !chat.scene.clip) {
+          const start=performance.now();
+          while(chat.scene.clip===undefined && performance.now()-start<2000)
+            await new Promise(resolve=>setTimeout(resolve,10));
+        }
+      }
+      await encounters.pending?.ready;
+      audio.mix(w);
+      await l.pending;
+      if(s.voice?.image?.ready)image=true;
+      size=Math.max(size,s.pcmBytes);
+    };
+    await tick(0);
+    const steps=Array.from({length:seconds*20-1},(_,i)=>c.suspend((i+1)*.05)
+      .then(async()=>{try{await tick(i+1)}finally{await c.resume()}}));
+    const buffer=await c.startRendering();
+    await Promise.all(steps);
+    const pcm=new Int16Array(buffer.length*2);
+    let peak=0;
+    for(let k=0;k<2;k++) {
+      const channel=buffer.getChannelData(k);
+      for(let i=0;i<channel.length;i++) {
+        peak=Math.max(peak,Math.abs(channel[i]));
+        pcm[2*i+k]=channel[i]*32767;
+      }
+    }
+    const raw=new Uint8Array(pcm.buffer);
+    let bytes='';
+    for(let i=0;i<raw.length;i+=32768)bytes+=String.fromCharCode(...raw.subarray(i,i+32768));
+    window.pcm=btoa(bytes);
+    return {peak,size,heard,lines,image};
+  },name==='impatient');
+  if(name==='impatient')ok('a brush followed by riding away changes the greeting',
+    report.heard.join()==='3-touch,3-wary',JSON.stringify(report));
+  else ok('the same neighbour remembers, a walker reacts, and two friends answer one another',
+    report.heard.join()==='3-hello,3-again,1-touch,1-ease,3-back' && report.lines.length===9,
+    JSON.stringify(report));
+  ok('speech reflects from the façades without clipping',report.image && report.peak<1 && report.size<45*1048576);
+  if(out)await writeFile(out+'/'+name+'.pcm',Buffer.from(await p.evaluate(()=>window.pcm),'base64'));
+  await p.close();
+};
 if(only.includes('soundcheck')) jobs.soundcheck=async()=>{
   const {writeFile}=await import('node:fs/promises');
   const p=await browser.newPage();
@@ -1502,7 +1746,7 @@ if(only.includes('talkCity')) jobs.talkCity=async()=>{
     const mix=await c.startRendering();
     return {valid,bytes,turns:checks.slice(2),heard:mix.getChannelData(1).some(v=>Math.abs(v)>.005)};
   });
-  ok('44 voiced lines, trilingual cues and two speakers using a streamed scene',r.valid===44 && r.turns.join()==='0,1' && r.heard && r.bytes<400000,JSON.stringify(r));
+  ok('64 voiced lines, trilingual cues and two speakers using a streamed scene',r.valid===64 && r.turns.join()==='0,1' && r.heard && r.bytes<400000,JSON.stringify(r));
   await p.close();
 };
 if(only.includes('handoff')) jobs.handoff=async()=>{

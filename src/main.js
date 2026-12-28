@@ -50,7 +50,7 @@ import { PHONE, IPAD, IPHONE, LIGHT_START, RECOVERING, THRIFT, falls, fell, mark
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, guess = (navigator.language || 'en').slice(0, 2);
-const set = store.get('casa.settings', { lang: W[guess] ? guess : 'en', cam: 'third', vehicle: 'bicycle', quality: 'auto', sound: true, flow: true, rain: false, game: false, clearView: false, hour: 16, radio: 0, look: false, haptics: calm ? 'off' : 'full' }), save = store.get('casa.ride', { reached: [] });
+const set = store.get('casa.settings', { lang: W[guess] ? guess : 'en', cam: 'third', vehicle: 'bicycle', quality: 'auto', sound: true, subtitles: false, flow: true, rain: false, game: false, clearView: false, hour: 16, radio: 0, look: false, haptics: calm ? 'off' : 'full' }), save = store.get('casa.ride', { reached: [] });
 const rides=['bicycle','motorbike','skateboard','carrossa'];
 if(!rides.includes(set.vehicle))set.vehicle='bicycle';
 if (!W[set.lang]) set.lang = 'en';
@@ -179,6 +179,10 @@ const act = {
       if(set.sound)audio.street?.travel?.(b);
     }
     set[k] = v;
+    if (k === 'subtitles' && !v) {
+      play.bubbles.length = 0;
+      ui.bubbles([]);
+    }
     if (k === 'game') {
       if (!v && run) stopJobs();
       if (v) here=null;
@@ -200,7 +204,7 @@ const act = {
       G.road.material.roughness = v ? .3 : .74;
       still = 1; shadowTick = 0;
     }
-    if (k === 'sound') { if(!v)play.conversations?.reset(); audio.start(); audio.mute(!v); } if (k === 'radio') { audio.start(); audio.tuneTo(v); ui.onair(v); } if (k === 'quality') quality(); if (k === 'cam') { snap = true; still = 1; } keep(); }, hour(h) { still = 1; hour = h; G.sky.setHour(h); lights(); },
+    if (k === 'sound') { if(!v){play.conversations?.reset();play.encounters.reset();} audio.start(); audio.mute(!v); } if (k === 'radio') { audio.start(); audio.tuneTo(v); ui.onair(v); } if (k === 'quality') quality(); if (k === 'cam') { snap = true; still = 1; } keep(); }, hour(h) { still = 1; hour = h; G.sky.setHour(h); lights(); },
   street() {
     if (run && route) {
       // Return to a clear spot behind the current projection, never skip a gate.
@@ -389,7 +393,7 @@ function putBike(x, z, yaw = 0) {
   gaze.yaw = gaze.up = gaze.hold = 0;
   gaze.arrival = false;
   const b = G.bike;
-  if (play) { play.conversations?.reset(); play.bubbles.length = 0; ui.bubbles([], G.cam, 0); }
+  if (play) { play.encounters.reset(); play.conversations?.reset(); play.bubbles.length = 0; ui.bubbles([]); }
   rung = 0;
    if (stops?.at) stops.leave(); Object.assign(b, { x, z, yaw, v: 0, steer: 0, lean: 0, throttle:0, rpm:.81, boosting:false, kick:0, kickWeight:0, holdBrake:false, effort: 0, gear: 1, shift: 0, cadence: 0, exposure: 0, breeze: 0, dive: 0, transfer: 0, brake: 0, skid: 0, slide: 0, pedal: false }); for (let i = 0; i < 12; i++) b.collide(); resetReaction(b); b.pose(); snap = true; here = null; }
 const toStart = () => putBike(-1082, -1212, Math.atan2(-104, 228));
@@ -564,7 +568,7 @@ function camera(dt, now) {
   snap = false;
 }
 
-let still = 0, hearTick = 0, under = 'asphalt'; let last = 0, slowTick = 0, name = null, coast = 999;
+let still = 0, hearTick = 0, under = 'asphalt'; let last = 0, slowTick = 0, name = null, coast = 999, shore = null;
 function frame(now) {
   if(broken)return;
   requestAnimationFrame(frame);
@@ -610,14 +614,18 @@ function step(dt, now, catchUp = false) {
   b.starting = !!run && !run.started;
   if (!open || mode === 'title') life.sees(gazeAt(), G.half || 1), life.update(dt, mode === 'title' ? { x: -900, z: -1000, yaw: 0, v: 0 } : b, coast, rung > 0, cam.position);
   if (live && (b.wet || G.spray.live)) G.spray.update(dt,b,life.cars,gazeAt(),audio);
-  if (live) { play.update(dt, true); if (!open) arrive(dt); if (life.horn) audio.horn(life.horn.pan, .1); if (life.ding) { audio.tram(life.heard?.tram.frontPan); life.ding = false; } if (life.flutter) { audio.flutter(); life.flutter = false; } } if ((hearTick -= dt) <= 0 && audio.c) { const yaw = gazeAt(), H = life.hear(b, yaw); if(life.attendant?.sound)audio.cart(life.attendant,b,yaw,live); audio.update({ rider: b, live, city: G.city, yaw, step: live && H.step, cup: live && H.cup, door: live && H.door, cafe: H.cafe, crowdPan: H.crowdPan, dt: .05 - hearTick, v: live ? b.v : 0, pedal: b.pedal && live, brake: live ? b.brake : 0, coast: mode === 'title' ? 200 : coast, calm: H.calm || 0, hour, flow: set.flow, tram: H.tram, cars: H.cars, ground: under, crowd: H.crowd, green: Math.hypot(b.x + 395, b.z - 640) < 330 ? 1 : .25, medina: b.x > -260 && b.x < 340 && b.z > -950 && b.z < -230 ? 1 : 0, night: sky.night.value, mosque: Math.hypot(b.x + 1186, b.z + 1440), fountain: Math.hypot(b.x - G.marks.fountain[0], b.z - G.marks.fountain[1]) }); hearTick = .05; }
+  if (live) { play.update(dt, true); if (!open) arrive(dt); if (life.horn) audio.horn(life.horn.pan, .1); if (life.ding) { audio.tram(life.heard?.tram.frontPan); life.ding = false; } if (life.flutter) { audio.flutter(life.flutter,gazeAt()); life.flutter = false; } } if ((hearTick -= dt) <= 0 && audio.c) { const yaw = gazeAt(), H = life.hear(b, yaw); if(life.attendant?.sound)audio.cart(life.attendant,b,yaw,live); audio.update({ rider: b, live, city: G.city, yaw, step: live && H.step, cup: live && H.cup, door: live && H.door, cafe: H.cafe, crowdPan: H.crowdPan, dt: .05 - hearTick, v: live ? b.v : 0, pedal: b.pedal && live, brake: live ? b.brake : 0, coast: mode === 'title' ? 200 : coast, shore: mode === 'title' ? null : shore, calm: H.calm || 0, hour, flow: set.flow, tram: H.tram, cars: H.cars, ground: under, crowd: H.crowd, green: Math.hypot(b.x + 395, b.z - 640) < 330 ? 1 : .25, medina: b.x > -260 && b.x < 340 && b.z > -950 && b.z < -230 ? 1 : 0, night: sky.night.value, mosque: Math.hypot(b.x + 1186, b.z + 1440), fountain: Math.hypot(b.x - G.marks.fountain[0], b.z - G.marks.fountain[1]) }); hearTick = .05; }
   if (catchUp) {
     slowTick -= dt;
     sky.time.value += dt;
     return;
   }
   if (open && mode !== 'title' && !still) return;
-  if ((slowTick -= dt) <= 0) { slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const q = G.city.nearestStreet(b.x, b.z, e => e.kind <= 6, 30); const u0 = under; under = !q || q.d > q.edge.w / 2 + (q.edge.side || 0) + .4 ? (Math.hypot(b.x + 1150, b.z + 1300) < 260 || Math.hypot(b.x - 95, b.z - 385) < 90 ? 'paving' : 'dirt') : q.d > q.edge.w / 2 || q.edge.kind === 6 ? 'paving' : q.edge.kind === 5 || q.edge.w < 4.6 ? 'setts' : 'asphalt'; if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; G.coast.near(b.x, b.z, 400, p => { coast = Math.min(coast, Math.hypot(p[0] - b.x, p[1] - b.z)); }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
+  if ((slowTick -= dt) <= 0) { slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const q = G.city.nearestStreet(b.x, b.z, e => e.kind <= 6, 30); const u0 = under; under = !q || q.d > q.edge.w / 2 + (q.edge.side || 0) + .4 ? (Math.hypot(b.x + 1150, b.z + 1300) < 260 || Math.hypot(b.x - 95, b.z - 385) < 90 ? 'paving' : 'dirt') : q.d > q.edge.w / 2 || q.edge.kind === 6 ? 'paving' : q.edge.kind === 5 || q.edge.w < 4.6 ? 'setts' : 'asphalt'; if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; shore = null;
+    G.coast.near(b.x, b.z, 400, p => {
+      const d = Math.hypot(p[0] - b.x, p[1] - b.z);
+      if (d < coast) { coast = d; shore = p; }
+    }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
   G.ground.focus(b.x,b.z);
   camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
     beamBlockers(b,life.cast);

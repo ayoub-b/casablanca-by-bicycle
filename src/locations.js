@@ -3,7 +3,7 @@ import { obstructed } from './spatial.js';
 // Stereo location recordings are the largest decoded assets. Keep a playing
 // track and one neighbour. A third location waits for the old tail to end.
 const clamp = x => Math.max(0, Math.min(1, x));
-const counts={avenue:5,market:5,alley:5,terrace:3,balcony:5,surf:2};
+const counts={avenue:5,market:5,alley:5,terrace:3,balcony:5,surf:3};
 const group=key=>key?.replace(/\d+$/, '');
 
 // Shuffle a complete set before starting over. Exclude the last take at
@@ -53,7 +53,7 @@ export class Locations {
     const distance=v?.distance ?? 0;
     const near=v && t<v.until && !v.blocked ? clamp((10-distance)/5) : 0;
     if(this.lastFocus!==near) {
-      this.presence.gain.setTargetAtTime(-3.4*near,t,near>this.lastFocus ? .065 : .30);
+      this.presence.gain.setTargetAtTime((v?.reaction?-4.6:-3.4)*near,t,near>this.lastFocus ? .065 : .30);
       this.lastFocus=near;
     }
     return near;
@@ -192,9 +192,33 @@ export class Locations {
           break;
         case 'terrace':
           gain=.29+.13*clamp(1-(w.cafe?.d??18)/16);
-          pan=(w.cafe?.pan||0)*.32;
+          pan=(w.cafe?.pan||0)*.48;
+          if(w.cafe && w.rider) {
+            const {x,z,d}=w.cafe;
+            const yaw=w.yaw??0;
+            const rear=clamp((z*Math.cos(yaw)-x*Math.sin(yaw))/Math.max(1,d));
+            hz=14500/(1+.065*d+1.4*rear);
+            gain*=1-.16*rear;
+          }
           break;
-        case 'surf': gain=.42*sea; break;
+        case 'surf': {
+          gain=.42*sea;
+          if(w.shore && w.rider) {
+            const x=w.shore[0]-w.rider.x, z=w.shore[1]-w.rider.z;
+            const yaw=w.yaw??0, d=Math.max(4,Math.hypot(x,z));
+            // An extended shoreline still reaches both ears. Turning away
+            // mainly takes the high spray off the top of the breakers.
+            pan=.58*(x*Math.cos(yaw)+z*Math.sin(yaw))/d;
+            const rear=clamp((z*Math.cos(yaw)-x*Math.sin(yaw))/d);
+            if(t>=(this.shoreProbe||0)) {
+              this.shoreProbe=t+.32;
+              this.sheltered=obstructed(w.city,w.rider,x,z);
+            }
+            gain*=this.sheltered?.34:1;
+            hz=this.sheltered?950:14500/(1+rear*1.35+d*.009);
+          }
+          break;
+        }
         case 'alley': gain=.23+.08*(w.crowd||0); break;
         case 'balcony': gain=.235*(1-.5*calm); hz=9400; break;
         case 'avenue':
@@ -203,7 +227,7 @@ export class Locations {
           break;
       }
       // Make space for a face-to-face exchange, leave the distant chatter.
-      const speech=1-.27*focus;
+      const speech=1-(s.voice?.reaction?.39:.30)*focus;
       const level=gain*speech*(w.rider?.wet?.68:1);
       bed.gain.setTargetAtTime(level,t,.33);
       if(name==='market3' && w.rider && s.buffers.vendor) this.countAtStall(bed,w,t,level);

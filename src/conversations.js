@@ -66,6 +66,17 @@ export class Conversations {
   }
 
   update(play) {
+    // A table remembers a rider who leaves earshot and comes back.
+    const {audio,G}=play.h;
+    const t=audio.street?.c.currentTime;
+    if(audio.on && Number.isFinite(t))for(const pair of G.life.pairs) {
+      if(pair.distance>9)continue;
+      const gap=t-pair.lastVisit;
+      if(gap>12 && gap<900 && pair.sawBicycle && G.bike.vehicle==='bicycle')
+        pair[0].returnedAt=t;
+      pair.lastVisit=t;
+      pair.sawBicycle=G.bike.vehicle==='bicycle';
+    }
     this.advance(play);
     this.other.advance(play);
   }
@@ -110,14 +121,19 @@ export class Conversations {
       const tram = life.heard?.tram.d < 75;
       const cinema = Math.hypot(bike.x - 509, bike.z - 69) < 52;
       const sea = play.h.coast?.() < 105;
-      const context={market,tram,sea,hour:sky.hour,delivery:life.mopeds?.some(m=>
+      const context={market,tram,sea,hour:sky.hour,now,bike,pass:sound.lastPass,train:life.heard?.tram,delivery:life.mopeds?.some(m=>
         m.delivery && !m.off && Math.hypot(m.X-bike.x,m.Z-bike.z)<25)};
       let best = Infinity;
       for (const pair of life.pairs) {
         // Don't consume an arrival scene during the initial greeting cooldown.
         if(this.behind && (pair[0].stall || pair[0].cinema)) continue;
         if (this.behind ? pair.distance<6 || pair.distance>20 : pair.distance>14) continue;
-        if (pair.until > now || pair.some(q => !q.here || q.wave || q.hop)) continue;
+        // A return or close call can interrupt the table's usual rest,
+        // never the cooldown of a line already heard.
+        const resting=pair.until>now;
+        if(resting && (this.behind || pair.store || pair[0].sale ||
+          !(now-pair[0].returnedAt<16 || now-pair[0].startledAt<9)))continue;
+        if (pair.some(q => !q.here || q.wave || q.hop || q.mouth)) continue;
         if(pair[0].sale) {
           const score=pair.distance-23;
           if(!this.behind && market && score<best && pair[0].sale.at===Infinity &&
@@ -146,6 +162,7 @@ export class Conversations {
         if(sound.exchange && !pair[0].cinema && !pair[0].stall) {
           const cast=pair[0].f===pair[1].f ? pair[0].f?'ff':'mm' : 'fm';
           for(const [topic,roles,cues] of localTalk) {
+            if(resting && topic!=='regular' && topic!=='nearMiss')continue;
             if(cast!==roles || this.recent.get(topic)>now || topic===pair.last) continue;
             const bonus=relevance(topic,pair[0],context);
             if(bonus==null) continue;
@@ -156,6 +173,7 @@ export class Conversations {
             this.scene={pair,people,topic,cues,lines:[0,1],turn:0,bank:'local'};
           }
         }
+        if(resting)continue;
         for (const [topic, cast, lines,bank] of scripts) {
           if(bank && !sound.buffers[bank]) continue;
           if(topic==='yassine' && (pair[0].sits || pair[0].terrace || pair[0].cinema)) continue;
@@ -215,6 +233,10 @@ export class Conversations {
     const yaw = life.listenerYaw ?? bike.yaw;
     this.scene.previous=person;
     sound.utter(order ? 'shops' : fish ? 'stall' : bank || 'neighbours', start, duration, person, (x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(3,d), d/24, this.behind, this.scene.clip);
+    // Reserve briefly while loading, then remember only exchanges heard.
+    // Keep transactions available for their matching shop animations.
+    if(!turn && !order && !['oranges','taxi'].includes(this.scene.topic))
+      this.recent.set(this.scene.topic,now+1200);
     if(this.scene.topic==='oranges' && turn===2)
       person.sale.at=life.time.value+duration*.71;
     if(!this.behind)this.scene.reservedUntil=sound.nextVoice;

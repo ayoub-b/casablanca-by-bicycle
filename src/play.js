@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Shape, Scatter, paint, place } from './kit.js';
 import { seeded } from './city.js';
 import { startReaction } from './feedback.js';
+import { Encounters } from './encounters.js';
 import { Conversations } from './conversations.js';
 import { line, CATS } from './talk.js';
 
@@ -13,6 +14,7 @@ export const GOODS = {
   load: [['oranges', ''], ['bread', 'clock'], ['flowers', 'market'], ['radio', 'square']], bell: [['classic', ''], ['double', 'port'], ['horn', 'marina']] };
 
 export class Play {
+  encounters=new Encounters();
   /** h: what the game lends: G, save, set, ui, audio, reached, T(), keep() */
   constructor(h) { this.h = h; this.stam = 1; this.chat = 4; this.near = 0; this.bubbles = []; this.spill = []; this.mem = { recent: [] }; const s = h.save; s.cats ||= []; s.wear = { frame: 'blue', load: 'oranges', bell: 'classic', ...s.wear }; for (const k in GOODS) if (!GOODS[k].some(q => q[0] === s.wear[k] && this.has(q[1]))) s.wear[k] = GOODS[k][0][0]; }
   get gear() {
@@ -50,9 +52,24 @@ export class Play {
         audio.crash(e.v,e.pan,b.vehicle,e.kind,e.glancing);
         this.h.feedback.pulse('crash',h.power,h.side);
         this.knock(e.v);
-        if(this.chat<2 && e.v>3 && !e.glancing) this.say('crash',e);
+        if(!h.fall && this.chat<2 && e.v>3 && !e.glancing && e.kind!=='tram') this.say('crash',e);
       }
-      else if (e.k === 'scare' && this.chat < 3.4) this.say('scare', e); else if (e.k === 'greet') this.say(e.say || 'greet', e); else if (e.k === 'wait' && this.chat < 0) this.say('driver', e); else if (e.k === 'kick') audio.kick(e.pan, e.far); }
+      else if (e.k === 'brush') {
+        audio.street?.brush(e,b,life.listenerYaw ?? b.yaw);
+        if (!this.encounters.offer(this,e) && this.chat < 3.4 && !e.person.talking) this.say('scare',e);
+      }
+      else if (e.k === 'yield') this.encounters.offer(this,e);
+      else if (e.k === 'scare') {
+        if (!this.encounters.offer(this,e) && this.chat<3.4) this.say('scare',e);
+      } else if (e.k === 'greet') {
+        if (e.say || !this.encounters.offer(this,e)) this.say(e.say || 'greet',e);
+      } else if (e.k === 'wait' && this.chat < 0) this.say('driver', e); else if (e.k === 'kick') audio.kick(e.pan, e.far); }
+    if(life.witness && life.witness.fall===b.impact?.fall && b.impact.age>.32 && !life.witness.fall.asked) {
+      life.witness.fall.asked=true;
+      this.encounters.offer(this,{k:'fall',person:life.witness.person});
+      life.witness=null;
+    }
+    this.encounters.update(this);
     if (b.hit > 2.5) {
       // A traffic impact can push the rider onto a kerb in the same frame.
       // Keep that as one hit instead of playing two crashes and penalties.
@@ -64,18 +81,17 @@ export class Play {
     } else if (b.scrape > .5) audio.scrape(b.scrape); else if (b.skid > .3) audio.skid(Math.min(1, b.v / 8)); b.hit = b.scrape = 0;
     // cats
     let close = this.cats[0], cd = 1e9; for (const c of this.cats) { if (this.h.set.game && save.cats.includes(c.i)) continue; const d = Math.hypot(c.x - b.x, c.z - b.z); if (d < cd) { cd = d; close = c; } } this.cat = cd < (this.stops?.crumbs > 0 ? 420 : 150) && (!this.h.set.game || !save.cats.includes(close.i)) ? close : null; if (this.tip && save.cats.includes(this.tip.i)) this.tip = null;
-    if (this.cat && cd < 38 && (this.mew = (this.mew || 0) - dt) < 0) { this.mew = 3.4 + Math.random() * 3; const x = close.x - b.x, z = close.z - b.z; audio.meow((x * Math.cos(b.yaw) + z * Math.sin(b.yaw)) / Math.max(3, cd), cd / 60); }
-    if (!this.h.set.game) {
-      if (cd<3 && this.purring!==close) { this.purring=close; audio.purr(); }
-      if (cd>6) this.purring=null;
-    } else if (this.cat && live && cd < 4.2) { save.cats.push(close.i); audio.purr(); this.h.feedback.pulse('reward'); this.h.keep(); const all = save.cats.length === this.cats.length, n = close.name[L === 'ar' ? 1 : 0]; this.bubble({ x: close.x, z: close.z, y: .75 }, '♥', '', 2.4); if (all) { audio.fanfare(); ui.toast(T.allCats, `${n}. ${T.gift} ${this.gift('cats')}`, 7000); } else ui.toast(n, `${T.cat} ${save.cats.length}/${this.cats.length}`, 2600); }
-    if (live && !this.stops?.at) (this.conversations ??= new Conversations()).update(this);
-    if (!this.conversations?.scene && this.chat < -9 && live && !this.stops?.at) { const q = life.someone(b); if (q) { if (this.h.set.game && !q.sits && Math.random() < .28 && this.hint(q)) return; this.say(q.vendor || (q.sits ? 'cafe' : 'greet'), q); } else this.chat = 0; }
-    this.oranges(dt); for (const q of this.bubbles) q.t -= dt; this.bubbles = this.bubbles.filter(q => q.t > 0); ui.bubbles(this.bubbles, G.cam, dt);
+    const found = this.h.set.game && this.cat && live && cd < 4.2;
+    if (live && this.cat && cd < 38) audio.street?.cat(close,cd,b,life.listenerYaw ?? b.yaw,G.city,found);
+    if (found) { save.cats.push(close.i); this.h.feedback.pulse('reward'); this.h.keep(); const all = save.cats.length === this.cats.length, n = close.name[L === 'ar' ? 1 : 0]; if (all) { audio.fanfare(); ui.toast(T.allCats, `${n}. ${T.gift} ${this.gift('cats')}`, 7000); } else ui.toast(n, `${T.cat} ${save.cats.length}/${this.cats.length}`, 2600); }
+    if (live && !this.stops?.at && !this.encounters.pending) (this.conversations ??= new Conversations()).update(this);
+    if (!this.conversations?.scene && this.chat < -9 && live && !this.stops?.at) { const q = life.someone(b); if (q) { if (this.h.set.game && !q.sits && Math.random() < .28 && this.hint(q)) return; if(!q.encounter) this.say(q.vendor || (q.sits ? 'cafe' : 'greet'), q);
+      else this.chat=0; } else this.chat = 0; }
+    this.oranges(dt); for (const q of this.bubbles) q.t -= dt; this.bubbles = this.bubbles.filter(q => q.t > 0); ui.bubbles(this.bubbles);
   }
-  /** at: a person of the crowd (followed while the bubble shows) or a point. */
+  /** at: a person of the crowd or a point. */
   say(kind, at) {
-    const audio = this.h.audio, takes = audio.on && audio.street?.takes(at);
+    const audio = this.h.audio, takes = audio.on && audio.street?.takes(at?.person || at);
     this.tell(line(kind, this.moment(), this.mem, takes), at);
   }
   /** Where and when we are, for lines that only make sense there. */
@@ -83,7 +99,7 @@ export class Play {
   tell(w, at) { const { G, audio } = this.h, L = this.h.set.lang; this.chat = 4.5; const b = G.bike, p = at?.person || at || { x: b.x + Math.sin(b.yaw) * 5, z: b.z - Math.cos(b.yaw) * 5 }, X = (p.X ?? p.x) - b.x, Z = (p.Z ?? p.z) - b.z, d = Math.hypot(X, Z); this.bubble(p, L === 'ar' ? w.ar : w.say, L === 'ar' ? '' : w[L], 3.4); audio.street?.speak(w.ar, p, (X * Math.cos(b.yaw) + Z * Math.sin(b.yaw)) / Math.max(3, d), Math.min(.8, d / 35)); }
   /** Somebody has seen a cat: it goes on the small map. */
   hint(at) { const { G, save } = this.h, b = G.bike; let best = null, D = 420; for (const c of this.cats) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (d > 90 && d < D && !save.cats.includes(c.i)) { D = d; best = c; } } if (!best || best === this.tip) return false; const s = G.city.nearestStreet(best.x, best.z, e => G.city.names[e.name][0], 60); if (!s) return false; const [f, a] = G.city.names[s.edge.name]; this.tip = best; this.tell({ say: `Kayn mech 7da ${f}!`, ar: `كاين مش حدا ${a || f}!`, en: `There’s a cat near ${f}!`, fr: `Il y a un chat vers ${f} !` }, at); return true; }
-  bubble(p, a, b, t) { this.bubbles = this.bubbles.filter(q => q.p !== p).slice(-2); this.bubbles.push({ p, a, b, t, id: this.id = (this.id || 0) + 1 }); }
+  bubble(p, a, b, t) { if (this.h.set.subtitles) this.bubbles = [{ a, b, t, id: this.id = (this.id || 0) + 1 }]; }
   /** A hard knock sends oranges rolling. */
   knock(v) {
     if(v>=3) this.h.impact();

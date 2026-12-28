@@ -22,9 +22,13 @@ const NONE = { recent: [] };
 export function line(kind, c, mem = NONE, takes) {
   const ok = q => (!q.h || c.hour > q.h[0] && c.hour < q.h[1]) && (!q.at || c.at.includes(q.at)) && (!q.load || q.load === c.load) && (!q.frame || q.frame === c.frame), all = SAY[kind].filter(ok); let l = all.filter(q => !mem.recent.includes(q)); if (!l.length) l = all;
   // Prefer voiced lines while retaining location, time and bike-specific remarks.
-  if (takes?.length && Math.random() < .8) {
+  if (takes?.length) {
     const candidates = l.filter(q => takes.some(v => v[1] === q.ar));
     if (candidates.length) l = candidates;
+    else {
+      const voiced = all.filter(q => takes.some(v => v[1] === q.ar));
+      if (voiced.length) l = voiced;
+    }
   }
   const w = l.map(q => q.at || q.load || q.frame ? 3 : q.h ? 2 : 1); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = 0; while ((r -= w[k]) > 0 && k < l.length - 1) k++; mem.recent.push(l[k]); if (mem.recent.length > 14) mem.recent.shift(); return l[k];
 }

@@ -201,7 +201,7 @@ assert.equal(friendsScene.scene,null);
 console.log('Friends overlap a reply and drop the last line when the rider leaves');
 
 import {refill} from '../src/locations.js';
-for(const [zone,n] of Object.entries({balcony:5,avenue:5,market:5,alley:5,surf:2,terrace:3})) {
+for(const [zone,n] of Object.entries({balcony:5,avenue:5,market:5,alley:5,surf:3,terrace:3})) {
   let prev;
   for(let i=0;i<40;i++) {
     const order=refill(zone,prev);

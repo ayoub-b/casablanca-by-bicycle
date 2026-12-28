@@ -1,5 +1,15 @@
 // One independent, two-person Darija exchange per file. Times are in seconds.
 export const localTalk=[
+  ["nearMiss", "mm", [[0, 2.33, "شْتي هادا؟ كان غادي يطيّحني!", "See that? He nearly knocked me down!", "T’as vu ? Il a failli me renverser !", -0.08], [2.33, 2.32, "شفتو، شفتو، الله يستر!", "I saw it! That was close!", "J’ai vu, j’ai vu. Dieu nous préserve !"]]],
+  ["pedals", "mm", [[0, 1.38, "شفتي البيكالة ديالو؟", "See his bike?", "T’as vu son vélo ?", -0.08], [1.38, 2.19, "آه، زوينة، عجباتني.", "Yeah, I like it.", "Ouais, il me plaît bien."]]],
+  ["regular", "mm", [[0, 1.65, "ها هو رجع مول البيكالة.", "The guy on the bike is back.", "Le voilà revenu, le gars au vélo.", -0.08], [1.65, 2.24, "وا غير خلّيه يدوز آ صاحبي!", "Just let him through, mate!", "Laisse-le passer, l’ami !"]]],
+  ["downpour", "mm", [[0, 2.23, "وا هاد الشتا، فين غادي فيها؟", "Where’s he going in this rain?", "Où il va sous cette pluie ?", -0.08], [2.23, 2.14, "حتى أنا، والله ما عرفت.", "Honestly, no idea.", "Franchement, aucune idée."]]],
+  ["repeat", "mm", [[0, 2.26, "آش قلتي ليا؟ ما سمعتكش.", "What did you say? I couldn’t hear.", "T’as dit quoi ? J’ai rien entendu.", -0.08], [2.26, 2.27, "والو، قلت ليك راه تعطّلنا.", "Just that we’re running late.", "Rien, je disais qu’on est en retard."]]],
+  ["lastTram", "mm", [[0, 2.13, "آجي، واش داز الطرام؟", "Has the tram gone?", "Dis, le tram est passé ?", -0.08], [2.13, 2.25, "إيه، عاد داز، ها هو تَمّا.", "Just now, look over there!", "Oui, juste là, regarde !"]]],
+  ["extraTime", "mm", [[0, 1.2, "واش سالا الماتش؟", "Is the match over?", "Le match est fini ?", -0.08], [1.2, 2.38, "باقي، بقاو شي خمس دقايق.", "Five minutes left.", "Encore cinq minutes."]]],
+  ["corniche", "mm", [[0, 2.09, "آجي، نمشيو لكورنيش؟", "Fancy a trip to the Corniche?", "On va à la Corniche ?", -0.08], [2.09, 2.17, "دابا؟ عين الدياب عامرة!", "Now? Aïn Diab is packed!", "Maintenant ? Aïn Diab est bondé !"]]],
+  ["halfMilk", "mm", [[0, 1.27, "آش غادي تشرب؟", "What are you having?", "Tu bois quoi ?", -0.08], [1.27, 2.25, "دير ليا نص نص، بلا سكّر.", "A coffee with milk, no sugar.", "Un noss noss sans sucre."]]],
+  ["cornerCab", "mm", [[0, 1.67, "فين غادي نلقاو طاكسي دابا؟", "Where can we find a taxi now?", "Où on va trouver un taxi ?", -0.08], [1.67, 2.37, "سير معايا لراس الدرب.", "Come to the corner with me.", "Viens, au coin de la rue."]]],
   ["where", "ff", [[0.0, 1.18, "فين غبرتي آ ختي؟", "Where have you been hiding?", "T’étais passée où ?"], [1.18, 2.1, "آش غندير، الخدمة بزاف!", "Work’s been keeping me busy!", "Tu sais, avec tout ce boulot !"]]],
   ["supper", "ff", [[0.0, 2.2, "واش وجدتي شي حاجة للعشا؟", "Got anything ready for dinner?", "T’as préparé quelque chose pour ce soir ?"], [2.2, 2.38, "باقي، عاد غنمشي نتسخّر.", "Not yet, I’m just off to the shops.", "Pas encore, je vais faire les courses."]]],
   ["basket", "ff", [[0.0, 2.11, "هزّي معايا هاد القفّة عافاك.", "Give me a hand with this basket?", "Tu m’aides avec ce panier ?"], [2.11, 2.29, "عطيني، عطيني هاديك الثقيلة.", "Here, give me the heavy one.", "Donne, je prends le plus lourd."]]],
@@ -26,9 +36,20 @@ export const localTalk=[
 
 // A vendor, a friend at a table and a stranger at a stop should have
 // different things on their minds. Return a bonus, or null if out of place.
-export function relevance(topic,person,{market,tram,sea,hour,delivery}) {
+export function relevance(topic,person,{market,tram,sea,hour,delivery,now,bike,pass,train}) {
   const cafe=person.sits || person.terrace;
   switch(topic) {
+    case 'nearMiss': return now-person.startledAt<9?14:null;
+    case 'regular': return now-person.returnedAt<16 && bike.vehicle==='bicycle'?12:null;
+    case 'pedals': return cafe && bike.vehicle==='bicycle' && Math.abs(bike.v)<3?3:null;
+    case 'downpour': return bike.wet?6:null;
+    case 'repeat': return pass && now>pass && now-pass<3?7:null;
+    case 'lastTram': return tram && train?.front>9 && train.front<45 &&
+      train.x*train.vx+train.z*train.vz>0?8:null;
+    case 'extraTime': return cafe && hour>=17?2:null;
+    case 'corniche': return !sea && !bike.wet && hour>12 && hour<20?2:null;
+    case 'halfMilk': return cafe?3:null;
+    case 'cornerCab': return !cafe && !market?2:null;
     case 'coffee': case 'hot': return cafe?2:null;
     case 'basket': case 'melon': case 'half': return market?4:null;
     case 'stop': return tram && !cafe?2:null;
