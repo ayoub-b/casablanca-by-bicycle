@@ -1,3 +1,5 @@
+import {indexAvenues} from './avenues.js';
+import {axisHeight} from './axis-height.js';
 import { mapNations } from './nations-map.js';
 import { mapHabous } from './habous-map.js';
 import { mapMaarif } from './maarif-map.js';
@@ -168,6 +170,9 @@ export class City {
     for (const p of this.ground.sea || []) for (const r of p) this.addSolidRing(r);
     for (const w of this.walls) for (let i = 2; i < w.pts.length; i += 2) this.addSolid(w.pts[i - 2], w.pts[i - 1], w.pts[i], w.pts[i + 1], .15);
     for (const e of this.edges) for (let i = 2; i < e.pts.length; i += 2) this.streets.addSegment(e.pts[i - 2], e.pts[i - 1], e.pts[i], e.pts[i + 1], [e, i], 0);
+    this.avenues=indexAvenues(this,Grid);
+    for(let i=0;i<this.buildings.length;i++)
+      this.buildings[i].h=axisHeight(this.buildings[i],i);
     this.findMainland();
   }
   addSolid(x1, z1, x2, z2, r = 0) { this.solid.addSegment(x1, z1, x2, z2, r); }
@@ -207,6 +212,24 @@ export class City {
   railed(x, z, r) { let hit = false; this.lines.near(x, z, r, q => { hit ||= apart(x, z, q[0], q[1], q[2], q[3]) < r; }); return hit; }
   /** Distance to the nearest wall, up to r. */
   clearance(x, z, r) { let d = r; this.solid.near(x, z, r, s => { d = Math.min(d, apart(x, z, s[0], s[1], s[2], s[3]) - s[4]); }); return d; }
+  axisAt(x,z,radius=32) {
+    const grid=this.avenues;
+    let best=radius*radius,result=null;
+    const x1=Math.floor((x+radius)/grid.size),z1=Math.floor((z+radius)/grid.size);
+    for(let i=Math.floor((x-radius)/grid.size);i<=x1;i++){
+      for(let j=Math.floor((z-radius)/grid.size);j<=z1;j++){
+        const entries=grid.cells.get(grid.key(i,j));
+        if(!entries)continue;
+        for(const e of entries){
+          const a=x-e.x,b=z-e.z;
+          const t=Math.max(0,Math.min(1,(a*e.dx+b*e.dz)*e.inv));
+          const d=(a-e.dx*t)**2+(b-e.dz*t)**2;
+          if(d<best){best=d;result=e.profile;}
+        }
+      }
+    }
+    return result;
+  }
   nearestStreet(x, z, ok = () => true, max = 400) {
     for (let r = 30; r <= max; r *= 2) {
       let bd = Infinity, be = null, bi = 0;

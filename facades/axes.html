@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casablanca à vélo · Vingt grands axes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:0 4vw 50px;max-width:1450px;background:#f8f6f0;color:#102e38;font:16px/1.5 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{padding:18px 0;border-bottom:1px solid #ccc9bd;font-size:14px}
+a{color:#135969;text-underline-offset:4px}
+strong,.tag{font:bold 12px/1.5 system-ui;letter-spacing:.14em;text-transform:uppercase}
+.tag{color:#984120;margin-top:30px}
+h1{font:normal clamp(32px,4.2vw,68px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:10px 0 20px}
+nav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px auto;margin-bottom:24px}
+select,a.arrow,#go{height:46px;padding:0 14px;border:1px solid #bcbfb4;border-radius:6px;background:#fff;color:inherit;font:inherit;min-width:0}
+a.arrow,#go{display:grid;place-items:center;text-decoration:none}
+a.arrow{font-size:21px;padding:0}
+#go{background:#a63e1d;color:white;font-weight:650;border:none;padding:0 22px}
+a.arrow:hover,#go:hover{background:#113844;color:white}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+figure{margin:0}
+figcaption{display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;font-weight:650}
+.frame{display:block;position:relative;overflow:hidden;aspect-ratio:1;background:#e6e3d9;border-radius:5px}
+img{display:block;width:100%;height:auto}
+#now{transform:translateY(-50%)}
+#note{max-width:66ch;font:23px/1.4 Georgia,serif;margin:22px 0 12px}
+#meta,details,footer{font-size:14px;color:#3d5458}
+#meta{margin-bottom:20px}
+details{border-block:1px solid #ccc9bd;padding:17px 0}
+summary{cursor:pointer;font-weight:bold}
+details p{max-width:86ch}
+@media(max-width:820px){
+nav{grid-template-columns:42px minmax(0,1fr) 42px;gap:6px}
+#go{grid-column:1/-1}
+main{grid-template-columns:1fr 1fr;gap:14px 8px}
+figure:last-child{grid-row:1;grid-column:1/-1}
+figcaption{font-size:12px;flex-wrap:wrap}
+#note{font-size:20px}.tag{margin-top:19px}
+}
+</style>
+<header><strong>Casablanca à vélo</strong><a href="visite.html">Carnet des façades →</a></header>
+<div class="tag">Vingt grands axes &nbsp; / &nbsp; <span id="counter"></span></div>
+<h1 id="title" aria-live="polite"></h1>
+<nav aria-label="Choisir un axe">
+<a id="prev" class="arrow" aria-label="Axe précédent">←</a>
+<select id="pick" aria-label="Boulevard ou avenue"></select>
+<a id="next" class="arrow" aria-label="Axe suivant">→</a>
+<a id="go">Partir à vélo ici →</a>
+</nav>
+<main>
+<figure><figcaption><a id="photo">Carte.ma →</a><span id="date"></span></figcaption>
+<a class="frame" id="source"><img referrerpolicy="no-referrer" id="ref" alt="Photo indisponible · Ouvrir la source Carte.ma"></a></figure>
+<figure><figcaption>Jeu · Avant</figcaption><div class="frame"><img id="old" alt="Ancien rendu du jeu"></div></figure>
+<figure><figcaption>Jeu · Maintenant <a id="both">Avant et après →</a></figcaption><div class="frame"><img id="now" alt="Nouveau rendu du jeu"></div></figure>
+</main>
+<p id="note"></p>
+<div id="meta" class="row"><span id="offset"></span><a id="second">Deuxième vue Carte.ma →</a><a id="osm"></a></div>
+<details><summary>Comment lire ces comparaisons</summary>
+<p>Les deux captures du jeu partagent position, orientation, focale et heure. Elles proviennent du rendu léger en 416 × 416 pixels. La circulation et la végétation peuvent varier entre versions. La caméra de comparaison se trouve à 2,38 m du sol. En roulant, le point de vue dépend du mode choisi.</p>
+<p>Les photographies de 2014 sont chargées depuis Carte.ma. Leurs positions GPS sont projetées sur une voie praticable dans le jeu. Le décalage affiché est une estimation dans le plan du jeu. Les perspectives peuvent différer, surtout aux carrefours.</p>
+<p>Chaque lien © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap et ses contributeurs</a> renvoie à un tronçon témoin. L’année correspond à une modification de la carte. Elle ne date ni les bâtiments ni les travaux. Les matériaux, hauteurs et plantations sont des interprétations. Les enseignes génériques ne constituent pas un inventaire des commerces actuels.</p>
+<p>Pour situer les lignes de transport, consulter le <a href="https://www.casatramway.ma/se-deplacer/carte-reseau">plan du réseau Casatramway</a>. Sur les FAR, voir aussi les <a href="https://www.royalmansour.com/casablanca/">photographies du Royal Mansour Casablanca</a>.</p>
+</details>
+<footer><a href="../">Retour au jeu</a><a href="atelier.html">Les 240 premières façades</a></footer>
+<script>
+const axes=[
+  [
+    "mohammed-v",
+    "Boulevard Mohammed V",
+    "3001978",
+    "3001997",
+    "2014-08-31",
+    20.2,
+    36852993,
+    "2026",
+    "Galerie à colonnes, soubassements foncés et vitrines en retrait du tram. Le départ est décalé sur la chaussée accessible au vélo."
+  ],
+  [
+    "far",
+    "Avenue des Forces Armées Royales",
+    "1000711",
+    "1000707",
+    "2014-08-30",
+    0.0,
+    203831004,
+    "2025",
+    "Observer la hauteur des barres de bureaux, les baies en bandeaux et les plantations basses entre les deux chaussées."
+  ],
+  [
+    "anfa",
+    "Boulevard d'Anfa",
+    "1000838",
+    "1000847",
+    "2014-08-30",
+    4.6,
+    407176690,
+    "2025",
+    "Les façades alternent loggias et bureaux vitrés. Le carrefour du jeu reste plus ouvert que celui de la prise de vue."
+  ],
+  [
+    "zerktouni",
+    "Boulevard Mohamed Zerktouni",
+    "1001091",
+    "1000991",
+    "2014-08-30",
+    0.0,
+    97667277,
+    "2025",
+    "Le garde-corps bleu longe une partie de l’approche de la trémie. La chaussée reste au niveau du sol dans le jeu."
+  ],
+  [
+    "abdelmoumen",
+    "Boulevard Abdelmoumen",
+    "002031",
+    "1002608",
+    "2014-08-30",
+    0.9,
+    110470498,
+    "2025",
+    "Les petits palmiers et les haies du terre-plein dégagent la perspective. Le gabarit des bureaux varie le long du boulevard."
+  ],
+  [
+    "hassan-ii",
+    "Avenue Hassan II",
+    "002146",
+    "1002678",
+    "2014-08-30",
+    1.8,
+    248378000,
+    "2026",
+    "Des façades claires et des travées verticales longent la plateforme du tram. La position des voies diffère de la photo."
+  ],
+  [
+    "roudani",
+    "Boulevard Brahim Roudani",
+    "1000263",
+    "1000312",
+    "2014-08-30",
+    2.3,
+    8013558,
+    "2025",
+    "Regarder l’angle vitré et les stores des étages. Le bâti autour de la percée routière reste simplifié."
+  ],
+  [
+    "moulay-youssef",
+    "Boulevard Moulay Youssef",
+    "002193",
+    "002253",
+    "2014-08-30",
+    0.2,
+    9554725,
+    "2025",
+    "Les grands palmiers élancés doublent la ligne des palmes plus basses sur le trottoir."
+  ],
+  [
+    "mohammed-vi",
+    "Boulevard Mohammed VI",
+    "001306",
+    "001420",
+    "2014-08-30",
+    3.7,
+    421403862,
+    "2026",
+    "Les commerces se regroupent sous les immeubles bas. L’aménagement du transport collectif a évolué depuis cette prise de vue."
+  ],
+  [
+    "ghandi",
+    "Boulevard Ghandi",
+    "1004201",
+    "2001154",
+    "2014-08-30",
+    0.4,
+    103006811,
+    "2025",
+    "La comparaison porte surtout sur les palmiers du terre-plein et les jardins en retrait."
+  ],
+  [
+    "anoual",
+    "Boulevard Anoual",
+    "000650",
+    "001954",
+    "2014-08-30",
+    0.2,
+    202733843,
+    "2025",
+    "Le long du tram, les couronnes taillées laissent davantage de ciel entre les îlots."
+  ],
+  [
+    "el-fida",
+    "Boulevard El Fida",
+    "001819",
+    "001867",
+    "2014-08-30",
+    1.6,
+    421418720,
+    "2025",
+    "Les petites vitrines et les fermetures métalliques alternent au-delà du carrefour. L’animation de la circulation varie en jeu."
+  ],
+  [
+    "resistance",
+    "Boulevard de la Résistance",
+    "1001189",
+    "1001328",
+    "2014-08-30",
+    1.2,
+    234617356,
+    "2025",
+    "La rambarde métallique bleue signale l’approche de la trémie. Le relief de la descente reste absent."
+  ],
+  [
+    "yacoub",
+    "Boulevard Yacoub El Mansour",
+    "000433",
+    "000457",
+    "2014-08-30",
+    0.8,
+    338675698,
+    "2026",
+    "Les palmiers et les loggias rythment les portions résidentielles. Le dégagement du carrefour reste important."
+  ],
+  [
+    "bordeaux",
+    "Boulevard de Bordeaux",
+    "000036",
+    "000069",
+    "2014-08-30",
+    0.1,
+    520364783,
+    "2025",
+    "Les balcons des immeubles côtoient des vitrages en bandeaux. L’alignement des bâtiments reste approximatif."
+  ],
+  [
+    "fes",
+    "Boulevard de Fès",
+    "3004251",
+    "3004333",
+    "2014-08-31",
+    0.5,
+    140690591,
+    "2024",
+    "Les ficus jalonnent le terre-plein. La photo montre un terrain dégagé là où la carte du jeu présente un front bâti. Cet écart reste à vérifier."
+  ],
+  [
+    "al-qods",
+    "Boulevard Al Quds",
+    "3004009",
+    "3004084",
+    "2014-08-31",
+    0.3,
+    321717368,
+    "2025",
+    "Repérer les rideaux métalliques, les petits stores et les vitrines au pied des immeubles clairs."
+  ],
+  [
+    "panoramique",
+    "Boulevard Panoramique",
+    "3004435",
+    "3004462",
+    "2014-08-31",
+    0.2,
+    128081013,
+    "2024",
+    "Les palmiers sont plus espacés dans les séquences de villas et de murs de jardin."
+  ],
+  [
+    "khattabi",
+    "Boulevard Abdelkrim El Khattabi",
+    "1003703",
+    "1003751",
+    "2014-08-30",
+    0.0,
+    146668497,
+    "2025",
+    "Les feuillages larges remplacent une partie des palmes. La longueur des murs de clôture reste approximative."
+  ],
+  [
+    "sidi-abderrahmane",
+    "Boulevard Sidi Abderrahmane",
+    "2001348",
+    "2001410",
+    "2014-08-31",
+    1.1,
+    32511830,
+    "2025",
+    "Les haies basses et les jeunes arbres du terre-plein accompagnent les portions de chaussée séparées."
+  ]
+];
+const el=id=>document.getElementById(id);
+const view=id=>'https://media.carte.ma/panos/casablanca/releases/2026-07-14-a/'+id+'/mobile_f.jpg';
+const num=i=>String(i+1).padStart(2,'0');
+axes.forEach(([id,name],i)=>el('pick').add(new Option(num(i)+' · '+(id==='far'?'Avenue des FAR':name.replace(/^Boulevard /,'Bd ')),id)));
+el('pick').onchange=e=>location.hash=e.target.value;
+function render(){
+  const i=Math.max(0,axes.findIndex(a=>a[0]===location.hash.slice(1)));
+  const [id,name,k,k2,date,offset,way,year,note]=axes[i];
+  el('title').textContent=name;
+  document.title=name+' · Casablanca à vélo';
+  el('counter').textContent=num(i)+' / '+axes.length;
+  el('pick').value=id;
+  el('prev').href='#'+axes[(i+axes.length-1)%axes.length][0];
+  el('next').href='#'+axes[(i+1)%axes.length][0];
+  el('go').href='../?place=axe-'+id;
+  el('photo').href=el('source').href=el('ref').src=view(k);
+  el('date').textContent=date.split('-').reverse().join('.');
+  el('second').href=view(k2);
+  el('old').src=el('now').src=el('both').href='axes/'+id+'.webp';
+  el('note').textContent=note;
+  el('offset').textContent='Décalage estimé avec la photo ≈ '+offset.toLocaleString('fr-FR')+' m';
+  el('osm').href='https://www.openstreetmap.org/way/'+way;
+  el('osm').textContent='Tronçon OpenStreetMap · '+year+' →';
+}
+window.addEventListener('hashchange',render);
+render();
+</script>
+</html>

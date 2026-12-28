@@ -8,10 +8,11 @@ import * as THREE from '../vendor/three.module.js';
 import { grab, Shape, Scatter, paint, due, rest } from './kit.js';
 import { seeded, Grid, closest, insideRings } from './city.js';
 import { Kerbs } from './kerbs.js';
-import { leafMat, barkMat, fronds, palmTrunk, ficus, ficusTrunk, hedge } from './plants.js';
+import { leafMat, barkMat, fronds, palmTrunk, ficus, ficusTrunk, hedge, trunkContact } from './plants.js';
 import { buildTramway } from './tramway.js';
 import { Clutter } from './clutter.js';
-import { buildStreet } from './street.js';
+import { avenueRows, clearCorner } from './avenue-trees.js';
+import { buildStreet, streetReservations } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
 import { buildGardens } from './gardens.js';
 import { carsReady, carShape, carMat, underShade, parkedSilhouette } from './cars.js';
@@ -44,6 +45,9 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   for (const e of city.edges) {
     r=rows(e);
     if (due()) await rest(); if (!city.main[e.a]) continue; const wide = e.kind <= 1 && e.side >= 2, mid = e.kind === 2 && e.side >= 1.8;
+    // Keep the existing random stream including its parked-car draws.
+    // Replace only the procedural rows, never mapped trees or park walks.
+    const before=e.axis && [trees.length,flat.length,palms.length,talls.length];
     if ((wide || mid) && e.len > 26) { const isPalm = ((e.name * 2654435761) >>> 0) % 5 < (wide ? 3 : 1); for (let s = 13; s < e.len - 10; s += 13) for (const k of [-1, 1]) { const p = e.path.at(s), o = (e.w / 2 + .9) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (r() < .82 && clear(x, z, 1.1) && !near(x, z, e) && (isPalm || clear(x, z, 2)) && !track(x, z)) treeAt(x, z, isPalm ? e.name % 2 ? 2 : 1 : 0); } }
     if(e.mood===VILLA && r===south && e.kind>1 && e.kind<5 && !mid && e.side>=1.45) {
       // Independently planted pavements. A car must fit through a gate.
@@ -59,12 +63,24 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
         }else treeAt(x,z,r()<.48?0:r()<.5?1:2);
       }
     } else if (r!==south && e.mood === VILLA && e.kind > 1 && e.kind < 5 && e.len > 14 && e.side >= 1.5) { const kind = ((e.name * 2654435761) >>> 0) % 10, gap = kind < 5 ? 8 : 12; if (kind < 9) for (let s = 6 + r() * 3; s < e.len - 6; s += gap) for (const k of [-1, 1]) { const p = e.path.at(s), o = (e.w / 2 + .75) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (r() < .84 && clear(x, z, .7) && !near(x, z, e) && marks.every(m => Math.hypot(m[0] - x, m[1] - z) > 4)) { if (kind < 5) { const s = .82 + r() * .3; flat.push({ x, z, yaw: r() * 6.28, s, sy: .82 + r() * .16, sz: s, color: GREENS[Math.floor(r() * 5)] }); } else treeAt(x, z, kind < 7 ? 2 : kind < 8 ? 1 : 0); } } } // the villa quarters have their trees clipped flat, or tall thin palms
-    if (e.kind <= 3 && e.w > 4.6) for (let s = 7 + r() * 8, i = 0; s < e.len - 5; s += 30, i++) { const p = e.path.at(s), k = i % 2 ? 1 : -1, o = (e.w / 2 + .45) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (clear(x, z, .4) && !near(x, z, e) && !track(x, z)) lamps.push({ x, z, yaw: Math.atan2(-k * -p.dz, k * p.dx), wide: wide && e.name % 3 < 2 }); }
+    if(before)[trees.length,flat.length,palms.length,talls.length]=before;
+    if (e.kind <= 3 && e.w > 4.6) for (let s = 7+r()*8,i=0; s<e.len-5; s+=30,i++) {
+      const p=e.path.at(s), k=i%2?1:-1, o=(e.w*.5+.45)*k, x=p.x-p.dz*o, z=p.z+p.dx*o;
+      if(!clear(x,z,.4)||near(x,z,e)||track(x,z))continue;
+      if(e.axis && (!clearCorner(city,e,x,z,2)||!city.open(x,z,x,z,.17)||city.railed(x,z,2.85)))continue;
+      const sy=e.axis ? e.kind===0 ? 1.36 : e.kind===1 ? 1.22 : 1.02 : 1;
+      const flags=e.axis ? ['hassan-ii','far','moulay-youssef'].includes(e.axis.id)&&i%3===0 : e.name%3<2;
+      lamps.push({x,z,yaw:Math.atan2(k*p.dz,k*p.dx),sy,wide:wide&&flags});
+    }
     if ((e.kind === 2 || e.kind === 3) && e.w >= 6.6 && !e.rail) for (let s = 12; s < e.len - 12; s += 6) { if (r() > (e.mood === VILLA ? .15 : e.mood === HOMES || e.mood === SHOPS ? .5 : .36)) continue; const p = e.path.at(s), k = r() < .6 ? 1 : -1, o = (e.w / 2 - .95) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (near(x, z, e) || city.railed(x, z, 3)) continue; const o2 = city.nearestStreet(x, z, q => q !== e && q.kind <= 5, 30); if (o2 && o2.d < Math.max(2.6, o2.edge.w / 2 + 1.4) || e.path.project(x, z).d < e.w / 2 - 1.1) continue; const taxi = r() < (e.mood === VILLA ? 0 : .1), fy = k > 0 ? 1 : -1; cars.push({ x, z, yaw: Math.atan2(p.dx * fy, -p.dz * fy), s: .94 + r() * .1, ...pick(r, taxi) }); city.addSolid(x - p.dx * 1.3, z - p.dz * 1.3, x + p.dx * 1.3, z + p.dz * 1.3, .8); }
   }
   const mopeds = []; for (const e of city.edges) { // in rows between the trees and the shop fronts
     r=bikes(e);
-    if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (!clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
+    if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
+  const hedges=[], reserved=streetReservations(city);
+  const roots=[];
+  const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved,roots);
+  for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
   const parkRandom=seeded(11+Math.imul(265223,0x6D2B79F5));
   for (const [i,p] of [...city.ground.green, ...city.ground.dirt].entries()) {
     r=i>=start.green && i<city.ground.green.length?south:parkRandom; // the parks and gardens the map leaves bare, and a few trees gone wild on waste ground
@@ -125,17 +141,18 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.step=mid.step=far.step=3;
       return [near,mid,far];
     }), S(cars, ...underShade(1.75, 4.2), { max: 220, cap: 500 })];
-  const hedges = [], wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
+  if(!PHONE&&roots.length)list.push(S(roots,...trunkContact(),{max:78,cap:84,step:4}));
+  const wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);
   list.push(new Kerbs(scene, city));
   const kerb=stream(offsets.kerb,77);
   for (const e of city.edges) { clutter.r=kerb(e); if (due()) await rest(); if (e.kind < 1 || e.kind > 5 || !city.main[e.a] || e.len < 24) continue; const q = clutter.r;
-    for (let s = 10 + q() * 40; s < e.len - 9; s += 45 + q() * 70) { const p = e.path.at(s), k = q() < .5 ? 1 : -1, o = (e.w / 2 + .75) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (e.mood !== VILLA && q() < .6 && clear(x, z, 1) && !near(x, z, e) && !track(x, z) && city.open(x, z, x, z, .35)) clutter.byKerb(x, z, Math.atan2(p.dz * k, -p.dx * k)); }
+    for (let s = 10 + q() * 40; s < e.len - 9; s += 45 + q() * 70) { const p = e.path.at(s), k = q() < .5 ? 1 : -1, o = (e.w / 2 + .75) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (e.mood !== VILLA && q() < .6 && (!e.axis||(!e.one||k>0)&&clearCorner(city,e,x,z)) && clear(x, z, 1) && !near(x, z, e) && !track(x, z) && city.open(x, z, x, z, .35)) clutter.byKerb(x, z, Math.atan2(p.dz * k, -p.dx * k)); }
     for (let s = q() * 40; s < e.len - 6; s += 50 + q() * 40) { const p = e.path.at(s), o = (q() - .5) * e.w * .5; if (!track(p.x - p.dz * o, p.z + p.dx * o)) clutter.put('lid', p.x - p.dz * o, p.z + p.dx * o, q() * 6, { y: .035 }); } }
   for (const t of cafes) clutter.cafe(t); for (const c of covered) clutter.put('car', c.x, c.z, c.yaw, { color: ['#ffffff', '#cfd3d8', '#b9a88c'][Math.floor(clutter.r() * 3)] });
   clutter.r=seeded(77+Math.imul(146311,0x6D2B79F5));
-  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter); list.push(await clutter.build(scene)); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
+  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
 }
 /** A step-through moped, as they lean along every pavement. The panels take the instance colour. */
 /** The moped, modelled by scripts/blender/moped.py: whole, and simpler for further away. */

@@ -1,5 +1,6 @@
 // What stands in front of the shops: fruit, clothes on rails, rugs, spices, buckets; the vendors' carts; flags on the avenues; hedges with leaves.
 import * as THREE from '../vendor/three.module.js';
+import { clearCorner } from './avenue-trees.js';
 import { approaches } from './approaches.js';
 import { atShop } from './commerce.js';
 import { Grid, seeded, closest } from './city.js';
@@ -28,8 +29,7 @@ function shade(s, color) { s.cyl(.02, .02, 2.1, 7, { at: [0, 1.4, .30], color: '
 function flags() { const s = new Shape(); for (const k of [-1, 1]) { s.cyl(.012, .012, 1.5, 5, { at: [k * .42, 5.35, 0], rot: [0, 0, k * -.62], color: '#d8d8d4' }); const g = new THREE.PlaneGeometry(1.05, .7, 6, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 1.05 + .5; p.setZ(i, Math.sin(u * 5) * .07 * u); p.setY(i, p.getY(i) - u * u * .16); } g.computeVertexNormals(); const at = [k * .84 + (k > 0 ? .52 : -.52), 5.62, 0]; s.add(g, { at, scale: [k, 1, 1], color: '#c1121c', move: 1 });
     const pt = i => { const a = Math.PI / 2 + i * 4 * Math.PI / 5; return [Math.cos(a) * .17, Math.sin(a) * .17]; }; for (let i = 0; i < 5; i++) { const [x, y] = pt(i), [X, Y] = pt(i + 1); for (const z of [.055, -.03]) s.box(Math.hypot(X - x, Y - y), .022, .004, { at: [at[0] + (x + X) / 2, at[1] - .04 + (y + Y) / 2, z], rot: [0, 0, Math.atan2(Y - y, X - x)], color: '#0c6b3a', move: 1 }); } } return s.build(); }
 
-/** Finds the shop fronts and sets things out before them. Returns scatters and the carts one can stop at. */
-export function buildStreet(scene, city, time, lamps, clutter) {
+export function streetReservations(city) {
   // Keep the queue and departure path at surveyed doors free of stalls.
   // Reserve only for placement. A reservation is never a collision surface.
   const paths=new Grid(12),doors=new Map(approaches.map(row=>[row[0],row]));
@@ -51,17 +51,21 @@ export function buildStreet(scene, city, time, lamps, clutter) {
     const end=t=>[s.x+s.dx*t+s.dz*.65,s.z+s.dz*t-s.dx*.65];
     reserve(end(-s.w/2),end(s.w/2));
   }
-  function reserved(x,z) {
+  return function reserved(x,z) {
     let hit=false;
     paths.near(x,z,1.58,q=>{hit ||= closest(x,z,...q).d<1.58});
     return hit;
   }
+}
+
+/** Finds the shop fronts and sets things out before them. Returns scatters and the carts one can stop at. */
+export function buildStreet(scene, city, time, lamps, clutter, reserved=streetReservations(city)) {
   const r = seeded(23), sets = [[], [], [], [], [], []], carts = [], parasols = [], plain = paint({ side: THREE.DoubleSide }), wide = [];
   for (const b of city.buildings) {
     if (b.skip || b.style < 0 || b.style > 2 || (b.style ? (b.seed * 7) % 1 <= .35 : (b.seed * 7) % 1 <= .5)) continue; const q = b.rings[0]; if (Math.abs(q[0]) > 1800 || Math.abs(q[1]) > 1800) continue; let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1];
     for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) { let [x1, z1, x2, z2] = [q[j], q[j + 1], q[i], q[i + 1]]; if (a <= 0) [x1, z1, x2, z2] = [x2, z2, x1, z1]; const L = Math.hypot(x2 - x1, z2 - z1), n = L > 4.5 ? bays(b.style, L) : 0, dx = (x2 - x1) / L, dz = (z2 - z1) / L, nx = dz, nz = -dx;
       for (let c = 0; c < n; c++) { const u = (c + .5) * L / n, x = x1 + dx * u, z = z1 + dz * u; if (r() > (b.style ? .16 : .5)) { if (clutter.r() < (b.style ? .26 : .4)) { const u2 = (c + (clutter.r() < .5 ? .08 : .92)) * L / n, X = x1 + dx * u2, Z = z1 + dz * u2, s = u2 > .8 && u2 < L - .8 && city.nearestStreet(X + nx * .7, Z + nz * .7, e => e.kind <= 6, 30); if (s && s.d < 14 && s.d > s.edge.w / 2 + 1 && city.clearance(X + nx * .8, Z + nz * .8, .8) > .5 && city.open(X + nx * .7, Z + nz * .7, X + nx * .7, Z + nz * .7, .5) && !reserved(X+nx*.37,Z+nz*.37)) clutter.byShop(X + nx * .05, Z + nz * .05, Math.atan2(nx, -nz)); } continue; } const ox = x + nx * .8, oz = z + nz * .8; if (city.clearance(ox, oz, .8) < .55) continue; const s = city.nearestStreet(ox, oz, e => e.kind <= 6, 30); if (!s || s.d > 14) continue; const k = b.style ? [0, 0, 1, 4, 3, 5][Math.floor(r() * 6)] : Math.floor(r() * 6), D = k === 2 ? .3 : 1.1; if (!city.open(x + nx * D, z + nz * D, x + nx * D, z + nz * D, .05, b.style ? .9 : 1.25, !b.style)) continue; const o = { x: x + nx * .06, z: z + nz * .06, yaw: Math.atan2(nx, -nz), s: 1 }; if(reserved(x+nx*.6,z+nz*.6))continue; sets[k].push(o); if (!k) clutter.stall(o.x, o.z, o.yaw); if (k !== 2) city.addSolid(x - dx * .7 + nx * .6, z - dz * .7 + nz * .6, x + dx * .7 + nx * .6, z + dz * .7 + nz * .6, .4); } } }
-  for (const e of city.edges) if (e.kind <= 4 && e.kind > 0 && e.len > 30 && e.side > 1.4 && city.main[e.a] && e.mood !== 0 && r() < (e.mood === 1 ? .07 : .15)) { const p = e.path.at(e.len * (.25 + r() * .5)), k = r() < .5 ? 1 : -1, o = (e.w / 2 + 1.25) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (!reserved(x,z) && city.clearance(x, z, 1.6) >= 1.5 && city.open(x, z, x, z, .95) && !city.railed(x, z, 2.8)) { carts.push({ x, z, yaw: Math.atan2(p.dz * k, -p.dx * k), s: 1, kind: carts.length % 2 }); city.addSolid(x - p.dx * .6, z - p.dz * .6, x + p.dx * .6, z + p.dz * .6, .55); } }
+  for (const e of city.edges) if (e.kind <= 4 && e.kind > 0 && e.len > 30 && e.side > 1.4 && city.main[e.a] && e.mood !== 0 && r() < (e.mood === 1 ? .07 : .15)) { const p = e.path.at(e.len * (.25 + r() * .5)), k = r() < .5 ? 1 : -1, o = (e.w / 2 + 1.25) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((!e.axis||(!e.one||k>0)&&clearCorner(city,e,x,z,5)) && !reserved(x,z) && city.clearance(x, z, 1.6) >= 1.5 && city.open(x, z, x, z, .95) && !city.railed(x, z, 2.8)) { carts.push({ x, z, yaw: Math.atan2(p.dz * k, -p.dx * k), s: 1, kind: carts.length % 2 }); city.addSolid(x - p.dx * .6, z - p.dz * .6, x + p.dx * .6, z + p.dz * .6, .55); } }
   // the yard of the Marche Central: rows of stalls under parasols
   const out = city.nearestStreet(736, -28, e => e.kind <= 5); for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { const x = 700 + i * 13 + (j % 2) * 1.5, z = -84 + j * 8.5; if (closest(x, z, 736, -28, out.x, out.z).d < 6.8 || Math.hypot(x - 736, z + 28) < 8 || city.clearance(x, z, 3) < 2.2 || !city.open(x - 1.6, z, x + 1.6, z, 1.1)) continue; const k = (i * 2 + j) % 8; if (k < 6 && k !== 2) { const o = { x: x + 0, z: z + .5, yaw: j % 2 ? Math.PI : 0, s: 1 }; sets[k].push(o); if (!k) clutter.stall(o.x, o.z, o.yaw); parasols.push({ x, z: z + (j % 2 ? .9 : .1), yaw: r() * 6, s: 1.15 }); } else carts.push({ x, z, yaw: j % 2 ? Math.PI : 0, s: 1, kind: k % 2 }); city.addSolid(x - .7, z, x + .7, z, .6); }
   for (const l of lamps) if (l.wide) wide.push(l);

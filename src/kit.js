@@ -232,7 +232,7 @@ export class Scatter {
     if (col) this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     // only the copies close enough to matter are drawn into the shadow map; update() puts those first
     const m = this.mesh; let all = 0; this.all = 0; m.onBeforeShadow = () => { all = m.count; m.count = this.short ? this.all : Math.min(all, this.close); }; m.onAfterShadow = () => { m.count = all; }; this.close = 0;
-    if(rigid)trimRigid(m);
+    if(rigid){trimRigid(m);this.fringe=[];}
     scene.add(this.mesh); this.last = null;
   }
   load(k, pack) { this.packs.set(k, pack); this.last = null; }
@@ -248,6 +248,13 @@ export class Scatter {
     const min=K<=.6 ? this.lowMin ?? this.min : this.min;
     const max=K<=.6 ? this.lowMax ?? this.max : this.max;
     const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + (K<=.6?.245:.32)), late = this.late ||= []; let n = 0; late.length = 0;
+    // A draw can only drop a contiguous suffix. Put likely off-axis
+    // facade ornaments there, preserving selection under a hard cap. The
+    // estimate never rejects anything: trimRigid checks the current camera
+    // against every omitted instance, even mid-turn between update calls.
+    const fringe=this.facade && yaw!==null && half<1.46 && this.fringe;
+    const edge=fringe?Math.cos(half+.13):0;
+    let limit=this.cap;
     const mobileTrim=this.facade && K<1;
     const h=half+.24,cosH=Math.cos(h),sinH=Math.sin(h);
     const r2=r*r,s2=S*S,cell2=C*C,outer=(r+C)**2;
@@ -277,7 +284,7 @@ export class Scatter {
     };
     for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const l=P.cells.get(i*4096+j);
-      if(!l || n>=this.cap)continue;
+      if(!l || n>=limit)continue;
       if(far){
         const X=(i+.5)*c-x,Z=(j+.5)*c-z,d2=X*X+Z*Z;
         if(d2>outer || d2<inner)continue;
@@ -286,7 +293,7 @@ export class Scatter {
         if(yaw!==null && d2>cell2 && (h<=Math.PI*.5 || (h<Math.PI && d2*sinH*sinH>cell2))
            && X*fx+Z*fz < cosH*Math.sqrt(d2-cell2)-sinH*C)continue;
       }
-      for(let k=l[0];k<l[1] && n<this.cap;k++){
+      for(let k=l[0];k<l[1] && n<limit;k++){
         const q=k*7,X=D7[q]-x,Z=D7[q+2]-z,d2=X*X+Z*Z;
         if(d2>r2 || (d2>s2)!==(far===1))continue;
         const d=Math.sqrt(d2);
@@ -304,8 +311,22 @@ export class Scatter {
         if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + (K<=.6 && this.extent<3?3:5))) {
           if (short && this.caster.castShadow) late.push(P, k);
           continue;
-        } set(P,k); }
-    } } if (!far) this.close = n; }
+        }
+        if(fringe && X*fx+Z*fz < d*edge-2){
+          fringe.push(P,k);
+          limit--;
+        }else set(P,k);
+      }
+    } }
+    // Preserve the near prefix read by the shadow pass. Keep the queue
+    // local to one update so it cannot retain unloaded district packs.
+    if(fringe && fringe.length){
+      for(let j=0;j<fringe.length;j+=2)set(fringe[j],fringe[j+1]);
+      fringe.length=0;
+      limit=this.cap;
+    }
+    if (!far) this.close = n;
+    }
     const seen = n; if (this.caster.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i],late[i+1]);
     const m = this.mesh; this.all = n; m.count = short ? seen : n; m.visible = n > 0 && !this.hidden;
     queueRows(m.instanceMatrix,first,end);
@@ -345,7 +366,7 @@ export class Flat {
       if (i) { const q = base + i * 2; b.i.three(q - 2, q - 1, q); b.i.three(q - 1, q + 1, q); }
     }
   }
-  disc(x, z, r, n = 12) { const b = this.bin(x, z), c = b.p.length / 3; b.p.three(x, 0, z); b.a.two(0, 0); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; b.p.three(x + Math.cos(t) * r, 0, z + Math.sin(t) * r); b.a.two(0, 1); b.i.three(c, c + 1 + (i + 1) % n, c + 1 + i); } }
+  disc(x, z, r, n = 12, flat = false) { const b = this.bin(x, z), c = b.p.length / 3; b.p.three(x, 0, z); b.a.two(0, flat ? .5 : 0); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; b.p.three(x + Math.cos(t) * r, 0, z + Math.sin(t) * r); b.a.two(0, flat ? .5 : 1); b.i.three(c, c + 1 + (i + 1) % n, c + 1 + i); } }
   poly(rings) {
     const b = this.bin(rings[0][0], rings[0][1]), v = rings.map(r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; }), c = b.p.length / 3;
     const outer = v[0]; if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse(); for (const h of v.slice(1)) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();

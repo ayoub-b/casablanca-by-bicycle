@@ -4,10 +4,22 @@ import { picture } from './surface.js';
 import { seeded } from './city.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 class Cards {
-  constructor() { this.p = []; this.n = []; this.u = []; this.m = []; this.c = []; }
-  tri(a, b, c) { for (const q of [a, b, c]) { this.p.push(q[0].x, q[0].y, q[0].z); this.n.push(q[1].x, q[1].y, q[1].z); this.u.push(q[2], q[3]); this.m.push(q[4]); this.c.push(q[5], q[5], q[5]); } }
-  quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
-  build() { const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', this.p, 3); a('normal', this.n, 3); a('uv', this.u, 2); a('aMove', this.m, 1); a('color', this.c, 3); return g; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.m = []; this.c = []; this.index=[]; }
+  // One vertex per corner, plus the centre for a bent spray. Reusing the
+  // same attributes also saves wind calculations on the near canopy.
+  vertex(q) {
+    this.p.push(q[0].x,q[0].y,q[0].z); this.n.push(q[1].x,q[1].y,q[1].z);
+    this.u.push(q[2],q[3]); this.m.push(q[4]); this.c.push(q[5],q[5],q[5]);
+  }
+  quad(a,b,c,d,centre) {
+    const n=this.m.length;
+    this.vertex(a);this.vertex(b);this.vertex(c);this.vertex(d);
+    if(centre){
+      this.vertex(centre);
+      this.index.push(n+4,n,n+1,n+4,n+1,n+2,n+4,n+2,n+3,n+4,n+3,n);
+    }else this.index.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  build() { const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', this.p, 3); a('normal', this.n, 3); a('uv', this.u, 2); a('aMove', this.m, 1); a('color', this.c, 3); g.setIndex(this.index); return g; }
 }
 const SWAY = 'float mv=mod(aMove,5.);if(mv>0.){float q=uT*1.15+instanceMatrix[3].x*.2+instanceMatrix[3].z*.13;transformed.x+=(sin(q)*.05+sin(q*3.1+position.y*2.+position.z)*.018)*mv;transformed.z+=(cos(q*.8)*.04+cos(q*2.7+position.x*2.)*.018)*mv;transformed.y+=sin(q*2.3+position.x*3.)*.014*mv;}';
 export function leafMat(time, bloom = false) {
@@ -28,11 +40,14 @@ export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp
 export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
   const g = new Cards(), r = seeded(9);
   for (let i = 0; i < count; i++) {
-    const t=i/count, yaw=i*2.39996+r()*.34, up=1.42-t*2.15+(r()-.5)*.24;
+    // Date-palm leaves spring out from the crown before bending down.
+    // Fan palms keep their compact skirt of older, pendant leaves.
+    const t=i/count, yaw=i*2.39996+r()*.34;
+    const up=1.42-t*(H===8 ? 1.75 : 2.03)+(r()-.5)*.27;
     const L=(3.35+r()*.88-(t<.15?.82:0))*long;
-    const sag=(1.68+t*.81+r()*.62)*long, W=(.68+r()*.33)*wide;
+    const sag=(1.42+t*.72+r()*.54)*long, W=(.62+r()*.32)*wide;
     const out=V(Math.cos(yaw),0,Math.sin(yaw)),side=V(-out.z,0,out.x);
-    const P=[],tone=.77+.24*r()-.25*t*t,twist=(r()-.5)*.43;
+    const P=[],tone=.79+.23*r()-.32*t*t,twist=(r()-.5)*.61;
     for(let k=0;k<=seg;k++) {
       const q=k/seg,h=Math.cos(up)*L*q*(1-.09*q);
       const y=H+.15+Math.sin(up)*L*q-sag*q*q*(.41+.38*Math.cos(up)+.24*q*q);
@@ -76,15 +91,22 @@ export function ficus(count, size, shape = 0) {
   for (const [lx, ly, lz, R] of L) { const n = Math.max(2, Math.round(count * R * R / sum)), O = V(lx, ly, lz); for (let i = 0; i < n; i++) {
     const y = 1 - (i + .5) / n * 1.8, a = i * 2.39996 + lx * 5, s = Math.sqrt(Math.max(0, 1 - y * y)), o = V(Math.cos(a) * s, y, Math.sin(a) * s), deep = i % 5 === 4 ? .45 : .78 + r() * .34, pos = o.clone().multiply(V(1.05, .82, 1.05)).multiplyScalar(R * deep).add(O), f = pos.clone().sub(C).normalize();
     const n3 = o.clone().addScaledVector(f, .6).add(V((r() - .5) * 1.1, (r() - .5) * .9 + .35, (r() - .5) * 1.1)).normalize(), x = V(r() - .5, r() - .5, r() - .5).cross(n3).normalize(), z = n3.clone().cross(x), S = size * (.75 + r() * .5), out = pos.clone().sub(C).multiply(V(.55, .75, .55)).length(), shade = (.52 + .54 * Math.min(1, out) ** 1.5) * (.82 + .22 * o.y) * (.88 + r() * .24), N = o.clone().multiplyScalar(.7).add(f).lerp(n3, .35).normalize(), qu = Math.floor(r() * 2) * .25 + .125, qv = Math.floor(r() * 2) * .5 + .25;
-    const c = (p, q) => [pos.clone().addScaledVector(x, p * S).addScaledVector(z, q * S).addScaledVector(n3, -(p * p + q * q) * S * .24), N, qu + p * .122, qv + q * .244, 1, shade]; if (count > 100) { const m = c(0, 0); for (const [A, B] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) g.tri(m, c(...A), c(...B)); } else g.quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1));
+    const c = (p, q) => [pos.clone().addScaledVector(x, p * S).addScaledVector(z, q * S).addScaledVector(n3, -(p * p + q * q) * S * .24), N, qu + p * .122, qv + q * .244, 1, shade]; g.quad(c(-1,-1),c(1,-1),c(1,1),c(-1,1),count>100?c(0,0):null);
   } }
   if (shape.stem) { const [h, a, b] = shape.stem, N = 5; for (let i = 0; i < N; i++) { const p = i / N * 6.283, q = (i + 1) / N * 6.283, P = (t, R, y) => [V(Math.cos(t) * R, y, Math.sin(t) * R), V(Math.cos(t), 0, Math.sin(t)), .125, .27, 0, .62]; g.quad(P(p, a, 0), P(p, b, h), P(q, b, h), P(q, a, 0)); } }
   return g.build();
 }
 export function ficusTrunk(n, shape = 0, S = 6) {
-  const list = [], add = (pts, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(c, S, 1, n), p = g.attributes.position, u = g.attributes.uv, q = V(0, 0, 0); for (let i = 0; i <= S; i++) { const o = c.getPointAt(i / S), k = r0 + (r1 - r0) * i / S; for (let j = 0; j <= n; j++) { const m = i * (n + 1) + j; q.fromBufferAttribute(p, m).sub(o).multiplyScalar(k * (1 + (i === 0 ? .25 * Math.sin(j / n * 12.57) ** 2 : 0))).add(o); p.setXYZ(m, q.x, q.y, q.z); u.setXY(m, j / n, i / S * 1.6); } } list.push(g.toNonIndexed()); };
+  const list = [], add = (pts, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(c, S, 1, n), p = g.attributes.position, u = g.attributes.uv, q = V(0, 0, 0); for (let i = 0; i <= S; i++) { const o = c.getPointAt(i / S), k = r0 + (r1 - r0) * i / S; for (let j = 0; j <= n; j++) { const m = i * (n + 1) + j; q.fromBufferAttribute(p, m).sub(o).multiplyScalar(k * (1 + (i === 0 ? .25 * Math.sin(j / n * 12.57) ** 2 : 0))).add(o); p.setXYZ(m, q.x, q.y, q.z); u.setXY(m, j / n, i / S * 1.6); } } list.push(g); };
   const lean = shape ? -.12 : .1; add([V(0, -.05, 0), V(lean * .4, 1, .04), V(lean, 2.1, -.03), V(lean * .8, 3, 0)], .22, .14); LOBES[shape].forEach(([x, y, z, R], i) => { const k = 2.1 + i % 3 * .28; add([V(lean, k, 0), V(lean + x * .30, k + (y - k) * .34, z * .30), V(x * .72, k + (y - k) * .68, z * .72), V(x, y, z)], .06 + R * .055, .022); });
-  const g = new THREE.BufferGeometry(); for (const [k, n2] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(q => [...q.attributes[k].array]), n2)); return g;
+  const g = new THREE.BufferGeometry(),indices=[];
+  let base=0;
+  for(const branch of list){
+    for(const i of branch.index.array)indices.push(i+base);
+    base+=branch.attributes.position.count;
+  }
+  g.setIndex(indices);
+  for (const [k, n2] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(q => [...q.attributes[k].array]), n2)); return g;
 }
 
 /** One metre of clipped hedge, .9 high: leaf sprays over a dark core. */
@@ -158,11 +180,13 @@ export function falls(n, size = .24) {
   }
   // Trailing sprays bend round the coping. Keep leaf tips on the same
   // side as their stems so fragments cannot reappear through the wall.
-  for(let i=0;i<g.p.length;i+=18) {
-    let cx=0,cy=0;
-    for(let j=i;j<i+18;j+=3){cx+=g.p[j];cy+=g.p[j+1]}
+  for(let i=0;i<g.p.length;i+=12) {
+    // Keep the triangle-weighted centre as the diagonal belongs to both
+    // faces. The four corners now live in a single indexed quad.
+    let cx=g.p[i]+g.p[i+6],cy=g.p[i+1]+g.p[i+7];
+    for(let j=i;j<i+12;j+=3){cx+=g.p[j];cy+=g.p[j+1]}
     if(cy>2.7)continue;
-    for(let j=i;j<i+18;j+=3) {
+    for(let j=i;j<i+12;j+=3) {
       // Bend the deepest tips back up toward the sprays above.
       if(g.p[j+1]<-.23)g.p[j+1]=-.23+(g.p[j+1]+.23)*.46;
       const t=Math.max(0,Math.min(1,(.29-g.p[j+1])*3.6));
@@ -173,4 +197,29 @@ export function falls(n, size = .24) {
   return g.build();
 }
 /** A bush in flower: the same bush, half of its leaves petals. */
-export function flowering(n, size) { const g = ficus(n, size, SHRUB), m = g.attributes.aMove.array, quad = n > 100 ? 12 : 6; for (let i = 0; i < m.length; i++) if (Math.floor(i / quad) % 5 < 3) m[i] = 5.4; return g; }
+export function flowering(n, size) { const g = ficus(n, size, SHRUB), m = g.attributes.aMove.array, quad = n > 100 ? 5 : 4; for (let i = 0; i < m.length; i++) if (Math.floor(i / quad) % 5 < 3) m[i] = 5.4; return g; }
+
+// Local occlusion where the foot of the trunk touches the pavement.
+// The existing sun shadow remains responsible for the crown silhouette.
+// One small quad per nearby tree, fading out before the scatter cuts off.
+export function trunkContact(){
+  const g=new THREE.PlaneGeometry(3.9,3.9).rotateX(-Math.PI/2);
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 v;varying float fade;
+      void main(){
+        v=position.xz;
+        vec4 p=instanceMatrix*vec4(position,1.);
+        p.y+=.031;
+        fade=1.-smoothstep(14.,27.,distance(p.xyz,cameraPosition));
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader:`varying vec2 v;varying float fade;
+      void main(){
+        float r=dot(v,v);
+        float contact=.43*(1.-smoothstep(.035,.41,r));
+        float shade=.17*(1.-smoothstep(.0,3.7,r));
+        gl_FragColor=vec4(.008,.006,.003,(contact+shade)*fade);
+      }`
+  });
+  return [g,m];
+}
