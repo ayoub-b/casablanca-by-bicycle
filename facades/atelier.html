@@ -76,7 +76,7 @@ function choose(j,scroll){
  $('name').textContent=name;
  for(const [k,btn] of [...$('tabs').children].entries())btn.setAttribute('aria-pressed',k===Math.floor(i/24));
  for(const [k,key] of ['a','b'].entries()){
-  const img=$(key);img.style.top=-100*(i%12)+'%';img.style.left=-100*k+'%';img.src='etude-'+slug+'-'+(i%24<12?'a':'b')+'.webp?v=8';
+  const img=$(key);img.style.top=-100*(i%12)+'%';img.style.left=-100*k+'%';img.src='etude-'+slug+'-'+(i%24<12?'a':'b')+'.webp?v=9';
  }
  $('status').textContent=d+' · '+tags[level];
  $('comment').textContent=note||'Aucune photographie de rue attribuée avec certitude à cette adresse. Volumes et couleurs proposés à partir du type de commerce.';
