@@ -21,6 +21,7 @@ function hotelLetters({panel,block},x,y,z,W,H){
   const pitch=H/5.6,sw=Math.min(.09,W*.12);
   block(x,y,z-.084,W,H,.14,milk);
   panel(x-W*.46,y,z,sw*.58,H,bronze);
+  for(const d of sides)panel(x+d*.491*W,y,z+.004,.018,H,'#f3c894',3);
   const a=.27*W,b=.34*pitch;
   const strokes=[
     [[-a,0,sw,b*2],[a,0,sw,b*2],[0,0,a*2,sw]],
@@ -64,7 +65,12 @@ export function upperHotel(ctx){
   if(!hotelIds.includes(id)||H<=h)return false;
   const D=H-h,c=(h+H)/2,half=w/2;
   const tint=(i,j)=>paneTints[(i*13+j*31+id)%paneTints.length];
-  const lit=(i,j)=>((id+31*i+43*j+7*i*j)%17)<5?.83:0;
+  // Stable room occupancy. Avoid long diagonal bands of identical windows.
+  const lit=(i,j)=>{
+    const value=Math.sin(id*5.13+i*83.1+j*37.75)*471.37;
+    const r=value-Math.floor(value);
+    return r<.34?.54+r:0;
+  };
   const base=color=>panel(0,c,.093,w,D,color,10);
   // Edge reveals distinguish a deep return from a dark painted line.
   function ledge(x,y,W,T,Z,color){
@@ -161,9 +167,16 @@ export function upperHotel(ctx){
     // a glazed salon in a bronze cage and an overhanging terrace slab.
     const ivory='#e9d8c0',warm='#cbb596';
     base(ivory);
-    // The occupied left bay belongs to Le Sushi Bar. The recessed stone
-    // arcade behind it is also visible while the neighbour streams in.
-    panel(0,h/2,.017,w,h,ivory,10);
+    // A pale recessed backing leaves the occupied left bay clear.
+    // The adjacent footprint is not exactly coplanar with the middle one.
+    panel(0,h/2,.006,w,h,ivory,10);
+    // A projecting canopy joins the two colonnades above the main entrance.
+    ledge(0,h+.075,w,.15,1.121,'#7f633d');
+    ledge(0,h-.049,w,.09,1.026,'#ccb38c');
+    for(let j=0;j<20;j++){
+      const X=(j-9.5)*w/20;
+      panel(X,h-.092,1.032,.142,.051,'#ffb363',3);
+    }
     for(const dir of sides){
       for(let j=0;j<3;j++){
         const X=dir*(8.1+5.23*j);
@@ -198,7 +211,8 @@ export function upperHotel(ctx){
     const Y=top+.431*crown,posts=bays*3;
     for(let j=0;j<posts;j++){
       const x=w*((j+.5)/posts-.5);
-      pane(x,Y,.156,w/posts-.04,.88*crown,'#3b454d',j%3===0?.62:.87);
+      // The whole roof salon shares a single warm circuit.
+      panel(x,Y,.156,w/posts-.04,.88*crown,'#3b454d',8+(12.33/16));
       panel(x-w/(2*posts)+.026,Y,.191,.051,.907*crown,ink);
     }
     for(const y of [Y-.14*crown,Y+.23*crown])panel(0,y,.19,w,.045,ink);
@@ -245,7 +259,7 @@ export function upperHotel(ctx){
     panel(x,h+.84,.318,W,1.68,'#23252c');
     for(let j=-2;j<3;j++){
       const u=x+j*.19*W;
-      pane(u,h+.816,.342,W*.166,1.632,'#222830',.34);
+      panel(u,h+.816,.342,W*.166,1.632,'#1f355a',8+(3.91/16));
       ledge(u-.092*W,h+.877,.089,1.75,.416,'#d4c8ad');
     }
     ledge(0,H-.083,w,.166,.305,milk);
@@ -273,17 +287,12 @@ export function upperHotel(ctx){
     }
     for(let i=1;i<n;i++)panel(0,h+i*pitch,.119,w,id===41?.063:.024,'#b5b4b1');
     if(id===41){
-      // Upper level of the glass hall, aligned with the lobby below.
-      const B=ctx.shop.w*.93;
-      panel(x0,h+pitch*.5,.194,B+.48,pitch,stone);
-      ledge(x0,h+pitch*.511,B+.242,pitch*1.022,.231,ink);
-      for(let j=-2;j<=2;j++){
-        pane(x0+j*B*.2,h+pitch*.5,.248,B*.2-.052,pitch-.058,j<1?'#6a6659':'#394957',.62);
-        if(detail)ledge(x0+(j-.48)*B*.2,h+pitch*.5,.062,pitch,.345,ink);
-      }
-      for(const q of [.33,.68])panel(x0,h+pitch*q,.26,B,.043,black);
-      ledge(x0,h+pitch*1.048,B+.47,.141,.477,stone);
-      const gate=x0-B*.5-5.22;
+      // The glass drum of the two-height entrance comes from hotel-lobbies.
+      // Continue the courses and portal in stone alongside it.
+      const gate=x0-ctx.shop.w*.5-5.02;
+      panel(x0,h+pitch*.5,.204,ctx.shop.w,pitch,stone,10);
+      panel(x0+ctx.shop.w*.5+2.55,h+pitch*.5,.188,5.1,pitch,milk,10);
+      for(let i=1;i<5;i++)panel(x0+ctx.shop.w*.5+2.55,h+pitch*i/5,.194,5.1,.022,'#b5b4b1');
       panel(gate,h+pitch*.49,.212,9.89,pitch*1.022,stone);
       pane(gate,h+pitch*.46,.236,8.93,pitch*.884,'#171c1e',.02);
       ledge(gate,h+pitch*.94,10.06,.31,.965,stone);
@@ -330,15 +339,32 @@ export function upperHotel(ctx){
         ledge(X+dir*.54,c,.115,D,.33,stone);
       }
     }
-    ledge(x,c,.378,D,.856,'#d5d4ce');
+    // Chamfer the two reveals towards the projecting HOTEL blade.
+    // These facets return to the wall above the entrance and below the cornice.
+    const tip=1.169;
+    ledge(x,c,.378,D,tip,'#d5d4ce');
     for(const dir of sides){
       const u=x+dir*1.679;
       ledge(u,c,.224,D,.718,milk);
-      if(detail)for(let j=0;j<D/pitch-.1;j++)panel(x+dir*.87,h+(j+.187)*pitch,.234,1.312,.113,'#90a3a6');
+      panel(u+dir*.083,c,.721,.018,D,'#b48961',3);
+      const left=dir<0?u-.111:u+.111,right=left+dir*.655;
+      const a=[left,h,.714],b=[right,h,.108],C=[right,H,.108],d=[left,H,.714];
+      if(dir<0)quad(b,a,d,C,'#c7c4c0');
+      else quad(a,b,C,d,'#e1e1dc');
+      for(let j=0;j<D/pitch-.1;j++){
+        const Y=h+(j+.187)*pitch;
+        panel(x+dir*.87,Y,.234,1.312,.113,'#90a3a6');
+        if(detail){
+          ledge(x+dir*.87,Y+.055,1.341,.062,.437,'#aaa9a1');
+          panel(x+dir*.87,Y+.652,.255,1.301,.037,'#879697');
+        }
+      }
     }
     ledge(0,H-.124,w,.248,.779,black);
     ledge(0,h+.138,w,.276,.518,'#d0cec6');
-    hotelLetters(ctx,x,H-2.566,1.024,.979,4.474);
+    ledge(x,H-3.414,1.222,4.987,1.384,'#acb0ac');
+    ledge(x,H-5.885,1.388,.137,1.762,milk);
+    hotelLetters(ctx,x,H-3.368,1.547,1.184,4.824);
     return true;
   }
 
@@ -416,6 +442,10 @@ export function upperHotel(ctx){
         opening(x,y,W,pitch*.47,.152,j===0&&detail);
         if(detail){
           ledge(x,y-.234*pitch,W+.167,.129,.367,stone);
+          if(i===0&&j%2===1){
+            panel(x,y-.092*pitch,.382,W+.14,.042,'#457974');
+            for(let k=-3;k<=3;k++)panel(x+k*W/7,y-.159*pitch,.387,.025,.136*pitch,'#457974');
+          }
           if((i+j)%3===1){
             block(x+.26,y-.236*pitch,.28,.51,.356,.285,'#b3af9d');
             panel(x+.262,y-.236*pitch,.43,.294,.237,'#665f53');
@@ -426,8 +456,14 @@ export function upperHotel(ctx){
       if(L>5)for(let k=1;k<L-1;k+=2.05){
         const x=X+dir*(S/2+k);
         quad([x-.05,h,.145],[x+.05,h,.145],[x+.252,h+.958,.889],[x+.223,h+.958,.889],grey);
-        const C=['#8c1617','#325583','#a72c1b','#2d5542'][Math.floor(k/2)%4];
-        quad([x-.326,h+.405,.859],[x+.228,h+.252,.842],[x+.23,h+.945,.88],[x-.399,h+.907,.896],C);
+        // Each pennant hangs from the tip of a pitched staff. Folded
+        // strips give the two sides different reflections at street level.
+        const ix=Math.floor(k/2),red='#a21e23',green='#1d5945';
+        const palette=[[red,red,red],['#214277',chalk,red],[green,chalk,red],[red,chalk,red]][ix%4];
+        const fold=(i,t)=>[x+.234-(.194+.025*Math.cos(k))*i-.063*t,
+          h+.933+.017*Math.sin(k)-.063*i-t*(.612-.05*Math.cos(i+k)),
+          .879+.092*Math.sin(i*2.3+k)+.077*t];
+        for(let i=0;i<3;i++)quad(fold(i+1,1),fold(i,1),fold(i,0),fold(i+1,0),palette[2-i],4);
       }
     }
     return true;

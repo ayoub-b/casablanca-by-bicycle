@@ -14,6 +14,36 @@ export function southMarquee(g,shop){
 }
 export function southInterior(g,shop){
   const id=shop.point;
+  if(id===945){
+    // Receding amber vestibule behind the white carved surround.
+    g.save();
+    const rect=(c,...a)=>{g.fillStyle=c;g.fillRect(...a)};
+    const warm=g.createRadialGradient(246,102,7,253,123,185);
+    warm.addColorStop(0,'#ffec96');warm.addColorStop(.38,'#e58d31');warm.addColorStop(1,'#482011');
+    rect(warm,0,0,512,384);
+    rect('#4d2016',201,109,108,193);
+    rect('#9e4923',209,117,92,181);
+    for(let i=0;i<5;i++){
+      const x=210+18*i;
+      rect('#44271e',x,122,16,169);
+      rect('#a86439',x+2,126,12,101);
+      rect('#eab36d',x+5,139,3,68);
+    }
+    for(const dir of [-1,1])for(let i=0;i<3;i++){
+      const x=253+dir*(64+i*34),y=100-29*i;
+      rect('#7c371d',x,y,4,284-y);
+      rect('#f1b85f',x+4,y,3,284-y);
+      rect('#ffe294',x-11,y+46,22,25);
+      rect('#fffad0',x-7,y+49,14,18);
+    }
+    for(let i=0;i<9;i++){
+      const x=255+(i-4)*7,y=65+Math.cos(i*1.57)*7;
+      rect('#8c4a24',x,0,2,y);rect('#fff4ab',x-2,y,7,11);
+    }
+    rect('#63261c',0,300,512,84);
+    for(let i=0;i<8;i++)rect('#d99956',170+i*24,301,6,79);
+    g.restore();return true;
+  }
   if(id!==330&&id!==352)return false;
   // Keep the glazed door's etched ear at Anfa. Californie's corner cases
   // are unobstructed, with pendant lamps and a warmer ceiling.
@@ -119,10 +149,16 @@ export function southStudy(ctx){
     }
     for(let k=-6;k<=6;k++){
       block(k*.279,3.539,.368,.176,.263,.165,'#ccbea9');
-      fan(k*.279,3.416,.457,.094,.113,stucco,.041);
+      // Five facets are sufficient for each 18 cm blind arch.
+      const pt=(j,t)=>[k*.279+(.097-t)*Math.cos(j*Math.PI/5),3.416+(.118-t)*Math.sin(j*Math.PI/5),.457];
+      for(let j=0;j<5;j++)quad(pt(j,0),pt(j+1,0),pt(j+1,.037),pt(j,.037),stucco);
     }
     block(0,h-.296,.428,4.234,.592,.819,stucco);
     panel(0,h-.279,.849,3.196,.48,white,sign,nameUV);
+    for(const d of sides){
+      panel(d*.668,1.98,.295,.042,2.85,'#d7ad64');
+      for(const y of [1.32,1.93,2.54,3.06])panel(d*.801,y,.377,.058,.103,'#ffde81',bulb);
+    }
     panel(-w*.343,2.64,.097,2.324,.63,'#b99f98',7,nameUV);
     return true;
   }

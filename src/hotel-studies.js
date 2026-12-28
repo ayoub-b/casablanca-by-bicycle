@@ -96,6 +96,11 @@ export function hotelStudy(ctx){
           if(s>0)quad(a,b,c,d,'#304970');else quad(b,a,d,c,'#274265');
         }
         face(Y,Y-.042,Z+.006,black);
+        if(i===3){
+          const l=edge(.018,Y-H+.049,Z+.014),r=edge(.978,Y-H+.049,Z+.014);
+          const a=[l[0],l[1]+.021,l[2]],b=[r[0],r[1]+.021,r[2]];
+          if(s>0)quad(l,r,b,a,'#e1aa6c',bulb);else quad(r,l,a,b,'#e1aa6c',bulb);
+        }
         const a=edge(0,Y,Z),b=edge(1,Y,Z);
         const c=[b[0],b[1],.035],d=[0,Y,.035];
         quad(a,b,c,d,black);quad(a,d,c,b,black);
@@ -366,7 +371,7 @@ export function hotelMarquee(g,shop){
 // survey. Reuse the lower part of the window atlas and its live reflections.
 export function hotelInterior(g,shop){
   const i=shop.point;
-  if(![40,43,54,197,341].includes(i))return false;
+  if(![40,41,43,54,197,341].includes(i))return false;
   g.save();
   g.beginPath();g.rect(0,0,512,384);g.clip();
   const fill=(c,...p)=>{g.fillStyle=c;g.fillRect(...p)};
@@ -391,7 +396,44 @@ export function hotelInterior(g,shop){
   }
   const warm='#fff2ca',deep='#181618';
   fill(deep,0,0,512,384);
-  if(i===40){
+  if(i===41){
+    // Through the bowed atrium. A recessed gallery on the mezzanine,
+    // a pair of tall piers, pendant lights and lounge seating below.
+    fill(band(0,171,'#313641','#c07e3f','#673a1c'),0,0,512,170);
+    fill(band(170,214,'#31221e','#945425','#2b1d16'),0,170,512,214);
+    for(const x of [51,115,209,279,382,443]){
+      fill('#4b3825',x,10,2,70);
+      glow(x,83,42,'#ffb04ee8');
+      oval('#fff1b1',x,82,6,3);
+      fill('#c98635',x-11,86,22,33);
+    }
+    for(const y of [83,123])fill('#462e1e',0,y,512,5);
+    for(let i=0;i<32;i++)fill('#51331c',i*16,83,2,40);
+    fill('#765336',0,127,512,26);
+    fill('#2e1f19',0,154,512,9);
+    for(const x of [0,336]){
+      fill('#272127',x,189,174,116);
+      fill('#af5520',x+8,216,157,72);
+      fill('#6d261d',x+19,248,134,48);
+      fill('#b54e24',x+15,279,142,21);
+      fill('#ce9652',x,318,173,9);
+      glow(x+86,208,53,'#ffb5509e');
+    }
+    for(const x of [137,339]){
+      fill('#28252a',x-5,0,48,322);
+      fill('#816547',x,23,34,296);
+      fill('#ceab78',x,34,3,259);
+      fill('#45404a',x,239,34,81);
+    }
+    fill('#312323',187,208,135,115);
+    fill('#985739',202,252,110,52);
+    for(let x=208;x<306;x+=8)fill('#ca8051',x,254,3,50);
+    fill('#ebc887',196,247,120,6);
+    path('#663127',197,322,315,322,355,384,146,384);
+    for(const x of [25,103,198,311,395,486]){
+      glow(x,177,22,'#ffac34a8');oval(warm,x,177,5,2);
+    }
+  }else if(i===40){
     // Marriott. Amber vestibule with bronze, pale green glass fins and
     // warm light spilling onto the dark central carpet.
     fill(band(90,250,'#2e2119','#bd713d','#673417'),0,88,512,247);

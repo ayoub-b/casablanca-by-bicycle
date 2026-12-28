@@ -12,11 +12,23 @@ async function fonts(){
   }
   await Promise.all(faces);
 }
-let assets;
+let assets,surface;
+// A worker paints one atlas at a time. transferToImageBitmap replaces the
+// backing store, but the context still remembers transforms, clips and ink.
+function canvasFor(size){
+  if(surface?.width===size){
+    surface.getContext('2d').reset();
+    return surface;
+  }
+  const canvas=new OffscreenCanvas(size,size);
+  const g=canvas.getContext('2d',{alpha:false});
+  surface=typeof g?.reset==='function'?canvas:null;
+  return canvas;
+}
 self.onmessage=async({data:{shop,size}})=>{
   try{
     const [photos]=await (assets??=Promise.all([samples(),fonts()]));
-    const image=paintWindow(new OffscreenCanvas(size,size),shop,photos).transferToImageBitmap();
+    const image=paintWindow(canvasFor(size),shop,photos).transferToImageBitmap();
     self.postMessage(image,[image]);
   }catch{self.postMessage(null)}
 };

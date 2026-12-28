@@ -10,6 +10,12 @@ A bicycle ride through the real streets of central Casablanca, in the browser. N
 
 The extension covers Triangle d’Or, Maârif Centre, Maârif Extension, Centre-Ville, Bouchentouf – Al Fida, Aïn Chock, Bachkou – Californie and Ziraoui. The groups include nearby streets. There are 192 more addresses and 60 street elevations with upper floors across the full set. Roof heights at the Marriott, Royal Mansour, Prince de Paris and Novotel are estimates based on storey counts. Reference coverage includes 35 clear storefronts and 35 partial views, one archive, one building view and 21 brand references. The other 339 addresses have no verified exterior photo. Unseen elevations, materials and details are interpreted. The public extension is separate from the main ride during evaluation.
 
+### Three stops by bike
+
+In the [extended ride](https://ayoub-b.github.io/casablanca-by-bicycle/exploration.html?place=centre-ville), start riding and open the map with M. Pick mixed stops, cafés or hotels. A bicycle beside a distance means the guide has calculated a route. The three-stop button shows the approximate total. Press G to follow the route automatically. Open the map to check remaining stops or end the route. Discovery progress stays in this browser under `casa.discoveries`. The [hotel comparison](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#41-lobby) shows daytime and nighttime views from the same camera.
+
+The [source branch](https://github.com/ayoub-b/casablanca-by-bicycle/tree/city-elevations) includes the geometry and discovery checks. Run `node scripts/check-addresses.mjs`, `node scripts/check-discovery.mjs` and `node scripts/check.mjs screenshots addresses districts` from that checkout. To compare worker canvases, run `node scripts/check-window-worker.mjs /path/to/previous-checkout`.
+
 ## What you can do
 
 - **Ride** anywhere in the centre, and in CIL and Casablanca Finance City to the south-west, or simply follow the coast. Stop for tea, listen to the street or look around.

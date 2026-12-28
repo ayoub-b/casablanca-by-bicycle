@@ -231,17 +231,84 @@ export class UI {
   /** Going anywhere: a box to type in, the map to tap, and a card for the place chosen. type: open the keyboard at once. */
   find(maps, finder, here, st, type) {
     const t = this.t, f = this.f, L = this.set.lang, v = this.veil(`<div><div class="sheet"><header><div class="box">${G('find')}<input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${f.ask}" aria-label="${f.goto}"><button class="wipe" aria-label="${f.clear}" hidden>${G('x')}</button></div><button class="x">${t.close}</button></header><div id="found" aria-live="polite"></div></div><div class="mapw"><canvas id="big"></canvas><div class="zoom"><button aria-label="+">+</button><button aria-label="−">−</button></div><span class="attr" dir="ltr">© OpenStreetMap contributors, Overture Maps</span></div></div>`, 'mapbox'), box = $('found'), q = $('q'), wipe = v.querySelector('.wipe'), whole = v.firstElementChild;
-    let l = [], chosen = null, kind = ''; const far = o => km(Math.hypot(o.x - here.x, o.z - here.z)), kindName = o => o.kind === 'cross' ? f.corner : o.kind === 'point' ? f.point : f.kinds[o.kind] || '', name = o => o[L] || o.fr || f.point;
+    // Cache three previews and two connecting legs per theme for this map opening. The bike
+    // stays put while the map is open. Search never routes the whole index.
+    const trips=new Map();
+    const [chain,stopChain]={
+      fr:['Relier les 3 adresses','Arrêter le parcours'],
+      en:['Ride all 3 stops','End route'],
+      ar:['زر العناوين الثلاثة','إنهاء المسار']
+    }[L];
+    let suggestions=[];
+    const [road,air,next,city,done,free,coffee,hotels,empty]={
+      fr:['Trajet à vélo','À vol d’oiseau','À découvrir à vélo','Repères de Casablanca','Toutes les façades explorées','Libre','Cafés','Hôtels','Toutes les adresses de ce thème ont été visitées.'],
+      en:['Cycling route','Straight line','Discover by bike','Casablanca highlights','All façades explored','Any','Cafés','Hotels','You’ve visited every address in this category.'],
+      ar:['مسار الدراجة','مسافة مباشرة','اكتشف بالدراجة','معالم الدار البيضاء','اكتشفت كل الواجهات','الكل','مقاهٍ','فنادق','زرت كل العناوين في هذه الفئة.']
+    }[L];
+    const far=o=>{
+      const distance=trips.get(o.slug),routed=Number.isFinite(distance);
+      const label=routed?road:air;
+      const text=km(routed?distance:Math.hypot(o.x-here.x,o.z-here.z));
+      return `<bdi title="${label}" aria-label="${label} ${text}">${routed?G('bike').replace('<svg ','<svg style="width:17px;height:17px;vertical-align:middle;margin-inline-end:4px" '):'≈ '}${text}</bdi>`;
+    };
+    let l = [], chosen = null, kind = ''; const kindName = o => o.kind === 'cross' ? f.corner : o.kind === 'point' ? f.point : f.kinds[o.kind] || '', name = o => o[L] || o.fr || f.point;
     const row = (o, i) => `<li><button class="p ${o.off ? 'off' : ''}" data-i="${i}" ${o.id ? `data-id="${o.id}"` : ''}><i class="dot ${o.id && st.reached.has(o.id) ? 'y' : ''}">${G(o.kind)}</i><span><b dir="auto">${esc(name(o))}</b><small>${o.off ? f.off : kindName(o)}</small></span><em dir="ltr">${far(o)}</em></button></li>`;
     const show = (parts, foot = '') => { l = parts.flatMap(p => p[1]); let i = 0; box.innerHTML = this.chips(kind) + parts.filter(p => p[1].length).map(([h, m]) => `${h ? `<h3>${h}</h3>` : ''}<ul>${m.map(o => row(o, i++)).join('')}</ul>`).join('') + (foot ? `<p class="fine">${foot}</p>` : ''); box.scrollTop = box.parentNode.scrollTop = 0; };
-    const start = () => { kind = ''; show([[f.recent, st.recent.map(o => ({ ...o, off: !finder.inside(o.x, o.z) }))], [L==='ar'?'جنوب الدار البيضاء':L==='fr'?'Casablanca Sud':'South Casablanca', finder.all.filter(o=>o.slug)], [this.set.game ? `${t.places} <small dir="ltr">${st.reached.size}/${PLACES.length}</small>` : t.places, finder.of('place', here)]], f.hint); };
+    const start = () => {
+      kind = '';
+      const {picks,other,chain:canChain}=st.discovery.nearby(finder.all,here);
+      if(st.preview)for(const p of picks){
+        if(!trips.has(p.slug))trips.set(p.slug,st.preview(p.arrival));
+      }
+      suggestions=picks;
+      const count=st.discovery.seen.size,total=st.discovery.shops.size;
+      show([
+        ['',picks],
+        [f.recent,st.recent.map(o=>({...o,off:!finder.inside(o.x,o.z)}))],
+        [city,other],
+        [this.set.game ? `${t.places} <small dir="ltr">${st.reached.size}/${PLACES.length}</small>` : t.places, finder.of('place', here)]
+      ],f.hint);
+      const title=count===total?done:next;
+      const upcoming=st.target?.sequence?[st.target,...st.target.sequence]
+        .map(p=>'<bdi>'+esc(name(p))+'</bdi>').join(' · '):'';
+      const filters=[['',free],['cafe',coffee],['hotel',hotels]].map(([key,label])=>
+        `<button data-theme="${key}" aria-pressed="${key===st.discovery.theme}">${label}</button>`).join('');
+      box.querySelector('.chips').insertAdjacentHTML('afterend',
+        `<h3>${title} <small dir="ltr">${count}/${total}</small></h3>`+
+        (count===total?'':`<div class="chips" role="group" aria-label="${next}">${filters}</div>`)+
+        (st.target?.sequence?`<p class="fine" data-upcoming>${upcoming}</p><div class="chips"><button data-end-stops>${stopChain} · ${3-st.target.sequence.length}/3</button></div>`:'')+
+        (finder.data&&!picks.length&&count!==total?`<p class="fine">${empty}</p>`:''));
+
+      if(st.preview&&!st.target?.sequence&&canChain&&picks.every(p=>Number.isFinite(trips.get(p.slug)))){
+        let length=trips.get(picks[0].slug);
+        for(let i=1;i<3;i++){
+          const key=picks[i-1].slug+'>'+picks[i].slug;
+          if(!trips.has(key))trips.set(key,st.preview(picks[i].arrival,picks[i-1].arrival));
+          length+=trips.get(key);
+        }
+        if(Number.isFinite(length))box.querySelector('ul').insertAdjacentHTML('afterend',
+          `<div class="chips"><button data-three-stops>${G('bike')}${chain} · <bdi dir="ltr">≈ ${km(length)}</bdi></button></div>`);
+      }
+    };
     const list = () => { const s = q.value.trim(); wipe.hidden = !s; whole.classList.toggle('typing', !!s || document.activeElement === q && this.touch); if (!s) return kind ? of(kind) : start(); kind = ''; const r = finder.search(s, here); if (!r.length) show([], finder.point(s)?.short ? f.short : f.none); else show([['', r]], /^\s*(n[°o]\s*)?\d+\s*(bis|ter)?[\s,]+[^\d\s,.]/i.test(s) && r[0].kind === 'street' ? f.no : ''); }, of = k => { kind = k; show([[f.many[k], finder.of(k, here)]]); };
     const pick = (o, fly = true) => {
       chosen = o; whole.classList.remove('typing'); q.blur(); maps.mark(o, fly); const p = o.id && PLACES.find(p => p.id === o.id), a = finder.area(o.x, o.z), twin = o.kind !== 'place' && L !== 'ar' && o.ar !== o.fr ? o.ar : '';
       box.innerHTML = `<div class="pick"><button class="link" data-back>${G('back')}${f.back}</button><div class="head"><i class="dot ${p && st.reached.has(o.id) ? 'y' : ''}">${G(o.kind)}</i><div><h2 dir="auto">${esc(name(o))}</h2>${twin ? `<p lang="ar">${esc(twin)}</p>` : ''}<p>${[kindName(o), o.kind === 'area' ? '' : a && esc(a[L]), `<span dir="ltr">${far(o)}</span>`].filter(Boolean).join(' · ')}</p></div></div>${p ? `<p>${p.t[L]}</p>` : ''}${o.off ? `<p class="fine">${f.offLong}</p>` : `<div class="two"><button class="go" data-do="here">${f.here}</button><button class="alt" data-do="ride">${G('bike')}${f.ride}</button><button class="alt" data-do="share">${G('link')}<span>${f.share}</span></button></div>`}</div>`; box.scrollTop = box.parentNode.scrollTop = 0; box.querySelector('[data-do]')?.focus({ preventScroll: true });
     };
     box.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return; if (b.dataset.i) pick(l[b.dataset.i]); else if ('back' in b.dataset) { chosen = null; maps.mark(null); list(); } else if (b.dataset.kind) { q.value = ''; wipe.hidden = true; q.blur(); whole.classList.remove('typing'); if (b.dataset.kind === kind) start(); else of(b.dataset.kind); }
+      const b = e.target.closest('button'); if (!b) return;
+      if ('threeStops' in b.dataset){
+        this.act.place(suggestions[0],true,suggestions.slice(1));
+        return;
+      }
+      if ('endStops' in b.dataset){this.act.endStops();return}
+      if ('theme' in b.dataset) {
+        st.discovery.theme=b.dataset.theme;
+        q.blur(); start();
+        box.querySelector('[data-theme][aria-pressed=true]')?.focus({preventScroll:true});
+        return;
+      }
+      if (b.dataset.i) pick(l[b.dataset.i]); else if ('back' in b.dataset) { chosen = null; maps.mark(null); list(); } else if (b.dataset.kind) { q.value = ''; wipe.hidden = true; q.blur(); whole.classList.remove('typing'); if (b.dataset.kind === kind) start(); else of(b.dataset.kind); }
       else if (b.dataset.do === 'share') this.act.share(chosen, ok => { if (b.isConnected) b.querySelector('span').textContent = ok ? f.copied : this.act.link(chosen); }); else if (b.dataset.do) this.act.place(chosen, b.dataset.do === 'ride');
       else if (b.dataset.luck) { const c = finder.all.filter(o => o.kind === 'street' && !o.off); pick(c[Math.random() * c.length | 0]); }
       else if (b.dataset.me) { const sorry = m => { if (box.isConnected) { start(); box.insertAdjacentHTML('afterbegin', `<p class="warn">${m}</p>`); } }; if (!navigator.geolocation) sorry(f.meFail); else navigator.geolocation.getCurrentPosition(p => { if (!box.isConnected) return; const o = finder.point(`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`); if (!o || o.off) sorry(f.meOff); else pick(o); }, () => sorry(f.meFail), { timeout: 9000, maximumAge: 60000 }); }

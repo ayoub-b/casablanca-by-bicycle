@@ -52,6 +52,7 @@ for(const {storefronts} of city.buildings)if(storefronts){
   }
 }
 let triangles=0;
+const memory=[{bytes:0,original:0},{bytes:0,original:0}];
 for(const [id,s] of fronts){
   const [name,kind,x,z]=finder.data.list[id];
   assert.equal(finder.all.find(p=>p.slug===s.slug)?.kind,finder.data.kinds[kind],name);
@@ -74,7 +75,26 @@ for(const [id,s] of fronts){
       assert.equal(attr.count,geo.attributes.position.count);
       assert.ok(attr.array.every(Number.isFinite),name);
     }
-    assert.ok(geo.attributes.uv.array.every(v=>v>=0&&v<=1),'UV outside atlas for '+name);
+    const {position,uv,color,normal,role}=geo.attributes;
+    for(const attr of [uv,color]){
+      assert.ok(attr.normalized&&attr.array instanceof Uint16Array,name);
+      for(let i=0;i<attr.count;i++)for(let j=0;j<attr.itemSize;j++){
+        const v=attr.getComponent(i,j);
+        assert.ok(v>=0&&v<=1,name);
+      }
+    }
+    assert.ok(normal.normalized&&normal.array instanceof Int8Array,name);
+    assert.ok(role.array instanceof Float32Array&&position.array instanceof Float32Array,name);
+    for(let i=0;i<normal.count;i++){
+      const length=Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i));
+      assert.ok(length===0||Math.abs(length-1)<.007,name);
+    }
+    const bytes=Object.values(geo.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+    assert.ok(bytes<=29*position.count,'Attribute budget exceeded for '+name);
+    assert.ok(geo.index.array instanceof Uint16Array,name);
+    const budget=memory[+detail];
+    budget.bytes+=bytes+geo.index.array.byteLength;
+    budget.original+=48*position.count+geo.index.array.byteLength;
     assert.ok(geo.attributes.role.array.includes(1),'Missing sign for '+name);
     assert.ok(geo.index.array.every(i=>i<geo.attributes.position.count),name);
     assert.ok(geo.attributes.role.array.every(role=>(Number.isInteger(role)&&role>=0&&role<=7)||(role>=8&&role<=9)||role===10),name);
@@ -85,6 +105,10 @@ for(const [id,s] of fronts){
 }
 // The original 240 storefronts averaged 1,129 triangles per address.
 assert.ok(triangles/fronts.size<=1129,'Storefront triangle budget exceeded');
+for(const [detail,{bytes,original}] of memory.entries()){
+  assert.ok(bytes<=original*.63,'Expected at least 37% smaller geometry buffers');
+  console.log(detail?'Full':'Light','geometry bytes including indices',original,'to',bytes);
+}
 assert.equal(slugs.size,432);
 assert.equal(names.size,432);
 assert.equal(finder.all.filter(p=>slugs.has(p.slug)).length,432);

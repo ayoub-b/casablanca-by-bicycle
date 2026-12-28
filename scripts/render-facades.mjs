@@ -34,7 +34,7 @@ try{
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await p.route('**/favicon.ico',r=>r.fulfill({status:204}));
   await p.goto(url+'data/places.json');
-  const list=await p.evaluate(async({upper,night})=>{
+  const list=await p.evaluate(async({upper,night,street})=>{
    const T=await import('/vendor/three.module.js');
    const {City}=await import('/src/city.js');
    const {survey}=await import('/src/address-book.js');
@@ -70,12 +70,19 @@ try{
        cam.position.set(-x0-distance*.13,H*.38,distance);
        cam.lookAt(-x0,H*.49,0);
      }
+     if(street){
+       // Oblique pedestrian view. Check overhangs and the occupied bays below.
+       const d=Math.min(19,Math.max(11,s.w*1.12));
+       cam.fov=52;cam.updateProjectionMatrix();
+       cam.position.set(d*.43,1.67,d);
+       cam.lookAt(0,s.h*.94,0);
+     }
      renderer.render(scene,cam);
      const current=JSON.stringify(renderer.info.memory); if(window.usage&&window.usage!==current)throw Error('growth '+window.usage+' '+current);window.usage=current;
      return renderer.domElement.toDataURL('image/webp',.86).split(',')[1];
    };
    return [...all.values()].filter(s=>!upper||s.upper).map(s=>s.point);
-  },{upper:!!process.env.ELEVATIONS,night:!!process.env.DUSK});
+  },{upper:!!process.env.ELEVATIONS,night:!!process.env.DUSK,street:!!process.env.OBLIQUE});
   const selected=ids.length?ids.map(Number):list;
   for(const n of selected){
     if(!list.includes(n))throw Error('Unknown point '+n);
