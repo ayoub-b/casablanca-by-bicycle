@@ -9,6 +9,12 @@ export function windowGoods(shop,{block,panel,quad,inner,entry,doorW,ceramic}){
   const gold='#ce9952',milk='#f3e7d0',cedar='#78422c',dark='#341f19';
   const blue='#277880',rust='#ba5633',z=.29;
   const patisserie=kind==='bakery',coffee=kind==='cafe';
+  const juice=/juice|organic kitchen|jus frais/i.test(name);
+  const takeaway=/snack|keb|tako|doner|bocadillo|grill|burger|donald|chicken/i.test(name);
+  const asian=/sushi|wok|asia|thai|thaï|china|viet|jap|seoul/i.test(name);
+  const pizza=/pizz|forno|napoli|trattoria/i.test(name);
+  const tea=/thé|tea|riad|ryad|mounia|maroc|pastilla|orient|dar el|argana/i.test(name)||
+    (coffee&&shop.point%5===1&&!/coffee|espresso/i.test(name));
   const bays=[];
   for(const d of [-1,1]){
     const a=entry+d*doorW/2,w=Math.abs(inner*d/2-a);
@@ -57,8 +63,9 @@ export function windowGoods(shop,{block,panel,quad,inner,entry,doorW,ceramic}){
     ring(x,y+.152,.115,.104,.019,milk);
   }
   function coffeePot(x,y){
-    ring(x,y,.096,.134,.137,blue);
-    ring(x,y+.137,.134,.08,.102,blue);
+    const glaze=shop.design.level?blue:pick(['#b2b6af',blue,'#ad7438','#d6c6a9']);
+    ring(x,y,.096,.134,.137,glaze);
+    ring(x,y+.137,.134,.08,.102,glaze);
     ring(x,y+.239,.093,.027,.059,gold);
     ring(x,y+.298,.031,.023,.042,dark);
     quad([x+.081,y+.039,z],[x+.282,y+.288,z],[x+.24,y+.28,z],[x+.088,y+.165,z],gold);
@@ -101,53 +108,107 @@ export function windowGoods(shop,{block,panel,quad,inner,entry,doorW,ceramic}){
     }
   }
 
-  // Vary the display rhythm without covering the entire shopfront.
+  function drinks(x,y,w){
+    const n=Math.min(5,Math.floor(w/.205));
+    for(let i=0;i<n;i++){
+      const u=x+(i-(n-1)*.5)*.198,h=.154+.06*rand();
+      const juiceColor=pick(['#9ca841','#e9af26','#cc6730','#d66e49']);
+      ring(u,y,.057,.086,h,juice?juiceColor:milk);
+      ring(u,y+h,.091,.091,.028,juice?milk:dark);
+      if(juice)panel(u+.038,y+h+.088,z,.015,.142,i%2?milk:rust);
+      else ring(u,y+.041,.067,.078,.073,i%2?base:cedar);
+    }
+  }
+  function seasoning(x,y){
+    for(let i=-1;i<=1;i++){
+      const u=x+i*.17,h=asian?.132:.206+.036*rand();
+      const c=asian?dark:i===1?rust:i===0?'#d8a139':milk;
+      ring(u,y,.064,.068,h,c);
+      ring(u,y+h,.068,.025,.039,c);
+      ring(u,y+h+.039,.026,.014,.058,asian?rust:milk);
+      if(asian)panel(u,y+.067,z+.068,.052,.082,'#ceaf76');
+    }
+  }
+  function pizzaBoxes(x,y,w){
+    for(let i=0;i<4;i++){
+      const u=x+.032*rand()-.016,v=y+i*.068;
+      block(u,v+.032,.264,w,.064,.29,i%2?milk:'#d7aa77');
+      panel(u,v+.044,.41,w,.023,i%2?rust:'#376745');
+      panel(u,v+.036,.412,.12,.026,cedar);
+    }
+  }
+
+  // Photo studies keep the arrangements authored for their individual bays.
+  // Leave the last pane clear in the other shops to see the kitchen.
+  const authored=!!shop.design.level;
   const start=Math.floor(rand()*bays.length);
-  for(let i=0;i<Math.min(bays.length,4);i++){
+  for(let i=0;i<Math.min(bays.length,authored?4:3);i++){
     const {x,w}=bays[(start+i)%bays.length];
     const span=Math.min(w,1.58);
-    if(i===0&&/organic kitchen/i.test(name)){
-      const y=stand(x,span,.16);
-      for(let j=0;j<9;j++){
-        const c=j<4?'#ec9a24':'#9eac45',u=x+(j%5-2+(j>4?.5:0))*.198;
-        const v=y+.148*(j>4);
-        ring(u,v,.054,.107,.116,c);
-        ring(u,v+.116,.107,.034,.077,c);
-        ring(u,v+.193,.028,.01,.034,'#526035');
-      }
-      for(let j=0;j<2;j++)block(x,y+.046+j*.085,.403,1.06,.049,.03,cedar);
-    }else if(i===1){
+    if(i===3)plant(x,.60,.58+rand()*.39);
+    else if(i===1&&authored){
       const d=rand()>.5?1:-1;
       plant(x+d*span*.237,.60,.78+rand()*.24);
       if(w>1.17)plant(x-d*span*.212,.60,.49+rand()*.18);
-    }else if(i===0){
+    }else if(i===2&&authored){
+      const y=stand(x,span*.88,.12+rand()*.135);
+      if(patisserie)parcels(x,y);
+      else if(coffee)sweets(x,y,5,2);
+      else{coffeePot(x-.18,y);card(x+.285,y)}
+    }else if(i===1){
+      if(!takeaway&&rand()<.81){
+        const d=rand()>.5?1:-1;
+        plant(x+d*span*.204,.60,.78+rand()*.32);
+        if(w>1.17&&rand()<.27)plant(x-d*span*.212,.60,.49+rand()*.18);
+      }
+    }else if(i===2){
+      if(patisserie&&span>1.11)parcels(x,stand(x,span*.88,.18));
+      else if(juice&&span>1.12){
+        const y=stand(x,span,.16);
+        for(let j=0;j<9;j++){
+          const c=j<4?'#ec9a24':'#9eac45',u=x+(j%5-2+(j>4?.5:0))*.198;
+          const v=y+.148*(j>4);
+          ring(u,v,.054,.107,.116,c);
+          ring(u,v+.116,.107,.034,.077,c);
+          ring(u,v+.193,.028,.01,.034,'#526035');
+        }
+        for(let j=0;j<2;j++)block(x,y+.046+j*.085,.403,1.06,.049,.03,cedar);
+      }else if(coffee&&rand()<.42)sweets(x,stand(x,span,.17),Math.min(5,Math.floor(span/.18)),2);
+    }else{
       const y=stand(x,span,.17+rand()*.14);
-      if(patisserie){
-        sweets(x,y,Math.min(7,Math.floor(span/.18)),2);
-      }else if(coffee){
+      if(patisserie)sweets(x,y,Math.min(7,Math.floor(span/.18)),2);
+      else if(juice)drinks(x,y,span);
+      else if(asian||takeaway){
+        const d=shop.seed%2?-1:1;
+        seasoning(x+d*Math.max(0,span*.5-.295),y);
+        if(span>1.07)card(x-d*.275,y);
+        if(asian&&span>1.27){
+          ring(x,y,.064,.081,.217,cedar);
+          for(let j=0;j<8;j++)panel(x+.015*(j-3.5),y+.291+.041*rand(),z,.01,.19,gold);
+        }
+      }else if(pizza)pizzaBoxes(x,y,Math.min(.76,span-.05));
+      else if(coffee&&(tea||authored)){
         coffeePot(x,y);
-        for(const d of [-1,1])cup(x+d*.34,y,1+rand());
+        if(authored||span>.94)for(const d of [-1,1])cup(x+d*.34,y,1+rand());
         if(span>1.32)cup(x-.556,y,1.21);
-      }else if(/tajine|cantine|maroc|salut casa|tradition|mounia|casa jose|tunisiano/i.test(name)){
-        for(let j=-1;j<=1;j++)tagine(x+j*.347,y,[blue,rust,base][j+1],.86+rand()*.39);
+      }else if(coffee){
+        if(/cups|coffee|boost|espresso/i.test(name))drinks(x,y,span);
+        else{
+          card(x-.19,y);
+          cup(x+.143,y,1.08);
+          if(span>1.16)cup(x+.415,y,1.44);
+        }
+      }else if(tea||/tajine|cantine|salut casa|tradition|tunisiano/i.test(name)){
+        const n=Math.min(3,Math.floor(span/.347));
+        for(let j=0;j<n;j++)tagine(x+(j-(n-1)/2)*.347,y,[rust,blue,base][j],.86+rand()*.39);
       }else{
         card(x,y);
-        for(const d of [-1,1]){
+        if(authored||span>1.09)for(const d of [-1,1]){
           const u=x+d*.378;
           for(let j=0;j<3;j++)ring(u,y+.038*j,.104,.153,.037,j===1?base:milk);
           ring(u,y+.114,.148,.005,.001,milk);
         }
       }
-    }else if(i===2){
-      const y=stand(x,span*.88,.12+rand()*.135);
-      if(patisserie)parcels(x,y);
-      else if(coffee)sweets(x,y,5,2);
-      else{
-        coffeePot(x-.18,y);
-        card(x+.285,y);
-      }
-    }else{
-      plant(x,.60,.58+rand()*.39);
     }
   }
 }

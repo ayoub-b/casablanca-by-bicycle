@@ -1,3 +1,8 @@
+import {outsideFirst} from './front-depth.js';
+import {novotel} from './hotel-lobbies.js';
+import {southStudy} from './south-shops.js';
+import {localStudy} from './local-shops.js';
+import {buildElevation} from './elevations.js';
 import {iloliStudy} from './iloli-study.js';
 import {amoudStudy} from './amoud-study.js';
 // One mesh per active address. Local +X is right when viewed from the
@@ -15,7 +20,7 @@ const solid=0,sign=1,glass=2,bulb=3,cloth=4,ceramic=5,marble=6;
 const glassUV=[.008,.994,.992,.206],nameUV=[.004,.196,.996,.004];
 const white='#ffffff';
 
-export function frontGeometry(shop){
+export function frontGeometry(shop,detail=true){
   const {w,h,seed,kind,base}=shop;
   const pos=[],uv=[],colors=[],roles=[],ix=[];
   const palette=new Map();
@@ -144,10 +149,11 @@ export function frontGeometry(shop){
     if(!slope)for(let k=.43;k<W;k+=.85)
       panel(x-W/2+k,y-.09,depth+.005,.066,.037,'#ffdea2',bulb);
   }
-  const ctx={shop,quad,panel,block,column,slats,fan,planter,shrub,plaque,canopy,
+  const ctx={shop,detail,quad,panel,block,column,slats,fan,planter,shrub,plaque,canopy,
     wall,metal,width,step,lintel,doorW,entry,sign,glass,bulb,cloth,ceramic,
     marble,solid,nameUV,glassUV,ink,cream,white,wood,bronze,sides};
-  if(!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
+  if(id===41)novotel(ctx);
+  else if(!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
 
   function standardFront(){
     block(0,step*.5,.24,w,step,.48,sidewalk);
@@ -176,6 +182,17 @@ export function frontGeometry(shop){
       else block(s*width/2,lintel/2,.149,bloom?.096:.074,lintel,.156,metal);
     }
     const dress=kind==='bakery'||kind==='cafe'||kind==='eat';
+    // Keep documented elevations intact. Other doors follow their trade:
+    // timber joinery for traditional shops, narrow single-leaf metal doors
+    // for counter service, glass with brass fittings for confectioners.
+    const generic=!d.level&&!hotel&&!film&&!blade;
+    const type=!generic?'original':
+      feature==='arch'||/artisan|riad|orient|thé|tea|مكتبة/i.test(shop.name)?'timber':
+      /snack|juice|keb|sushi|tako|pizz|burger|bocadillo/i.test(shop.name)?'single':
+      kind==='bakery'||feature==='brass'||seed%4===0?'brass':
+      seed%3===0?'timber':seed%3===1?'single':'steel';
+    const timber=type==='timber',single=type==='single',brass=type==='brass';
+    const casing=timber?'#734830':brass?'#ab875e':single?'#ada99c':frame;
     const apron=dress&&(bloom||!d.level||[392,212,81].includes(id));
     for(const s of sides){
       const a=entry+s*doorW/2,b=s*width/2,W=Math.abs(b-a),x=(a+b)/2;
@@ -184,6 +201,14 @@ export function frontGeometry(shop){
       const plinth=apron?.57:film?.36:step+.08;
       block(x,(plinth+step)/2,.138,W,plinth-step,.172,film?'#373733':frame);
       block(x,plinth,.173,W,.039,.232,metal);
+      if(generic&&apron&&(timber||brass||feature==='tile')){
+        const n=Math.max(1,Math.round(W/.97));
+        for(let j=0;j<n;j++){
+          const X=a+s*W*(j+.5)/n;
+          panel(X,.342,.231,W/n-.052,.337,casing);
+          panel(X,.342,.239,W/n-.097,.28,timber?wood:base,feature==='tile'?ceramic:solid);
+        }
+      }
       if(bloom){
         for(let j=0;j<3;j++){
           const X=a+s*W*(j+.5)/3;
@@ -228,16 +253,71 @@ export function frontGeometry(shop){
         }
       }
     }
-    // The door has a separate bronze shoe, a frame casting its own shadow,
-    // and a second line of light on the cylindrical pulls.
-    for(const s of sides){
-      block(entry+s*doorW*.5,lintel/2,.156,.095,lintel,.193,frame);
-      block(entry+s*.111,1.31,.236,.037,.58,.102,metal);
-      panel(entry+s*.111,1.31,.288,.012,.56,cream);
+    if(generic){
+      const midpoint=(transom+step)*.5;
+      const split=single?entry-(entrySide||1)*doorW*.199:entry;
+      const shoe=timber?.57:single?.18:brass?.33:.12;
+      for(const s of sides){
+        const x=entry+s*doorW*.5;
+        block(x,(step+lintel)*.5,.205,timber?.166:.103,lintel-step,.279,casing);
+        panel(x+.023*s,(step+lintel)*.5,.349,.023,lintel-step,brass?cream:ink);
+        const W=Math.abs(split-x),u=(x+split)*.5;
+        panel(u,step+shoe*.5,.221,W,shoe,casing);
+        if(timber||brass){
+          panel(u,step+shoe*.5,.226,W-.126,shoe-.086,timber?bronze:frame);
+          panel(u,step+shoe*.5,.23,W-.174,shoe-.142,timber?wood:base);
+        }
+        if(single&&s!==(entrySide||1))continue;
+        const handle=split+s*(single?.145:.114),h=brass?.96:timber?.34:single?.42:.68;
+        block(handle,1.22,.265,.042,h,.166,timber||brass?bronze:ink);
+        panel(handle,1.22,.352,.014,h-.028,cream);
+      }
+      block(split,midpoint,.186,timber?.114:.064,transom-step,.158,casing);
+      block(entry,transom,.19,doorW,.117,.263,casing);
+      if(timber){
+        fan(entry,transom+.036,.246,doorW*.46,lintel-transom-.054,bronze,.048);
+        for(let j=-2;j<=2;j++){
+          const a=j*.48,x=entry+.59*Math.sin(a),y=transom+.053+.292*Math.cos(a);
+          quad([entry-.013,transom,.24],[entry+.013,transom,.24],[x+.013,y,.24],[x-.013,y,.24],bronze);
+        }
+      }else if(single){
+        for(let j=0;j<4;j++)panel(entry,transom+.11+j*.074,.235,doorW-.091,.042,frame);
+      }else{
+        panel(entry,transom+.045,.33,doorW,.017,cream);
+        panel(entry,1.04,.138,doorW,.037,casing);
+      }
+      if(timber||brass||entrySide){
+        const mat=timber?'#833321':brass?'#492621':'#353432';
+        block(entry,step+.009,.345,doorW-.072,.017,.427,mat);
+        if(detail)for(let j=0;j<3;j++)panel(entry,.083+j*.014,.512,doorW-.105,.007,mat);
+      }
+      if(single&&awning==='none'&&entrySide){
+        const awningW=doorW+.41,depth=.846;
+        canopy(entry,awningW,seed%2?'#8f3727':base,depth,.187);
+        for(const s of sides)panel(entry+s*(awningW*.5-.129),lintel-.253,depth+.005,.068,.168,cream);
+      }
+      if(!single&&!timber)block(0,transom,.129,width,.061,.118,frame);
+      else if(timber&&detail){
+        for(const s of sides){
+          const a=entry+s*doorW/2,b=s*width/2,W=Math.abs(b-a);
+          if(W<.35)continue;
+          panel((a+b)*.5,transom,.194,W,.071,casing);
+          const n=Math.ceil(W/.36);
+          for(let j=1;j<n;j++)panel(a+s*W*j/n,(lintel+transom)*.5,.19,.039,lintel-transom,casing);
+        }
+      }
+    }else{
+      // The door has a separate bronze shoe, a frame casting its own shadow,
+      // and a second line of light on the cylindrical pulls.
+      for(const s of sides){
+        block(entry+s*doorW*.5,lintel/2,.156,.095,lintel,.193,frame);
+        block(entry+s*.111,1.31,.236,.037,.58,.102,metal);
+        panel(entry+s*.111,1.31,.288,.012,.56,cream);
+      }
+      block(entry,transom/2,.145,.041,transom,.119,frame);
+      block(entry,step+.1,.147,doorW,.19,.132,frame);
+      if(!bloom)block(0,transom,.129,width,.061,.118,frame);
     }
-    block(entry,transom/2,.145,.041,transom,.119,frame);
-    block(entry,step+.1,.147,doorW,.19,.132,frame);
-    if(!bloom)block(0,transom,.129,width,.061,.118,frame);
     if(id===365||id===949){
       const W=Math.min(2.64,width*.35);
       if(id===365)block(0,lintel*.5,.204,W*.65,lintel,.246,base);
@@ -334,9 +414,29 @@ export function frontGeometry(shop){
     panel(0,lintel/2,.081,width,lintel,white,glass,glassUV);
     panel(0,h/2,.046,w,h,wall);
   }
+  const ground=ix.length;
+  if(shop.upper&&!buildElevation(shop,detail,{block,panel,quad}))throw Error('Missing elevation '+shop.point);
   const g=new T.BufferGeometry();
-  for(const [key,list,size] of [['position',pos,3],['uv',uv,2],['role',roles,1],['color',colors,3]])
-    g.setAttribute(key,new T.Float32BufferAttribute(list,size));
-  g.setIndex(ix);g.computeVertexNormals();
+  g.userData.groundIndices=ground;
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('role',new T.Float32BufferAttribute(roles,1));
+  // Keep the atlas and linear colours precise even on thin gold letters
+  // and dark shop fittings. WebGL decodes normalized integers on fetch.
+  function unorm16(list,size){
+    const data=new Uint16Array(list.length);
+    for(let i=0;i<list.length;i++){
+      const v=list[i];
+      if(!(v>=0&&v<=1))throw Error('Invalid shop attribute at '+shop.point);
+      data[i]=Math.round(v*65535);
+    }
+    return new T.BufferAttribute(data,size,true);
+  }
+  g.setAttribute('uv',unorm16(uv,2));
+  g.setAttribute('color',unorm16(colors,3));
+  g.setIndex(new T.BufferAttribute(outsideFirst(pos,ix,ground),1));g.computeVertexNormals();
+  // Accumulate face normals at full precision before the final packing.
+  const normal=g.attributes.normal.array,packed=new Int8Array(normal.length);
+  for(let i=0;i<normal.length;i++)packed[i]=Math.round(normal[i]*127);
+  g.setAttribute('normal',new T.BufferAttribute(packed,3,true));
   return g;
 }

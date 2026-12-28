@@ -2735,9 +2735,62 @@ if(only.includes('addresses'))jobs.addresses=async()=>{
         && old.every(m=>!scene.children.includes(m));
       return {valid:valid.length,atShop,fromLink,budget};
     });
-    ok('240 shareable addresses and clear arrivals',result.valid===240,result.valid);
+    ok('432 shareable addresses and clear arrivals',result.valid===432,result.valid);
     ok('Gauthier deep link and streamed facade',result.atShop&&result.fromLink);
     ok('Light mode drops stale meshes and respects the budget',result.budget);
+    // Reproduce the three-stop ride from the map, including cancellation.
+    await p.evaluate(()=>{
+      ride.act.lang('fr');
+      ride.act.place(ride.G.find.all.find(o=>o.slug==='centre-ville'),false);
+      ride.act.map();
+    });
+    await p.waitForSelector('[data-three-stops]');
+    const check=await p.evaluate(()=>{
+      const box=document.querySelector('#found'),{discovery}=ride.G;
+      const rows=()=>[...box.querySelectorAll('ul:first-of-type .p')];
+      const types=[];
+      for(const key of ['hotel','cafe','']){
+        box.querySelector('[data-theme="'+key+'"]').click();
+        types.push(rows().map(r=>r.querySelector('small').textContent));
+      }
+      const first=rows()[0].querySelector('bdi').textContent;
+      return {first,types,seen:discovery.seen.size};
+    });
+    ok('Three suggestions for each theme',check.types.every(list=>list.length===3)
+      &&check.types[0].every(t=>t==='Hôtel')&&check.types[1].every(t=>t==='Café'),check.types);
+    if(out&&process.env.DISCOVERY_SHOTS){
+      await p.evaluate(()=>{if(ride.G.maps.q)window.__raf()});
+      await p.screenshot({timeout:120000,path:join(out,'discovery.png')});
+      await p.setViewportSize({width:390,height:844});
+      await p.waitForTimeout(300);
+      await p.evaluate(()=>{if(ride.G.maps.q)window.__raf()});
+      await p.screenshot({timeout:120000,path:join(out,'discovery-mobile.png')});
+    }
+    const rideCheck=await p.evaluate(()=>{
+      const {act,G,step,state}=ride;
+      const start=()=>document.querySelector('[data-three-stops]').click();
+      start();
+      const distance=state().route?.length;
+      act.map();document.querySelector('[data-end-stops]').click();
+      const cancelled=!state().route&&!state().target;
+      act.map();start();
+      dispatchEvent(new KeyboardEvent('keydown',{key:'g',code:'KeyG'}));
+      const legs=[];
+      for(let i=0;i<3;i++){
+        const {target,route}=state();
+        if(!route||!target)break;
+        legs.push([target.slug,route.length,state().auto]);
+        Object.assign(G.bike,{x:target.x,z:target.z,v:0});
+        step(.02,100+i*30);
+      }
+      return {cancelled,distance,legs,stopped:!state().route&&!state().target&&!state().auto,
+        saved:JSON.parse(localStorage.getItem('casa.discoveries')).ids.length};
+    });
+    ok('Map distance matches the actual ride',Math.abs(parseFloat(check.first)-rideCheck.distance)<=5,[check.first,rideCheck.distance]);
+    ok('Cancel clears the guide',rideCheck.cancelled);
+    ok('Following stays active across legs',rideCheck.legs.length===3&&rideCheck.legs.every(l=>l[2]),rideCheck.legs);
+    ok('Three distinct legs saved after simulated arrivals',rideCheck.stopped&&new Set(rideCheck.legs.map(l=>l[0])).size===3&&rideCheck.saved===check.seen+3,rideCheck);
+
   }finally{await p.context().close()}
 };
 if(only.includes('districts'))jobs.districts=async()=>{

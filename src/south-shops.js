@@ -1,6 +1,6 @@
 // Each shop shares one worker-painted tile with its nameplate. The two
 // patisseries have different windows but use the same nameplate.
-import {amoudMarquee} from '../src/amoud-study.js';
+import {amoudMarquee} from './amoud-study.js';
 export function southMarquee(g,shop){
   const id=shop.point;
   if(id===330||id===352)return amoudMarquee(g,{point:333,w:shop.w});
@@ -140,12 +140,12 @@ export function southStudy(ctx){
       block(s*1.637,2.444,.507,.141,.266,.113,'#ffdea6',bulb);
       for(const d of sides)block(s*1.637+d*.08,2.435,.577,.018,.411,.022,bronze);
       block(s*1.637,2.746,.551,.097,.119,.078,bronze);
-      planter(s*2.08,.07,.372,.48,.455,'#693829',13);
+      planter(s*2.08,.07,.309,.48,.455,'#693829',13);
       for(const j of [0,1,2,3])panel(s*(2.49+.604*j),1.645,.078,.018,2.938,'#785e51');
     }
     for(let j=0;j<6;j++){
-      block(0,.046+.086*j,.871-.114*j,2.32,.091,.207,'#c7beb0');
-      block(0,.049+.086*j,.878-.114*j,1.069,.098,.212,'#762d27');
+      block(0,.046+.086*j,.545-.058*j,2.32,.091,.09,'#c7beb0');
+      block(0,.049+.086*j,.552-.058*j,1.069,.098,.092,'#762d27');
     }
     for(let k=-6;k<=6;k++){
       block(k*.279,3.539,.368,.176,.263,.165,'#ccbea9');

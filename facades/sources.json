@@ -123,7 +123,10 @@
     "url": "https://www.royalmansour.com/casablanca/",
     "image": "https://www.royalmansour.com/wp-content/uploads/2024/07/casa-g-entree.jpg",
     "note": "Portique en marbre crème veiné à colonnes cylindriques, joints à cabochons de bronze, marches claires et petite plaque M anthracite sur le pilier droit.",
-    "level": "partial"
+    "level": "partial",
+    "elevation": [
+      "https://s0.rbk.ru/v6_top_pics/media/img/2/13/347659701951132.jpeg"
+    ]
   },
   "321": {
     "url": "https://www.tripadvisor.com/Hotel_Review-g293732-d670199-Reviews-Hotel_Yto-Casablanca_Casablanca_Settat.html",
@@ -219,7 +222,10 @@
     "url": "https://travel.yandex.ru/hotels/casablanca/courtyard-by-marriott-casablanca-downtown-boulevard-abdelmoumen/reviews/",
     "image": "https://avatars.mds.yandex.net/get-altay/19593321/2a0000019bcee705fb428eaed78e5a41d411/XL",
     "note": "Bandeau blanc débordant à lettres noires sur porte axiale, vitrages en quadrillage sombre et flancs en lames brunes.",
-    "level": "front"
+    "level": "front",
+    "elevation": [
+      "https://ik.imgkit.net/3vlqs5axxjf/external/https://www.cfmedia.vfmleonardo.com/imageRepo/3/0/179/222/218/cy-cmncm-exterior-37295-34351_Classic-Hor_O.jpg?tr=w-1200%2Cfo-auto"
+    ]
   },
   "515": {
     "url": "https://www.tripadvisor.com/Hotel_Review-g293732-d20763023-Reviews-Hamilton_Suites_Appart-Casablanca_Casablanca_Settat.html",
@@ -303,7 +309,10 @@
     "url": "https://www.marriott.com/en-us/hotels/cmnmc-casablanca-marriott-hotel/photos/",
     "image": "https://cache.marriott.com/is/image/marriotts7prod/mc-cmnmc-hotel-night-entrance31967-02044:Classic-Hor?wid=1336&fit=constrain",
     "note": "Marquise en pointe de verre bleu nuit, deux parois noires au M rouge, escalier courbe et porte centrale dorée.",
-    "level": "front"
+    "level": "front",
+    "elevation": [
+      "https://pix10.agoda.net/hotelImages/36353126/0/012a192398ec9b1305ab0a6c5f81e395.jpg?ce=0&s=1024x768"
+    ]
   },
   "73": {
     "url": "https://diwan-casablanca.casablanca-hotels-ma.com/en/",
@@ -539,5 +548,24 @@
     "image": "https://www.iloli-restaurant.com/wp-content/uploads/2020/07/06-3.jpg",
     "note": "Vue de nuit partielle. Grande verrière à montants bronze, marquise suspendue, lettres rouges et éclairage intérieur ambré.",
     "level": "partial"
+  },
+  "330": {
+    "level": "front",
+    "url": "https://www.amoud.ma/boutiques",
+    "image": "https://www.amoud.ma/assets/images/optimized/boutiques/casa-californie.webp?v=1798145980",
+    "note": "Amoud Californie. Auvent blanc en pointe, parement bois rouge, vitrine éclairée sur l’angle, large perron et jardin."
+  },
+  "352": {
+    "level": "front",
+    "url": "https://www.amoud.ma/boutiques",
+    "image": "https://www.amoud.ma/assets/images/optimized/boutiques/casa-anfa.webp?v=1798145980",
+    "note": "Amoud Anfa. Verrière bleue avec reflets de palmiers, arc de pierre sur la porte vitrée, baie noire à droite."
+  },
+  "945": {
+    "level": "partial",
+    "url": "https://www.tripadvisor.in/Hotel_Review-g293732-d607330-Reviews-or10-Hotel_Transatlantique-Casablanca_Casablanca_Settat.html",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/c6/21/5e/photo1jpg.jpg?w=1200&h=-1&s=1",
+    "alternate": "https://avatars.mds.yandex.net/get-altay/19699569/2a0000019b632beb9658e765fc1bf91b2a48/XXL_height",
+    "note": "Hôtel Transatlantique. Porche sculpté, marbre brun, petites baies en arc et balcons en pierre. Vues partielles des étages."
   }
 }

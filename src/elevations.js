@@ -1,3 +1,4 @@
+import {planReturns} from './hotel-returns.js';
 // Plan a single upper frontage for each surveyed wall. Coordinates have
 // the same handedness as the balcony generator and the shop mesh.
 import {locations} from './addresses.js';
@@ -55,6 +56,12 @@ export function planElevations(city){
         left=Math.max(left,r);
       }
       if(right-left>.31)wings.push([left,right]);
+      // Survey distances run from the viewer's right to left. The mesh
+      // rotates +Z towards (dz,-dx), so its local +X is (-dx,-dz).
+      // Reflect the layout, never the geometry or the sign lettering.
+      s.upper.x0*=-1;
+      s.upper.wings=wings.reverse().map(([l,r])=>[-r,-l]);
+      if([40,41,43,341,945].includes(s.point))planReturns(city,s,b);
     }
     spans.set(i,ranges);
   }
@@ -146,7 +153,7 @@ function arcade(ctx,l,r){
     panel((edge+r)/2,h/2,.081,r-edge,h,stone,10);
     panel(gate,h/2,.122,9.36,h,'#332d25');
     for(let j=-2;j<=2;j++)pane(gate+j*1.763,h*.446,.134,1.695,h*.89,'#181d22',.21);
-    for(const d of [-1,1])block(gate+4.65*d,h*.5,.445,.461,h,.83,'#efede6');
+    for(const d of [-1,1])block(gate+4.65*d,h*.5,.316,.461,h,.544,'#efede6');
     block(gate,h-.11,.4,9.15,.22,.74,'#282823');
     return;
   }

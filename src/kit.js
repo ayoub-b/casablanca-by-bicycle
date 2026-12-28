@@ -111,10 +111,15 @@ export function paint({ move = '', uniforms = {}, types = {}, vary = '', lit = '
   m.customProgramCacheKey = () => 'paint' + move + lit; return m;
 }
 
+// Pack transforms are immutable. Allocate row numbers rather than keeping
+// references to unloaded neighbourhoods. On exhaustion, fall back to writes.
+let nextRow=1;
 /** Copies packed tight: seven numbers each, sorted by square of the city, with the [first, last] of every square. */
 export class Pack {
   constructor(items, cell = 60) {
     const key = t => Math.floor(t.x / cell) * 4096 + Math.floor(t.z / cell), n = items.length, K = new Float64Array(n), O = new Uint32Array(n); for (let i = 0; i < n; i++) { K[i] = key(items[i]); O[i] = i; } O.sort((a, b) => K[a] - K[b]); this.n = n; this.cell = cell;
+    this.firstRow=nextRow+n<=0xffffffff?nextRow:0;
+    if(this.firstRow)nextRow+=n;
     const d = this.data = new Float32Array(n * 7), col = this.tint = items[0]?.color ? new Uint8Array(n * 3) : null, B = this.box = [1e9, 1e9, -1e9, -1e9]; this.cells = new Map();
     for (let i = 0; i < n; i++) { const o = O[i], t = items[o], s = t.s || 1, q = i * 7; d[q] = t.x; d[q + 1] = t.y || 0; d[q + 2] = t.z; d[q + 3] = t.yaw || 0; d[q + 4] = s; d[q + 5] = t.sy || s; d[q + 6] = t.sz || s; if (col) { col[i * 3] = Math.min(255, Math.sqrt(t.color.r) * 255 + .5); col[i * 3 + 1] = Math.min(255, Math.sqrt(t.color.g) * 255 + .5); col[i * 3 + 2] = Math.min(255, Math.sqrt(t.color.b) * 255 + .5); } if (t.x < B[0]) B[0] = t.x; if (t.z < B[1]) B[1] = t.z; if (t.x > B[2]) B[2] = t.x; if (t.z > B[3]) B[3] = t.z; const c = this.cells.get(K[o]); if (c) c[1] = i + 1; else this.cells.set(K[o], [i, i + 1]); }
   }
@@ -176,6 +181,20 @@ export function hiddenByWall(x,z,d) {
   return edge<255 && d>edge+18;
 }
 
+// A hidden scatter can go through several updates before the renderer
+// consumes its dirty rows. Retain the union until Three clears the ranges.
+function queueRows(attribute,first,end){
+  if(first>=end)return;
+  const start=first*attribute.itemSize,stop=end*attribute.itemSize;
+  const pending=attribute.updateRanges[0];
+  if(pending){
+    const high=Math.max(stop,pending.start+pending.count);
+    pending.start=Math.min(start,pending.start);
+    pending.count=high-pending.start;
+  }else attribute.addUpdateRange(start,stop-start);
+  attribute.needsUpdate=true;
+}
+
 /** Many copies of one thing, of which only those near the camera are drawn. items: {x,z,y?,yaw?,s?,color?}, or 'live' when they come and go by the square (load, drop). */
 export class Scatter {
   constructor(scene, items, geo, mat, { min = 0, max = 300, cap = 4000, shadow = false, cast = 64, cell = 60, step = 18 } = {}) {
@@ -183,6 +202,7 @@ export class Scatter {
     this.extent=geo.boundingSphere.radius+geo.boundingSphere.center.length();
     Object.assign(this, { min, max, step, cell, cast }); const live = items === 'live', P = live ? null : Pack.of(items, cell), col = live || !!P.tint; this.packs = new Map(live ? [] : [[0, P]]); this.live = live;
     this.cap = live ? cap : Math.min(cap, P.n); this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, this.cap)); this.mesh.frustumCulled = false; this.caster=this.mesh; this.mesh.castShadow = shadow; this.mesh.receiveShadow = shadow; this.mesh.count = 0; this.mesh.renderOrder = 10;
+    this.rows=new Uint32Array(this.cap);
     if (col) this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     // only the copies close enough to matter are drawn into the shadow map; update() puts those first
     const m = this.mesh; let all = 0; this.all = 0; m.onBeforeShadow = () => { all = m.count; m.count = this.short ? this.all : Math.min(all, this.close); }; m.onAfterShadow = () => { m.count = all; }; this.close = 0;
@@ -205,8 +225,30 @@ export class Scatter {
     const h=half+.24,cosH=Math.cos(h),sinH=Math.sin(h);
     const r2=r*r,s2=S*S,cell2=C*C,outer=(r+C)**2;
     const inner=Math.max(0,Math.max(S,lo)-C)**2;
-    const set = (D7, tint, k) => { const q = k * 7; place(e, n, D7[q], D7[q + 1], D7[q + 2], D7[q + 3], D7[q + 4], D7[q + 5], D7[q + 6]); if (col && tint) { const c = k * 3; col[n * 3] = SQ[tint[c]]; col[n * 3 + 1] = SQ[tint[c + 1]]; col[n * 3 + 2] = SQ[tint[c + 2]]; } n++; };
-    for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, tint = P.tint, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const rows=this.rows;
+    let first=this.cap,end=0,firstColor=this.cap,endColor=0;
+    const set=(pack,k)=>{
+      const id=pack.firstRow?pack.firstRow+k:0;
+      if(!id||rows[n]!==id){
+        const d=pack.data,q=k*7;
+        place(e,n,d[q],d[q+1],d[q+2],d[q+3],d[q+4],d[q+5],d[q+6]);
+        rows[n]=id;
+        if(!end)first=n;
+        end=n+1;
+      }
+      // Shop stock changes tint without changing the placement.
+      if(col&&pack.tint){
+        const tint=pack.tint,c=k*3,i=n*3;
+        const r=SQ[tint[c]],g=SQ[tint[c+1]],b=SQ[tint[c+2]];
+        if(col[i]!==r||col[i+1]!==g||col[i+2]!==b){
+          col[i]=r;col[i+1]=g;col[i+2]=b;
+          if(!endColor)firstColor=n;
+          endColor=n+1;
+        }
+      }
+      n++;
+    };
+    for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const l=P.cells.get(i*4096+j);
       if(!l || n>=this.cap)continue;
       if(far){
@@ -235,10 +277,13 @@ export class Scatter {
         if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + (K<=.6 && this.extent<3?3:5))) {
           if (short && this.caster.castShadow) late.push(P, k);
           continue;
-        } set(D7, tint, k); }
+        } set(P,k); }
     } } if (!far) this.close = n; }
-    const seen = n; if (this.caster.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i].data, late[i].tint, late[i + 1]);
-    const m = this.mesh; this.all = n; m.count = short ? seen : n; m.visible = n > 0 && !this.hidden; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; if (col) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true; } return true;
+    const seen = n; if (this.caster.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i],late[i+1]);
+    const m = this.mesh; this.all = n; m.count = short ? seen : n; m.visible = n > 0 && !this.hidden;
+    queueRows(m.instanceMatrix,first,end);
+    if(col)queueRows(m.instanceColor,firstColor,endColor);
+    return true;
   }
 }
 /** Hands a finished shape to the graphics card and lets go of the copy in memory. */

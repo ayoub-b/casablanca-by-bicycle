@@ -1,3 +1,4 @@
+import {Discovery} from './discovery.js';
 import {storefronts} from './fronts.js';
 import {destination} from './address-book.js';
 import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
@@ -139,16 +140,23 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
-  find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, recent: save.recent ||= [] }, type); },
+  find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, discovery:G.discovery, preview:mode==='title'?null:(spot,from=G.bike)=>tripTo(from,spot,null)?.length, recent: save.recent ||= [] }, type); },
   /** To a place found on the map: at once, or by the streets. */
-  place(o, ride) {
+  endStops(){
+    if(!target?.sequence)return;
+    target=null;auto=false;setRoute(null);act.close();
+  },
+  place(o, ride, sequence) {
     const s = G.find.spot(o); if (!s) return; if (o.kind !== 'place') save.recent = [{ ...(o.slug && {slug:o.slug,arrival:o.arrival,elevation:o.elevation}), kind: o.kind, x: o.x, z: o.z, fr: o.fr, en: o.en, ar: o.ar, ...(o.street !== undefined && { street: o.street }) }, ...(save.recent || []).filter(q => Math.hypot(q.x - o.x, q.z - o.z) > 20)].slice(0, 5);
-    if (mode === 'title') { const at = [G.bike.x, G.bike.z]; ui.close(); open = false; act.start('ride'); if (!ride) putBike(s.x, s.z, s.yaw); else if (at[0] !== G.bike.x) snap = true; } else act.close(); stopJobs(); setRoute(null); target = null; const p = o.id ? PLACES.find(q => q.id === o.id) : { elevation:o.elevation, x: s.x, z: s.z, en: o.en || o.fr, fr: o.fr, ar: o.ar || o.fr };
-    if (ride) aim(p); else { putBike(s.x, s.z, s.yaw); framePlace(p); snap = true; if (!o.id && o.fr) ui.toast(placeName(p)); } keep();
+    if (mode === 'title') { const at = [G.bike.x, G.bike.z]; ui.close(); open = false; act.start('ride'); if (!ride) putBike(s.x, s.z, s.yaw); else if (at[0] !== G.bike.x) snap = true; } else act.close(); stopJobs(); setRoute(null); target = null; const p = o.id ? PLACES.find(q => q.id === o.id) : { slug:o.slug, elevation:o.elevation, x: s.x, z: s.z, en: o.en || o.fr, fr: o.fr, ar: o.ar || o.fr };
+    if (ride) {
+      if(sequence&&!o.id)p.sequence=sequence;
+      aim(p);
+    } else { putBike(s.x, s.z, s.yaw); framePlace(p); G.discovery.visit(o.slug); snap = true; if (!o.id && o.fr) ui.toast(placeName(p)); } keep();
   },
   link(o) { if(o.slug)return `${location.origin}${location.pathname}?place=${o.slug}`; const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
   share(o, done) { const u = act.link(o); if (navigator.share && matchMedia('(pointer:coarse)').matches) navigator.share({ url: u, title: placeName(o) || T().city }).then(() => 0, e => { if (e.name !== 'AbortError') copy(); }); else copy(); function copy() { (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => done(true), () => done(false)); } }, close() { ui.close(); open = false; if (mode === 'title') return; canvas.focus(); keep(); },
@@ -259,10 +267,19 @@ function startCoast() {
 }
 function aim(p) {
   if (here && here === p.id) here=null;
-  target = p; const b = G.bike; let r = null;
+  target = p;
+  const r=tripTo(G.bike,p,run);
+  setRoute(r);
+  if (!r) ui.toast(T().noWay);
+  return r;
+}
+// Same route for the optional map preview and actual navigation. No changes
+// to the active guide, race, tour or camera when inspecting a suggestion.
+function tripTo(b,p,run) {
+  let r = null;
   if (run?.course.id === 'market' && run.stage === 1 && Math.hypot(b.x - 240, b.z + 190) < 12) {
     const points = plaza(b, p, open2);
-    if (points) { r = new Path(points); setRoute(r); return r; }
+    if (points) return new Path(points);
   }
   const harbour = run?.course.id === 'harbour';
   if (Math.hypot(p.x-b.x,p.z-b.z)<220 && open2(b.x,b.z,p.x,p.z)) {
@@ -283,8 +300,6 @@ function aim(p) {
       }
     }
   }
-  setRoute(r);
-  if (!r) ui.toast(T().noWay);
   return r;
 }
 function finishRun() {
@@ -319,7 +334,22 @@ function arrive(dt) {
     } else if (!reached.has(p.id)) { reached.add(p.id); keep(); if (!run) { audio.chime(); feedback.pulse('reward'); ui.place(placeName(p), p.t[set.lang]); } present.push([p.id, 7]); if (reached.size === PLACES.length) party = 14; } else if (!run && (mode === 'tour' || target === p)) ui.place(placeName(p), p.t[set.lang]); if (mode === 'ride' && target === p) { target = null; setRoute(null); auto = false; } if (mode === 'tour') { pauseTour = 10; } }
   if (set.game && !run && present[0] && (present[0][1] -= dt) <= 0) { const g = play.gift(present.shift()[0]); if (g) { audio.gift(); ui.toast(g, T().gift, 4200); } }
   if (here) { const p = PLACES.find(q => q.id === here); if (Math.hypot(p.x - b.x, p.z - b.z) > 60) here = null; }
-  if (mode === 'ride' && target && !target.id && Math.hypot(target.x - b.x, target.z - b.z) < (target.path?6:14)) { if (target.fr) ui.toast(placeName(target)); if (set.game) audio.chime(); target = null; setRoute(null); auto = false; }
+  // A road can stop a few metres short of a pavement behind bollards.
+  const atEnd=target?.sequence&&route&&Math.hypot(b.x-route.pts.at(-2),b.z-route.pts.at(-1))<4;
+  if(mode==='ride'&&target&&!target.id&&Math.hypot(target.x-b.x,target.z-b.z)<(target.path?6:target.sequence?(atEnd?25:8):14)){
+    const {sequence}=target,follow=auto;
+    G.discovery.visit(target.slug);
+    if(!sequence&&target.fr)ui.toast(placeName(target));
+    if(set.game)audio.chime();
+    target=null;setRoute(null);auto=false;
+    // Keep pedalling. Recompute the next leg from the actual arrival point.
+    if(sequence?.length){
+      const [next,...rest]=sequence;
+      const {x,z}=next.arrival;
+      const leg=aim({slug:next.slug,fr:next.fr,ar:next.ar,en:next.en,x,z,sequence:rest});
+      auto=follow&&!!leg;
+    }
+  }
   if (mode === 'tour') { if (pauseTour > 0) { pauseTour -= dt; if (pauseTour <= 0) nextTour(); } ui.job({ head: target ? placeName(target) : '', sub: T().tourS, link: T().stopTour, off: () => { stopJobs(); setRoute(null); target = null; canvas.focus(); } }); }
   if (set.game && !run && party > 0 && (party -= dt) <= 0) { const t = T(); audio.fanfare(); if (mode === 'tour') ui.toast(t.cityDone, t.finale, 6000); else ui.card({ over: t.cityS, head: t.cityDone, text: t.finale, lines: [[t.cat, `${save.cats.length}/30`], [t.km, (b.dist / 1000).toFixed(1) + ' km']], go: t.rideOn, on: 'close', alt: t.garage, onAlt: 'garage' }); }
   if (mode !== 'tour') ui.job(null);
@@ -368,7 +398,7 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
     if((jam>3.1 || stuck) && !b.impact)pushing={route,s:q.s,next:0,goal:route.at(q.s+9)};
   }
   if(pushing)return pushBike(pushing,G.city,G.life,b,pushing.goal,dt);
-  const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
+  const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path || target?.sequence ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
   // looks three seconds ahead: a little to one side, a little slower, or a stop, whichever is safe with the least fuss
   if (--lookAt < 0) { lookAt = 5; let best = 1e9; const reach = Math.max(5, Math.hypot(p.x - b.x, p.z - b.z)); for (const w of [0, .9, -.9, 1.8, -1.8, 2.7, -2.7]) { const X = p.x - p.dz * w, Z = p.z + p.dx * w; if (w && G.city.clearance(X, Z, 1) < .8) continue; const yaw = b.yaw + d + Math.atan2(w, reach); for (const k of [1, .55, 0]) { const t = G.life.ahead(b, yaw, Math.max(b.v * k, max * k)), cost = Math.abs(w) * 1.3 + (1 - k) * 5 + Math.abs(w - self.w) * .8 + (t < 3 ? 5 + (3 - t) * 5 : 0); if (cost < best) { best = cost; self.next = w; self.k = k; self.t = t; } } } self.w = self.next; if (self.k < 1 && self.t > 2 && ++self.n % 9 === 0 && !(rung > 0)) act.bell(); }
   const top = max * self.k, side = Math.atan2(self.w, Math.max(5, Math.hypot(p.x - b.x, p.z - b.z))); return { go: b.v < top - .2 ? .9 : b.v > top + (self.k < 1 ? .3 : 1.2) ? self.k < .3 ? -1 : -.7 : 0, turn: Math.max(-1, Math.min(1, (d + side) * 2.6)) };
@@ -623,7 +653,9 @@ function step(dt, now, catchUp = false) {
     return;
   }
   if (open && mode !== 'title' && !still) return;
-  if ((slowTick -= dt) <= 0) { slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const q = G.city.nearestStreet(b.x, b.z, e => e.kind <= 6, 30); const u0 = under; under = !q || q.d > q.edge.w / 2 + (q.edge.side || 0) + .4 ? (Math.hypot(b.x + 1150, b.z + 1300) < 260 || Math.hypot(b.x - 95, b.z - 385) < 90 ? 'paving' : 'dirt') : q.d > q.edge.w / 2 || q.edge.kind === 6 ? 'paving' : q.edge.kind === 5 || q.edge.w < 4.6 ? 'setts' : 'asphalt'; if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; shore = null;
+  if ((slowTick -= dt) <= 0) {
+    if(live&&mode==='ride'&&!run)G.discovery.pass(G.city,b,G.fronts.active);
+    slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const q = G.city.nearestStreet(b.x, b.z, e => e.kind <= 6, 30); const u0 = under; under = !q || q.d > q.edge.w / 2 + (q.edge.side || 0) + .4 ? (Math.hypot(b.x + 1150, b.z + 1300) < 260 || Math.hypot(b.x - 95, b.z - 385) < 90 ? 'paving' : 'dirt') : q.d > q.edge.w / 2 || q.edge.kind === 6 ? 'paving' : q.edge.kind === 5 || q.edge.w < 4.6 ? 'setts' : 'asphalt'; if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; shore = null;
     G.coast.near(b.x, b.z, 400, p => {
       const d = Math.hypot(p[0] - b.x, p[1] - b.z);
       if (d < coast) { coast = d; shore = p; }
@@ -876,6 +908,7 @@ async function boot() {
     }
   };
   G.fronts=storefronts(scene,city,sky,marks.glazing[0]);
+  G.discovery=new Discovery(city.addresses,store);
   G.probe.use(sky.env.texture, ...G.marks.glazing, ...G.life.shiny, ...props.shiny, ...bike.shiny);
 
   guide = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: sky.time }, vertexShader: 'attribute vec2 aS;varying vec2 v;varying float d;void main(){v=aS;vec4 m=modelViewMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 v;varying float d;uniform float uT;void main(){float k=abs(v.y*2.-1.),c=fract((v.x+k*.75)/2.6-uT*.55);float a=smoothstep(.42,.5,c)*(1.-smoothstep(.92,1.,c))*(1.-smoothstep(.86,1.,k));gl_FragColor=vec4(.07,.33,.80,(.25+.65*a)*(1.-smoothstep(90.,170.,d)));\n#include <colorspace_fragment>\n}' })); guide.position.y = .045; guide.frustumCulled = false; guide.renderOrder = 80; guide.visible = false; scene.add(guide);
