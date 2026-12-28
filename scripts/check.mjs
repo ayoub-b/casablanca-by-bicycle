@@ -2653,5 +2653,116 @@ if(only.includes('coastViews'))jobs.coastViews=async()=>{
     }
   }finally{await p.close()}
 };
+if(only.includes('hotels')||only.includes('hotelLinks'))jobs.hotelLinks=jobs.hotels=async()=>{
+  const {writeFile}=await import('node:fs/promises');
+  const linksOnly=only.includes('hotelLinks');
+  const p=linksOnly ? await page({viewport:{width:640,height:360}},false,'?place=excelsior&startup=light')
+    : await page({viewport:{width:1440,height:900}},false,'?place=excelsior');
+  try{
+    await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:90000,polling:50});
+    await p.evaluate(()=>ride.level(2));
+    await p.click('[data-mode=ride]');
+    ok('hotel links and search have clear arrivals',await p.evaluate(()=>{
+      const {city,bike,find}=ride.G;
+      return city.excelsior && city.hyatt && city.buildings.some(b=>b.cfc)
+        && ['excelsior','hyatt'].every(slug=>{
+          const place=find.search(slug,bike)[0];
+          if(place?.slug!==slug)return false;
+          const {x,z,yaw}=find.spot(place);
+          return !city.roof(x,z) && !city.railed(x,z,1.3) && city.clearance(x,z,2)>1
+            && city.roof(place.x,place.z)>20
+            && (slug!=='excelsior'||(Math.hypot(bike.x-x,bike.z-z)<.1 && Math.cos(bike.yaw-yaw)>.99));
+        });
+    }));
+    if(linksOnly)return;
+    for(const [name,x,z,tx,ty,tz,hour] of [
+      ['excelsior',268,-167,298,10,-145,16.3],
+      ['hyatt',190,-47,118,18,-112,10],
+      ['angle',293,-182,308,10,-153,14],
+      ['porche',160,-91,142,5,-111,10],
+      ['soir',171,-65,119,15,-111,20.3],
+    ]){
+      const r=await p.evaluate(({x,z,tx,ty,tz,hour})=>{
+        const {act,G,gaze,step}=ride, {bike,sky,renderer,post,scene,cam,city}=G;
+        act.set('flow',false);act.set('cam','first');act.set('clearView',true);
+        act.hour(hour);
+        Object.assign(bike,{x,z,yaw:Math.atan2(tx-x,z-tz),v:0,steer:0,lean:0});
+        Object.assign(gaze,{yaw:0,up:0,hold:20});
+        for(let i=0;i<80;i++)step(.02,i*20);
+        post.mOut.uniforms.uShut.value=0;
+        post.mOut.uniforms.uSeed.value=13;
+        renderer.shadowMap.needsUpdate=true;
+        cam.position.set(x,1.71,z);
+        cam.lookAt(tx,ty,tz);
+        cam.fov=49;cam.updateProjectionMatrix();cam.updateMatrixWorld();
+        post.render(scene,cam,sky);
+        return {png:renderer.domElement.toDataURL('image/png').split(',')[1],room:city.clearance(x,z,3)};
+      },{x,z,tx,ty,tz,hour});
+      ok(name+' view is clear',r.room>1,r.room);
+      if(out)await writeFile(join(out,name+'.png'),Buffer.from(r.png,'base64'));
+    }
+  }finally{await p.context().close();}
+};
+// Test the world after the props pass, where trees, café furniture and
+// the market stalls have joined the collision grid.
+if(only.includes('districts'))jobs.districts=async()=>{
+  const p=await page({viewport:{width:720,height:450}},false,'?place=maarif&startup=light');
+  try{
+    await p.waitForFunction(()=>window.ride&&!ride.busy(),null,{timeout:90000,polling:50});
+    await p.evaluate(()=>{ride.level(0);ride.act.start('ride')});
+    const result=await p.evaluate(async()=>{
+      const {city,bike,find,marks,scene}=ride.G;
+      await find.load();
+      const sites=[];
+      for(const [text,slug] of [
+        ['Café de France','cafe-de-france'],['BMCI','bmci'],['Lincoln','lincoln'],
+        ['Habous','habous'],['محكمة الباشا','habous'],['Hôtel Excelsior','excelsior'],
+        ['Hyatt','hyatt']
+      ]){
+        const place=find.search(text,bike)[0];
+        const at=place&&find.spot(place);
+        const clear=at && !city.roof(at.x,at.z) && !city.railed(at.x,at.z,1.3)
+          && city.clearance(at.x,at.z,2)>1 && city.roof(place.x,place.z)>10;
+        sites.push([text,place?.slug===slug && clear && ride.act.link(place).endsWith('?place='+slug)]);
+      }
+      const atTowers=Math.hypot(bike.x+1145,bike.z-843)<.1;
+      const models=!!(city.mahkama && city.nations && city.maintowers && city.lincoln);
+      const visible=()=>{
+        let count=0;
+        scene.traverseVisible(o=>{if(o.isMesh)count++});
+        return count;
+      };
+      marks.focus(bike.x,bike.z,Infinity);
+      const all=visible();
+      marks.focus(bike.x,bike.z,scene.fog.far);
+      const near=visible();
+      marks.focus(bike.x,bike.z,Infinity);
+      const restored=visible();
+      marks.focus(bike.x,bike.z,scene.fog.far);
+      ride.step(.02,0);
+      ride.draw();
+      // A pane that misses registration may look fine at noon, but never
+      // switch to street reflections or back to sky on low settings.
+      const {probe,sky}=ride.G;
+      const windows=marks.glazing.length>0 && marks.glazing.every(m=>
+        probe.users.includes(m) && m.envMap===sky.env.texture);
+      const shops=[[776.4,78],[212,-73],[1285.6,1873],[-1163,913]];
+      const clear=shops.map(([x,z])=>city.clearance(x,z,3));
+      const paving=new Set();
+      scene.traverse(o=>{
+        const key=o.material?.customProgramCacheKey?.();
+        if(key?.startsWith('parvis-'))paving.add(key);
+      });
+      return {atTowers,models,sites,all,near,restored,windows,clear,paving:paving.size};
+    });
+    ok('Maârif panorama is separate from the race checkpoint',result.atTowers);
+    ok('All district models registered',result.models);
+    ok('Shop and hotel glazing uses the shared probe and low-level sky',result.windows);
+    ok('Kerbside views stay clear of shop furniture',result.clear.every(d=>d>1),result.clear);
+    ok('Distinct forecourts at the bank, café, towers and Lincoln',result.paving===4);
+    for(const [label,pass] of result.sites)ok(label+' map pin, link and arrival',pass);
+    ok('Hidden facades reappear on return',result.near<result.all && result.restored===result.all);
+  }finally{await p.context().close()}
+};
 const names = only.length ? only : [...Object.keys(jobs), ...(out ? Object.keys(views) : [])], queue = names.filter(n => jobs[n]).map(n => jobs[n]), vs = names.filter(n => views[n]); if (vs.length) for (let k = 0; k < 2; k++) { const l = vs.filter((_, i) => i % 2 === k); if (l.length) queue.push(() => view(l)); }
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()().catch(e => ok('finished', false, e.message.slice(0, 300))); })); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

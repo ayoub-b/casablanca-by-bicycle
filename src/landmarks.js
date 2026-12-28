@@ -1,3 +1,9 @@
+import { kora } from './kora.js';
+import { buildNations } from './nations.js';
+import { buildHabous } from './habous.js';
+import { buildMaarif } from './maarif.js';
+import { buildLincoln } from './lincoln.js';
+import { buildHotels } from './hotels.js';
 import {uploadOnce} from './upload.js';
 import { frontages } from './frontages.js';
 // The places people come to see, modelled by hand on their real footprints. Sizes in metres; angles follow the mapped outlines.
@@ -18,12 +24,33 @@ function tex(w, h, draw) {
 }
 function star(g, x, y, r, n = 8, k = .54) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI - Math.PI / 2, q = i % 2 ? r * k : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
 /** Weathered render over a plain material: picture, grain and rain marks taken from the place in the world. */
-function weather(m) {
+function weather(m, street=false) {
   const inner = m.onBeforeCompile, key = m.customProgramCacheKey(), C = { value: picture('plaster_c.webp', true) }, N = { value: picture('plaster_n.webp') };
   m.onBeforeCompile = (q, r) => { inner.call(m, q, r); q.uniforms.tWc = C; q.uniforms.tWn = N; q.vertexShader = 'varying vec3 vQ,vQn;\n' + q.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{mat4 o=modelMatrix;\n#ifdef USE_INSTANCING\no=modelMatrix*instanceMatrix;\n#endif\nvQ=(o*vec4(transformed,1.)).xyz;vQn=mat3(o)*objectNormal;}');
     q.fragmentShader = `varying vec3 vQ,vQn;uniform sampler2D tWc,tWn;float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+1.),f.x),f.y);}\n` + q.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{vec3 a=abs(vQn);bool up=a.y>max(a.x,a.z);vec2 w=up?vQ.xz:vec2(a.x>a.z?vQ.z:vQ.x,vQ.y);diffuseColor.rgb*=texture2D(tWc,w/4.).rgb/.86;diffuseColor.rgb*=.84+.26*wn(w*.3);if(!up)diffuseColor.rgb*=1.-.34*smoothstep(.35,.75,wn(vec2(w.x*2.1,w.y*.10))*wn(vec2(w.x*6.,w.y*.2)+9.)*1.6);}'); };
-  m.customProgramCacheKey = () => key + 'weather'; return m;
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{vec3 a=abs(vQn);bool up=a.y>max(a.x,a.z);vec2 w=up?vQ.xz:vec2(a.x>a.z?vQ.z:vQ.x,vQ.y);diffuseColor.rgb*=texture2D(tWc,w/4.).rgb/.86;diffuseColor.rgb*=.84+.26*wn(w*.3);if(!up)diffuseColor.rgb*=1.-.34*smoothstep(.35,.75,wn(vec2(w.x*2.1,w.y*.10))*wn(vec2(w.x*6.,w.y*.2)+9.)*1.6);}');
+    if(street){
+      // Concentrate splash damage at the foot of a wall. Scale the
+      // bleaching by elevation so upper storeys keep their warm colour.
+      q.uniforms.tFlake={value:picture('peel_c.webp',true)};
+      q.fragmentShader='uniform sampler2D tFlake;\n'+q.fragmentShader.replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        {
+          vec2 pos=vec2(abs(vQn.x)>abs(vQn.z)?vQ.z:vQ.x,vQ.y);
+          vec4 fleck=texture2D(tFlake,pos*.38);
+          float runoff=wn(pos*vec2(2.4,.155)+73.);
+          float low=1.-smoothstep(.06,.22+.94*runoff,vQ.y);
+          float stain=low*.54+.43*smoothstep(.55,.93,runoff);
+          float side=1.-abs(vQn.y);
+          float lime=smoothstep(.28,.65,max(max(vColor.r,vColor.g),vColor.b));
+          float wear=lime*side*stain;
+          diffuseColor.rgb*=1.-wear*vec3(.39,.46,.54);
+          diffuseColor.rgb=mix(diffuseColor.rgb,fleck.rgb*.75,wear*fleck.a);
+          roughnessFactor=min(1.,roughnessFactor+.18*wear);
+        }`);
+    }
+  };
+  m.customProgramCacheKey = () => key + (street?'weatherStreet':'weather'); return m;
 }
 const textures = () => ({
   tiles: tex(128, 128, (g, w, h) => { g.fillStyle = '#14674a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { const q = g.createLinearGradient(i * 16, 0, i * 16 + 16, 0); q.addColorStop(0, '#0c4a35'); q.addColorStop(.5, '#2a9670'); q.addColorStop(1, '#0c4a35'); g.fillStyle = q; g.fillRect(i * 16, 0, 16, h); } g.fillStyle = 'rgba(0,30,20,.35)'; for (let j = 0; j < 4; j++) g.fillRect(0, j * 32, w, 4); }),
@@ -68,11 +95,9 @@ export function buildLandmarks(scene, city, time, night) {
     for (const [y, r, n] of [[17.6, 2.35, 5], [26, 2.05, 5]]) for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * 2 * r, q = k % 2 ? [r * (k > 1 ? 1 : -1), t] : [t, r * (k ? 1 : -1)]; s.box('cream', .42, .7, .42, q[0], y + .35, q[1]); } s.put(g, C);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, f = mesh(g, new THREE.CircleGeometry(1.5, 32), std('clock', { map: T.clock, emissiveMap: T.clock, emissive: '#fff', emissiveIntensity: 0 }), Math.sin(a) * 2.43, 14.9, Math.cos(a) * 2.43, a); f.castShadow = false; } root.userData.clock = mats.clock; solid(262, -214, 20, 5.3, 5.3);
   }
-  { // The Zevaco globe, United Nations Square: a walk-through ball of blue lattice
-    const [x, z] = freeSpot(city, 168, 12, 13), g = site(x, z, 0), r = 8, ico = new THREE.IcosahedronGeometry(r, 3), e = new THREE.EdgesGeometry(ico, 1).attributes.position, s = new Shape(), seen = new Set();
-    for (let i = 0; i < e.count; i += 2) { const a = [e.getX(i), e.getY(i), e.getZ(i)], b = [e.getX(i + 1), e.getY(i + 1), e.getZ(i + 1)]; if (a[1] < -3.3 || b[1] < -3.3) continue; const k = [...a, ...b].map(v => v.toFixed(1)).join(); if (seen.has(k)) continue; seen.add(k); s.tube([a, b], .11, { color: '#2b6fb3' }); }
-    s.torus(7.35, .3, { rot: [Math.PI / 2, 0, 0], at: [0, -3.2, 0], color: '#e9e2d2' }, 6, 40); mesh(g, s.build(), painted, 0, 3.35, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; if (i % 3) city.addSolid(x + Math.cos(a) * 7.3, z + Math.sin(a) * 7.3, x + Math.cos(b) * 7.3, z + Math.sin(b) * 7.3, .2); } root.userData.globe = [x, z];
-  }
+  const [gx,gz]=freeSpot(city,168,12,13);
+  root.userData.globe=[gx,gz];
+  const updateGlobe=kora(site(gx,gz,0),city,gx,gz,mesh);
   let updateSigns;
   { // Marché Central on Boulevard Mohammed V
     const X = 749, Z = 19, A = 13, g = site(X, Z, A), foot = l => l.map((p, i) => i === 0 || i === l.length - 1 ? new THREE.Vector2(p.x, .001) : p);
@@ -165,14 +190,33 @@ export function buildLandmarks(scene, city, time, night) {
   { // The little concrete dome in the Arab League Park
     const g = site(-424, 594, 0), s = new Shape(); s.add(new THREE.SphereGeometry(12, 32, 10, 0, 7, 0, 1.05), { at: [0, -2.2, 0], color: '#eee7da' }); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; s.box(.7, 4.2, 1.4, { at: [Math.cos(a) * 10.6, 2, Math.sin(a) * 10.6], rot: [0, -a, 0], color: '#eee7da' }); } s.torus(10.6, .4, { rot: [Math.PI / 2, 0, 0], at: [0, 4, 0], color: '#2b6fb3' }, 6, 48); painted.side = THREE.DoubleSide; mesh(g, s.build(), painted);
   }
+  // These façade meshes are already merged in world space. Keep them out
+  // of the render and shadow passes once completely obscured by the fog.
+  const facades=[];
+  const kit={root,city,tex,painted:weather(paint(),true),site,night,mesh(...args){
+    const object=mesh(...args);
+    object.geometry.computeBoundingSphere();
+    facades.push(object);
+    return object;
+  }};
+  root.userData.focus=(x,z,far)=>{
+    for(const object of facades){
+      const {center,radius}=object.geometry.boundingSphere;
+      object.visible=(x-center.x)**2+(z-center.z)**2 < (far+radius)**2;
+    }
+  };
+  const districts=[buildHotels,buildNations,buildHabous,buildMaarif,buildLincoln].map(draw=>draw(kit));
   const civic = buildCivic(root, city, night, WALL), anfa = buildAnfa(root, city, night);
   { // Boats in the marina
     const r = seeded(21), hull = new Shape().box(2.6, 1, 7, { at: [0, .4, 0], tint: 1 }).cone(1.3, 2.6, 4, { at: [0, .4, -4.7], rot: [-Math.PI / 2, Math.PI / 4, 0], scale: [1.38, 1, .55], tint: 1 }).box(1.8, .8, 2.6, { at: [0, 1.2, .6], color: '#e9eef0' }).box(1.84, .35, 2, { at: [0, 1.3, .4], color: '#1d2b36' }).cyl(.06, .08, 11, 6, { at: [0, 6.2, -1], color: '#e8e8e4' }).cyl(.05, .05, 4.4, 5, { at: [0, 2.3, 1.1], rot: [Math.PI / 2, 0, 0], color: '#e8e8e4' }).box(.26, .3, 4.2, { at: [0, 2.55, 1.1], color: '#2b5c94' }).build();
     const spots = []; for (let i = 0; i < 1500 && spots.length < 90; i++) { const x = 160 + r() * 330, z = -1230 + r() * 520; if (city.inSea(x, z) && city.clearance(x, z, 9) >= 7 && spots.every(s => Math.hypot(s[0] - x, s[1] - z) > 8)) spots.push([x, z, r()]); }
     const m = new THREE.InstancedMesh(hull, painted, spots.length), o = new THREE.Object3D(), c = new THREE.Color(); spots.forEach(([x, z, k], i) => { o.position.set(x, 0, z); o.rotation.set(0, .7 + (k < .5 ? Math.PI : 0), 0); o.scale.setScalar(.8 + k * .8); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(['#f7f7f4', '#24507e', '#f7f7f4', '#a5332b', '#dfe6e8'][Math.floor(k * 50) % 5])); }); m.renderOrder = 10; m.castShadow = true; root.add(m);
   }
+  const windows=new Set();
+  root.traverse(o=>{if(o.material?.userData?.glazing)windows.add(o.material)});
+  root.userData.glazing=[...windows];
   gather(root, 420);
-  root.traverse(o => o.layers.enable(1)); root.userData.update = () => { const n = night.value; anfa?.(); updateSigns(n); civic.userData.theatre.emissiveIntensity = n * .9; mats.clock.emissiveIntensity = n * .9; mats.lat.emissiveIntensity = n * .8; root.userData.hall.emissiveIntensity = n * .35; root.userData.portsign.emissiveIntensity = .1 + n; mats.stained.emissiveIntensity = n * 1.3; root.userData.stall.emissiveIntensity = .22+n*.51; root.userData.laser.material.opacity = n * .28; };
+  root.traverse(o => o.layers.enable(1)); root.userData.update = () => { const n = night.value; anfa?.(); updateSigns(n); updateGlobe(n); for(const light of districts)light?.(n); civic.userData.theatre.emissiveIntensity = n * .9; mats.clock.emissiveIntensity = n * .9; mats.lat.emissiveIntensity = n * .8; root.userData.hall.emissiveIntensity = n * .35; root.userData.portsign.emissiveIntensity = .1 + n; mats.stained.emissiveIntensity = n * 1.3; root.userData.stall.emissiveIntensity = .22+n*.51; root.userData.laser.material.opacity = n * .28; };
   return root.userData;
 }
 

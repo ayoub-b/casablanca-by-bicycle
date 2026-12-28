@@ -145,6 +145,34 @@ The street fronts in `src/frontages.js` are original 3D interpretations of these
 
 Dimensions and street positions are approximate. The café footprint was added near its mapped point of interest. The two sides of the market share a gate design. The interiors are closed. No photographs are bundled.
 
+## Place des Nations Unies
+
+Start a free ride with `?place=excelsior` or `?place=hyatt`, or search for either hotel in **Go to**. Both map pins have separate viewpoints on the square. Ride around the clipped corner of the Excelsior for the bilingual entrance sign. At the Hyatt you can pass between the columns of the canopy. The interiors are closed.
+
+The models in `src/hotels.js` use the following visual references.
+
+- The [Excelsior façade](https://commons.wikimedia.org/wiki/File:Hotel_Excelsior,_Casablanca.jpg), [corner entrance](https://commons.wikimedia.org/wiki/File:1000255G_(7609032172).jpg) and [1931 street view](https://commons.wikimedia.org/wiki/File:Casablanca-HotelExcelsior_1931.jpg) informed the seven bays, shutters, metalwork, paired arches and tile patterns.
+- The [Hyatt windows and flags](https://commons.wikimedia.org/wiki/File:Hyatt_Regency_Casablanca.jpg) and [entrance canopy](https://commons.wikimedia.org/wiki/File:Hyatt_Regency_Casablanca4.jpg) informed the horizontal reveals, glazed podium, timber trim and paired columns.
+
+The Excelsior occupies part of two mapped buildings. The Hyatt uses separate footprints for the tower and podium. Heights, room counts, signage, colours and the less visible elevations are approximations. All textures specific to the hotels are drawn in code. The game makes no requests for reference photos.
+
+Run `node scripts/check.mjs screenshots hotels` with an existing output directory to capture the square, entrances and evening lighting.
+
+## Four district rides
+
+Append a place query to the game URL to start a free ride. The models use street photographs as visual references. Geometry, relief and window textures are generated in code. The game does not download the photographs.
+
+- **Place des Nations Unies** — `?place=bmci`, `?place=cafe-de-france` and `?place=globe`. Follow the tram curve from the [BMCI offices](https://commons.wikimedia.org/wiki/File:BMCI_-_Banque_marocaine_pour_le_commerce_et_l%27industrie_si%C3%A8ge_social_le_31_d%C3%A9cembre_2022.jpg) to the terrace under [Socifrance](https://commons.wikimedia.org/wiki/File:عمارة_socifrance.jpg). The [street view](https://commons.wikimedia.org/wiki/File:Casablanca_Tramway.jpg) informed the lower façades. The [Zévaco globe at night](https://commons.wikimedia.org/wiki/File:Downtown,_Casablanca.jpg) informed the coloured ribs. Four openings remain for cyclists.
+- **Boulevard Mohammed V** — `?place=lincoln`. The Hôtel Lincoln opposite Marché Central is an imagined restoration based on a [historical view of the boulevard](https://commons.wikimedia.org/wiki/File:%28Boulevard_de_la_gare_%C3%A0_%28...%29Du_Taillis_btv1b53213083r_1.jpg) and two views of the surviving façade ([balconies](https://commons.wikimedia.org/wiki/File:Casa_didier55_008.jpg), [arches](https://commons.wikimedia.org/wiki/File:Ruined_Facade_of_Hotel_Lincoln_-_City_Centre_-_Casablanca_-_Morocco.jpg)).
+- **Habous** — `?place=habous`. Ride around the [Mahkama du Pacha](https://commons.wikimedia.org/wiki/File:Mahkama_du_Pacha.jpg) from the monumental doors to the [arcades](https://commons.wikimedia.org/wiki/File:Quartier_Habous_Casablanca.jpg) and [shopfronts](https://commons.wikimedia.org/wiki/File:Habbous_5.jpg).
+- **Maârif** — `?place=maarif` frames [both towers](https://en.wikipedia.org/wiki/File:Twin_Center,_Casablanca.jpg) and the [main staircase](https://en.wikipedia.org/wiki/File:Twin_Center_2.jpg) from [Boulevard Zerktouni](https://commons.wikimedia.org/wiki/File:Twin_Center,_Boulevard_Mohamed_Zerktouni,_Casablanca.JPG). The Inwi sign reflects the period of the photographs. The original `?place=twins` race checkpoint remains in place.
+
+At street level, look for the pâtisserie beside the café, the book display beneath the Lincoln arcade, the potter and metalwork stalls in the Habous and the perfume and watch displays at the Twin Center. These shops and the items for sale are imagined scenes. They do not represent a directory of actual tenants. Ride past the glass at an angle to see the reflected street change. Windows share the existing vehicle reflection probe. Low settings and devices that skip local reflections use the sky.
+
+The four sidewalk patterns in `src/pavement.js` share a terrazzo texture with the rest of the city. The Habous use separate stone and zellige borders. The floor finishes and drain covers are visual details. Projecting stalls and street furniture use the game's existing collision map.
+
+These are exterior models. Heights, side elevations, signs and shop layouts are approximate. The stairs are decorative. Run `node scripts/check.mjs screenshots districts` with an existing output directory to check registration, search results, arrival points and visibility on return.
+
 ## Between landmarks
 
 Start a free ride at the [neighbourhood café near the Rialto](https://ayoub-b.github.io/casablanca-by-bicycle/?place=shops) or the [msemen counter](https://ayoub-b.github.io/casablanca-by-bicycle/?place=bakery). Try 16:00 with sound on. Stop by the counter for a little while to hear an order. Shoppers, stock, shutters and lights follow each trade’s hours. An empty wooden counter remains after closing.

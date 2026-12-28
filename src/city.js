@@ -1,3 +1,7 @@
+import { mapNations } from './nations-map.js';
+import { mapHabous } from './habous-map.js';
+import { mapMaarif } from './maarif-map.js';
+import { mapLincoln } from './lincoln-map.js';
 // The city file, decoded: streets as a graph, walls as a collision grid, and the questions the rest of the game asks of them.
 const decode = a => { const o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o[i] = x / 10; o[i + 1] = z / 10; } return o; };
 
@@ -74,8 +78,24 @@ export class City {
     this.adj = Array.from({ length: this.nodes.length / 2 }, () => []);
     for (const e of this.edges) { this.adj[e.a].push(e); this.adj[e.b].push(e); }
     this.buildings = d.buildings.concat(d.infill || [],d.south || []).map(([h, style, seed, rings]) => ({ h: h / 10, style, seed: seed / 256, rings: rings.map(decode) })); for (const b of this.buildings) if (b.style === 5) { const r = b.rings[0]; let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; a = Math.abs(a / 2); if (a > 560) b.style = 2; else b.h = a < 45 ? 3.3 : a > 260 && Math.floor(b.seed * 256 + .5) / 256 * 3 % 1 > .75 ? 9.6 : 6.4; } // villas have one floor over the ground floor
-    { const f = this.buildings.find(b => b.h > 118 && b.rings[0].length === 8 && Math.hypot(b.rings[0][0] + 3798, b.rings[0][1] - 3485) < 45); if (f) f.bare = true; } // src/anfa.js draws the tower of Casablanca Finance City
+    { const f = this.buildings.find(b => b.h > 118 && b.rings[0].length === 8 && Math.hypot(b.rings[0][0] + 3798, b.rings[0][1] - 3485) < 45); if (f) f.bare = f.cfc = true; } // src/anfa.js draws the tower of Casablanca Finance City
     for (const [ids, o] of SPECIAL) for (const i of ids) Object.assign(this.buildings[i], o);
+    // Place des Nations Unies. The hotel shares two mapped blocks with
+    // neighbours. Keep their party walls identical on both sides of the split.
+    const [west,east] = [this.buildings[7152],this.buildings[7151]];
+    const [podium,tower] = [this.buildings[7184],this.buildings[7185]];
+    if (Math.abs(west.rings[0][0]-246)<.1 && Math.abs(east.rings[0][0]-322.4)<.1) {
+      const a=[284.9,-134.25], b=[293.4,-118.2], c=[315,-122.3], d=[327.4,-118.5];
+      west.rings[0]=Float32Array.of(...west.rings[0].slice(0,8),...a,...west.rings[0].slice(22));
+      east.rings[0]=Float32Array.of(...c,...d,...east.rings[0].slice(6,12));
+      this.excelsior={bare:true,style:-1,h:21.8,seed:.5,color:'#eee9dc',
+        rings:[Float32Array.of(...a,305.8,-155.4,311.1,-155.4,330.2,-141,331,-133.3,...d,...c,...b)]};
+    }
+    if (Math.abs(tower.rings[0][0]-118.1)<.1 && Math.abs(podium.rings[0][0]-83.7)<.1) {
+      this.hyatt={tower,podium};
+      Object.assign(tower,{bare:true,style:-1,h:42.6,color:'#eeeae1'});
+      Object.assign(podium,{bare:true,style:-1,h:6.5,color:'#ddd6c9'});
+    }
     // Rialto replaces a generic corner. The café is missing from this
     // building layer, so also register its walls for routing, shadows and sound.
     const rialto = this.buildings[25796];
@@ -88,6 +108,11 @@ export class City {
     }
     this.buildings.push({ bare:true, style:-1, seed:0, h:10.4,
       rings:[footprint([-7,-5.5, 7,-5.5, 7,5.5, -7,5.5],-30,-1116,-22)] });
+    if(this.excelsior)this.buildings.push(this.excelsior);
+    mapNations(this);
+    mapHabous(this);
+    mapMaarif(this);
+    mapLincoln(this);
     this.ground = Object.fromEntries(Object.entries(d.ground).map(([k, v]) => [k, v.map(p => p.map(decode))]));
     const pt = l => l.map(p => [p[0] / 10, p[1] / 10]);
     for (const k of ['trees', 'signals', 'crossings', 'fountains', 'stops']) this[k] = pt(d[k]);

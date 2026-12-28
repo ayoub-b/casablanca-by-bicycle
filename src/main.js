@@ -34,7 +34,7 @@ import { Rider } from './rider.js';
 import { loadPerson, loadCloth } from './people.js';
 import { Audio } from './audio.js';
 import { Maps } from './map.js';
-import { Finder, toGeo } from './find.js';
+import { Finder, streetViews, toGeo } from './find.js';
 import { UI } from './ui.js';
 import { PLACES, W } from './words.js';
 import { streetHorizon, Flat, Scatter, release, rest, near, grab, batch, early } from './kit.js';
@@ -627,6 +627,7 @@ function step(dt, now, catchUp = false) {
       if (d < coast) { coast = d; shore = p; }
     }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
   G.ground.focus(b.x,b.z);
+  G.marks.focus(b.x,b.z,G.scene.fog.far);
   camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
     beamBlockers(b,life.cast);
     // A single deadline covers façade construction, culling and instance uploads.
@@ -871,7 +872,7 @@ async function boot() {
       probe.rain = set.rain;
     }
   };
-  G.probe.use(sky.env.texture, ...G.life.shiny, ...props.shiny, ...bike.shiny);
+  G.probe.use(sky.env.texture, ...G.marks.glazing, ...G.life.shiny, ...props.shiny, ...bike.shiny);
 
   guide = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: sky.time }, vertexShader: 'attribute vec2 aS;varying vec2 v;varying float d;void main(){v=aS;vec4 m=modelViewMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 v;varying float d;uniform float uT;void main(){float k=abs(v.y*2.-1.),c=fract((v.x+k*.75)/2.6-uT*.55);float a=smoothstep(.42,.5,c)*(1.-smoothstep(.92,1.,c))*(1.-smoothstep(.86,1.,k));gl_FragColor=vec4(.07,.33,.80,(.25+.65*a)*(1.-smoothstep(90.,170.,d)));\n#include <colorspace_fragment>\n}' })); guide.position.y = .045; guide.frustumCulled = false; guide.renderOrder = 80; guide.visible = false; scene.add(guide);
   beacon = new THREE.Group(); const red = new THREE.MeshBasicMaterial({ color: '#d5241f' }), col = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 24, 1, true).translate(0, 30, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying float y;void main(){y=position.y/60.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;void main(){gl_FragColor=vec4(.84,.12,.10,.5*pow(1.-y,2.2));}' })), pin = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.3, 4).rotateX(Math.PI), red), halo = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.2, 40).rotateX(-Math.PI / 2), red); pin.position.y = 4.4; halo.position.y = .06; beacon.add(col, pin, halo); beacon.traverse(o => { o.renderOrder = 21; }); beacon.visible = false; scene.add(beacon);
@@ -918,7 +919,12 @@ async function boot() {
     const id = new URLSearchParams(location.search).get('place');
     if (h || id) {
       G.find = new Finder(city);
-      shared = h ? G.find.point(h[1]) : id==='5km' ? {coast:true} : southernPlace(id) || shopView(city,id) || PLACES.find(p => p.id === id);
+      // A wide angle on the two towers, independent of the Gardens race gate.
+      if(h)shared=G.find.point(h[1]);
+      else if(id==='5km')shared={coast:true};
+      else if(id==='maarif')shared={...PLACES.find(p=>p.id==='twins'),
+        arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
+      else shared=southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
       if (shared?.off) shared = null;
     }
   }

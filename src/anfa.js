@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 const H = 121, FOOT = 17, NECK = 93; // where the screen begins and ends
 
 export function buildAnfa(root, city, night) {
-  const b = city.buildings.find(b => b.bare); if (!b) return; const r = b.rings[0], P = []; for (let i = 0; i < r.length; i += 2) P.push([r[i], r[i + 1]]); if (P.length !== 4) return;
+  const b = city.buildings.find(b => b.cfc); if (!b) return; const r = b.rings[0], P = []; for (let i = 0; i < r.length; i += 2) P.push([r[i], r[i + 1]]); if (P.length !== 4) return;
   const cx = P.reduce((s, p) => s + p[0], 0) / 4, cz = P.reduce((s, p) => s + p[1], 0) / 4, corner = (i, k, y) => new THREE.Vector3(cx + (P[i % 4][0] - cx) * k, y, cz + (P[i % 4][1] - cz) * k), mid = (i, k, y) => corner(i, k, y).add(corner(i + 1, k, y)).multiplyScalar(.5), C = new THREE.Vector3(cx, 0, cz);
   const mesh = (g, m, n) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.renderOrder = 10; o.name = n; root.add(o); return o; };
   const facets = t => { const v = [], uv = []; for (const q of t) { const [a, c, d] = q, n = c.clone().sub(a).cross(d.clone().sub(a)), out = a.clone().add(c).add(d).divideScalar(3).sub(C); out.y = 0; const l = n.x * out.x + n.z * out.z < 0 && Math.abs(n.y) < n.length() * .98 ? [a, d, c] : [a, c, d], w = c.clone().sub(a).setY(0); if (w.lengthSq() < .01) w.copy(d).sub(a).setY(0); w.normalize(); for (const p of l) { v.push(p.x, p.y, p.z); uv.push(p.clone().sub(a).dot(w) / 3, p.y / 4.1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };

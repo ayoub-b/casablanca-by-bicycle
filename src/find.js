@@ -17,6 +17,19 @@ function fit(q, k) {
   return sum / q.length * (.75 + .25 * q.length / Math.max(q.length, k.length));
 }
 import {south} from './south.js';
+// Keep map pins on the buildings, with separate arrivals on the street.
+export const streetViews=[
+  ['excelsior','Hôtel Excelsior','فندق إكسلسيور',298,-145,270,-165,.37],
+  ['hyatt','Hyatt Regency Casablanca','فندق حياة ريجنسي الدار البيضاء',111,-119,190,-47,.26],
+  ['lincoln','Hôtel Lincoln','فندق لنكولن',747,81,737,54,.58],
+  ['habous','Mahkama du Pacha','محكمة الباشا',1257,1874,1260,1920,.32,'office',['Mahkama of Pacha','Habous','الأحباس']],
+  ['bmci','BMCI','البنك المغربي للتجارة والصناعة',261,-94,169,-119,.27,'office'],
+  ['cafe-de-france','Café de France','مقهى فرنسا',230,-67,196,-78,.21,'cafe']
+].map(([slug,fr,ar,x,z,a,b,elevation,kind='hotel',aliases=[]])=>({
+  slug,kind,aliases,fr,en:fr,ar,x,z,elevation,w:1.26,
+  arrival:{x:a,z:b,yaw:Math.atan2(x-a,b-z)}
+}));
+
 export class Finder {
   constructor(city) { this.city = city; this.items = null; this.data = null; }
   /** Fetched only when the search is opened for the first time. */
@@ -24,13 +37,14 @@ export class Finder {
   inside(x, z, m = 30) { return this.city.areas.some(([a, b, c, d]) => x > a + m && z > b + m && x < c - m && z < d - m); }
   build() {
     const C = this.city, L = this.items = [], add = (o, ...n) => { o.keys = n.filter(Boolean).map(key); L.push(o); };
+    for (const p of streetViews) add({...p},p.fr,p.ar,...p.aliases);
     for (const p of south) add({...p},p.fr,p.ar,...p.aliases);
     for (const p of PLACES) add({ kind: 'place', id: p.id, x: p.x, z: p.z, fr: p.fr, en: p.en, ar: p.ar, w: 1.3 }, p.fr, p.en, p.ar, ALSO[p.en]);
     const S = this.streets = new Map(); for (const e of C.edges) { if (e.kind > 6 || !C.names[e.name][0] && !C.names[e.name][1]) continue; if (!S.has(e.name)) S.set(e.name, []); S.get(e.name).push(e); }
     for (const [i, l] of S) { // the middle of the street, or of the longest of its pieces
       const n = C.names[i], sum = l.reduce((s, e) => s + e.len, 0); let x = 0, z = 0; for (const e of l) { const p = e.path.at(e.len / 2); x += p.x * e.len / sum; z += p.z * e.len / sum; } let D = 1e9, at = null; for (const e of l) { const p = e.path.at(e.len / 2), d = Math.hypot(p.x - x, p.z - z); if (d < D) { D = d; at = p; } }
       add({ kind: 'street', street: i, x: at.x, z: at.z, fr: n[0] || n[1], en: n[0] || n[1], ar: n[1] || n[0], w: 1 + Math.min(.12, sum / 20000) }, n[0], n[1]); }
-    const d = this.data; if (d) { for (const [fr, ar, x, z] of d.areas) add({ kind: 'area', x, z, fr, en: fr, ar: ar || fr, w: 1.16, off: !this.inside(x, z) }, fr, ar, ALSO[fr]); for (const [n, k, x, z] of d.list) if (n !== 'Cinema Rialto' && n !== "Rick's Café Casablanca" && this.inside(x, z)) add({ kind: d.kinds[k], x, z, fr: n, en: n, ar: n, w: 1 }, n); }
+    const d = this.data; if (d) { for (const [fr, ar, x, z] of d.areas) add({ kind: 'area', x, z, fr, en: fr, ar: ar || fr, w: 1.16, off: !this.inside(x, z) }, fr, ar, ALSO[fr]); for (const [n, k, x, z] of d.list) if (n !== 'Cafe de France' && n !== 'Mahkama of Pacha' && n !== 'Hyatt Regency Casablanca' && n !== 'Cinema Rialto' && n !== "Rick's Café Casablanca" && this.inside(x, z)) add({ kind: d.kinds[k], x, z, fr: n, en: n, ar: n, w: 1 }, n); }
     return L;
   }
   get all() { return this.items || this.build(); }
