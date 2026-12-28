@@ -1,3 +1,5 @@
+import {southInterior} from './south-shops.js';
+import {localInterior} from './local-shops.js';
 import {hotelInterior} from './hotel-studies.js';
 import {iloliInterior} from './iloli-study.js';
 import {amoudInterior} from './amoud-study.js';
@@ -7,7 +9,7 @@ import {cafeInterior} from './cafe-studies.js';
 // A recessed view, lit from within, behind the actual glass and door frames.
 // Coordinates are in a 512 × 384 tile. Both atlases use their upright orientation.
 export function drawInterior(g,shop,photos){
-  if(hotelInterior(g,shop)||iloliInterior(g,shop)||amoudInterior(g,shop)||cafeInterior(g,shop)||heritageInterior(g,shop))return;
+  if(southInterior(g,shop)||localInterior(g,shop,photos)||hotelInterior(g,shop)||iloliInterior(g,shop)||amoudInterior(g,shop)||cafeInterior(g,shop)||heritageInterior(g,shop))return;
   const {kind,district,base,trim}=shop, name=shop.name.toLowerCase();
   let state=Math.imul(shop.seed,0x9e3779b1);
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);

@@ -45,6 +45,29 @@ function material(image,night,spare){
           totalEmissiveRadiance+=printInk*(.19+uDusk*.94);
         }else if(vRole<3.5){
           totalEmissiveRadiance+=diffuseColor.rgb*(.82+3.1*uDusk);
+        }else if(vRole>9.5){
+          vec2 uv=vLocal.xy;
+          float streak=sin(uv.x*9.1+sin(uv.x*5.7+uv.y*.19));
+          diffuseColor.rgb*=.966+.037*streak+.015*sin(uv.y*13.+uv.x*2.7);
+        }else if(vRole>7.5){
+          pane=1.;
+          vec3 n=normalize(vNormal),v=normalize(vViewPosition);
+          vec3 dir=inverseTransformDirection(reflect(-v,n),viewMatrix);
+          float angle=1.-clamp(dot(n,v),0.,1.);
+          float horizon=smoothstep(-.06,.53,dir.y);
+          vec3 light=mix(vec3(.045,.037,.034),vec3(.30,.46,.64),horizon);
+          float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+          float mask=.48+.52*smoothstep(.0,.075,edge);
+          // The pane seed travels with the model, including on oblique views.
+          float key=fract((vRole-8.)*16.);
+          float blind=smoothstep(.0,.024,st.y-(1.-key*.44*step(.54,key)));
+          float curtain=1.-smoothstep(.0,.026,min(st.x,1.-st.x)-.27*key);
+          float fold=.86+.14*sin(vLocal.x*36.);
+          mask*=mix(.67,1.08,key)*(.82+.18*st.y);
+          light=mix(light,vec3(.36,.315,.255)*fold,curtain*.5+blind*.36);
+          diffuseColor.rgb*=.42*fold*mask;
+          totalEmissiveRadiance+=mask*(light*(.28+angle*angle*.65)*(1.-.94*uDusk)
+             +vec3(1.,.61,.29)*fold*(floor((vRole-8.)*16.)/15.)*uDusk);
         }else if(vRole>6.5){
           diffuseColor.rgb*=printInk;
         }else if(vRole>5.5){
@@ -114,7 +137,7 @@ export function storefronts(scene,city,sky,reference){
         if(!current.includes(s) || active.size>=cap){releaseImage(image);continue}
         const m=material(image,sky.night,spare);
         spare=null;
-        const mesh=new T.Mesh(frontGeometry(s),m);
+        const mesh=new T.Mesh(frontGeometry(s,!THRIFT&&!PHONE),m);
         mesh.position.set(s.x,0,s.z);
         mesh.rotation.y=Math.atan2(s.dz,-s.dx);
         mesh.receiveShadow=true;

@@ -2735,7 +2735,7 @@ if(only.includes('addresses'))jobs.addresses=async()=>{
         && old.every(m=>!scene.children.includes(m));
       return {valid:valid.length,atShop,fromLink,budget};
     });
-    ok('240 shareable addresses and clear arrivals',result.valid===240,result.valid);
+    ok('432 shareable addresses and clear arrivals',result.valid===432,result.valid);
     ok('Gauthier deep link and streamed facade',result.atShop&&result.fromLink);
     ok('Light mode drops stale meshes and respects the budget',result.budget);
   }finally{await p.context().close()}

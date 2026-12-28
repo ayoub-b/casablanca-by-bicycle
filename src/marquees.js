@@ -1,3 +1,5 @@
+import {southMarquee} from './south-shops.js';
+import {localMarquee} from './local-shops.js';
 import {iloliMarquee} from './iloli-study.js';
 import {amoudMarquee} from './amoud-study.js';
 import {hotelMarquee} from './hotel-studies.js';
@@ -7,7 +9,7 @@ import {cafeMarquee} from './cafe-studies.js';
 // One nameplate in the upper fifth of the same texture as the interior.
 // Coordinates here are in design units. The street mesh controls aspect ratio.
 export function drawMarquee(g,shop){
-  if(iloliMarquee(g,shop)||amoudMarquee(g,shop)||hotelMarquee(g,shop)||cafeMarquee(g,shop)||heritageMarquee(g,shop))return;
+  if(southMarquee(g,shop)||localMarquee(g,shop)||iloliMarquee(g,shop)||amoudMarquee(g,shop)||hotelMarquee(g,shop)||cafeMarquee(g,shop)||heritageMarquee(g,shop))return;
   const {point:i,design:d}=shop;
   const vertical=d.sign==='blade';
   const base=i===85?'#221f1c':d.base;

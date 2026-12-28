@@ -1,3 +1,6 @@
+import {southStudy} from './south-shops.js';
+import {localStudy} from './local-shops.js';
+import {buildElevation} from './elevations.js';
 import {iloliStudy} from './iloli-study.js';
 import {amoudStudy} from './amoud-study.js';
 // One mesh per active address. Local +X is right when viewed from the
@@ -15,7 +18,7 @@ const solid=0,sign=1,glass=2,bulb=3,cloth=4,ceramic=5,marble=6;
 const glassUV=[.008,.994,.992,.206],nameUV=[.004,.196,.996,.004];
 const white='#ffffff';
 
-export function frontGeometry(shop){
+export function frontGeometry(shop,detail=true){
   const {w,h,seed,kind,base}=shop;
   const pos=[],uv=[],colors=[],roles=[],ix=[];
   const palette=new Map();
@@ -147,7 +150,7 @@ export function frontGeometry(shop){
   const ctx={shop,quad,panel,block,column,slats,fan,planter,shrub,plaque,canopy,
     wall,metal,width,step,lintel,doorW,entry,sign,glass,bulb,cloth,ceramic,
     marble,solid,nameUV,glassUV,ink,cream,white,wood,bronze,sides};
-  if(!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
+  if(!southStudy(ctx)&&!localStudy(ctx)&&!iloliStudy(ctx)&&!amoudStudy(ctx)&&!cafeStudy(ctx)&&!hotelStudy(ctx)&&!heritageStudy(ctx))standardFront();
 
   function standardFront(){
     block(0,step*.5,.24,w,step,.48,sidewalk);
@@ -334,7 +337,10 @@ export function frontGeometry(shop){
     panel(0,lintel/2,.081,width,lintel,white,glass,glassUV);
     panel(0,h/2,.046,w,h,wall);
   }
+  const ground=ix.length;
+  if(shop.upper&&!buildElevation(shop,detail,{block,panel,quad}))throw Error('Missing elevation '+shop.point);
   const g=new T.BufferGeometry();
+  g.userData.groundIndices=ground;
   for(const [key,list,size] of [['position',pos,3],['uv',uv,2],['role',roles,1],['color',colors,3]])
     g.setAttribute(key,new T.Float32BufferAttribute(list,size));
   g.setIndex(ix);g.computeVertexNormals();

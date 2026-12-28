@@ -80,6 +80,15 @@ export class City {
     this.buildings = d.buildings.concat(d.infill || [],d.south || []).map(([h, style, seed, rings]) => ({ h: h / 10, style, seed: seed / 256, rings: rings.map(decode) })); for (const b of this.buildings) if (b.style === 5) { const r = b.rings[0]; let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; a = Math.abs(a / 2); if (a > 560) b.style = 2; else b.h = a < 45 ? 3.3 : a > 260 && Math.floor(b.seed * 256 + .5) / 256 * 3 % 1 > .75 ? 9.6 : 6.4; } // villas have one floor over the ground floor
     { const f = this.buildings.find(b => b.h > 118 && b.rings[0].length === 8 && Math.hypot(b.rings[0][0] + 3798, b.rings[0][1] - 3485) < 45); if (f) f.bare = f.cfc = true; } // src/anfa.js draws the tower of Casablanca Finance City
     for (const [ids, o] of SPECIAL) for (const i of ids) Object.assign(this.buildings[i], o);
+    // Approximate roof levels inferred from the visible storey counts.
+    // Keep party walls, navigation, shadows and the collision grid aligned.
+    const marriott=this.buildings[8605],mansour=this.buildings[23232];
+    const novotel=this.buildings[8570],prince=this.buildings[6989];
+    if(Math.abs(novotel.rings[0][0]-595.7)<.2)novotel.h=60.3;
+    if(Math.abs(prince.rings[0][0]+3.9)<.2)prince.h=29.3;
+    if(Math.abs(marriott.rings[0][0]-770)<1)marriott.h=35.9;
+    if(Math.abs(mansour.rings[0][0]-534.7)<.2)
+      for(const index of [23231,23232,23233])this.buildings[index].h=62.1;
     // Place des Nations Unies. The hotel shares two mapped blocks with
     // neighbours. Keep their party walls identical on both sides of the split.
     const [west,east] = [this.buildings[7152],this.buildings[7151]];

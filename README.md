@@ -6,6 +6,10 @@ A bicycle ride through the real streets of central Casablanca, in the browser. N
 
 **Run it:** `python3 -m http.server` in this folder, then open http://localhost:8000. Any static host works, including GitHub Pages.
 
+[Explore the extended ride](https://ayoub-b.github.io/casablanca-by-bicycle/exploration.html?place=centre-ville) · [Browse 432 addresses across 18 areas](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html) · [View the contact sheets on GitHub](facades/parcours/README.md)
+
+The extension covers Triangle d’Or, Maârif Centre, Maârif Extension, Centre-Ville, Bouchentouf – Al Fida, Aïn Chock, Bachkou – Californie and Ziraoui. The groups include nearby streets. There are 192 more addresses and 60 street elevations with upper floors across the full set. Roof heights at the Marriott, Royal Mansour, Prince de Paris and Novotel are estimates based on storey counts. Reference coverage includes 35 clear storefronts and 35 partial views, one archive, one building view and 21 brand references. The other 339 addresses have no verified exterior photo. Unseen elevations, materials and details are interpreted. The public extension is separate from the main ride during evaluation.
+
 ## What you can do
 
 - **Ride** anywhere in the centre, and in CIL and Casablanca Finance City to the south-west, or simply follow the coast. Stop for tea, listen to the street or look around.
@@ -192,7 +196,7 @@ These 240 ground-floor frontages sit on 226 buildings. The names come from the g
 
 Search for an individual name in the game and use Share to copy its link. The first entry in each group in `src/addresses.js` uses the neighbourhood slug. Other entries use `?place=adresse-` followed by the place index.
 
-This branch contains a study of the [240 models](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html#87). Compare each one with its predecessor in the [gallery](facades/README.md) or inspect the [ten street views](facades/rue/README.md). The [source register](facades/sources.json) records what each published image shows. It distinguishes 33 clear storefront views, 34 partial views, one archive, one building view and 21 brand references. The other 150 entries have no verified exterior. These designs are proposals. The game loads only the local design parameters and never requests photographs from third parties.
+This archive covers the first [240 models](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html#87). Compare each one with its predecessor in the [gallery](facades/README.md) or inspect the [ten street views](facades/rue/README.md). The [source register](facades/sources.json) records what each published image shows. It distinguishes 33 clear storefront views, 34 partial views, one archive, one building view and 21 brand references. The other 150 entries have no verified exterior. These ground floors are live. The game loads only the local design parameters and never requests photographs from third parties.
 
 The [16 individual studies](facades/selection/README.md) include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
 
