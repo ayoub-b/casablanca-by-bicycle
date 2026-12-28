@@ -1,10 +1,12 @@
 # Casablanca à vélo — 240 comparaisons
 
+[Visite des 18 secteurs](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html) · [Planches de secours](parcours/README.md)
+
 [Comparateur interactif](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html) · [16 nouvelles études](selection/README.md) · [Dix vues en jeu](https://ayoub-b.github.io/casablanca-by-bicycle/facades/index.html)
 
 ![Organic Kitchen, La Cantine de Gauthier et Bondi, avant et après](apercu.webp)
 
-Chaque ligne associe **à gauche le modèle jouable** et **à droite la proposition en cours**. Les deux côtés sont des rendus en lumière neutre. Les liens sous chaque planche renvoient vers les sites qui publient les photos de référence disponibles. Certaines montrent une autre succursale ou une partie du bâtiment. Ces propositions restent à valider avant leur intégration au jeu.
+Chaque ligne associe **à gauche la version antérieure** et **à droite le modèle déployé**. Les deux côtés sont des rendus en lumière neutre. Les liens sous chaque planche renvoient vers les sites qui publient les photos de référence disponibles. Certaines montrent une autre succursale ou une partie du bâtiment.
 
 [Gauthier](#gauthier) · [Racine](#racine) · [Bourgogne](#bourgogne) · [Palmiers](#palmiers) · [Les Hôpitaux](#les-hôpitaux) · [Derb Ghallef](#derb-ghallef) · [Belvédère](#belvédère) · [Liberté](#liberté) · [Sidi Belyout](#sidi-belyout) · [Beauséjour](#beauséjour)
 

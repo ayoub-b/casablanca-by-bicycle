@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Casablanca by bicycle · 18 secteurs</title>
+<meta name="claude:search" content="A 3D bicycle ride through central Casablanca. Explore at your own pace, stop for tea, listen to the streets, or let the bike ride itself. Blue enamel street signs, red taxis, trams, palms, any hour of the day. English, French and Arabic. Browser cycling simulator, open-world city ride.">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+// The page itself never zooms: in a game played with two thumbs there would be no way back. Safari ignores part of the line above, so its gestures are refused here, from the first moment of loading.
+(() => {
+  const stop = e => { if (e.cancelable) e.preventDefault(); }, o = { passive: false, capture: true }; let last = 0;
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(t, stop, o);
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || e.scale && e.scale !== 1) stop(e); }, o);
+  document.addEventListener('touchend', e => { if (e.timeStamp - last < 350 && !e.target.closest('button,input,a,label')) stop(e); last = e.timeStamp; }, o);
+  // should it be zoomed all the same, writing the line anew snaps it back
+  const v = window.visualViewport, m = document.querySelector('meta[name=viewport]'), full = m.content; let t = 0;
+  const back = () => { clearTimeout(t); t = setTimeout(() => { if (v.scale < 1.01) return; m.content = 'width=device-width,initial-scale=1.001,maximum-scale=1.001'; setTimeout(() => { m.content = full; scrollTo(0, 0); }, 60); }, 250); };
+  if (v) { v.addEventListener('resize', back); addEventListener('pageshow', back); }
+})();
+</script>
+<meta name="description" content="Ride a bicycle through the real streets of central Casablanca, in your browser.">
+<meta name="theme-color" content="#0f4c97">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f4c97'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2'%3E%3Ccircle cx='9' cy='20' r='5'/%3E%3Ccircle cx='23' cy='20' r='5'/%3E%3Cpath d='M9 20l5-9h6l3 9M14 11l3 9h-8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<!-- before any module: a browser that has the files at hand reads them faster than the rest of this page -->
+<script type="importmap">{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "./src/address-book.js": "./visite/address-book.js",
+    "./src/addresses.js": "./visite/addresses.js",
+    "./src/buildings.js": "./visite/buildings.js",
+    "./src/city.js": "./visite/city.js",
+    "./src/elevations.js": "./visite/elevations.js",
+    "./src/front-style.js": "./visite/front-style.js",
+    "./src/fronts.js": "./visite/fronts.js",
+    "./src/local-shops.js": "./visite/local-shops.js",
+    "./src/marquees.js": "./visite/marquees.js",
+    "./src/photo-data.js": "./visite/photo-data.js",
+    "./src/shopfront.js": "./visite/shopfront.js",
+    "./src/showcases.js": "./visite/showcases.js",
+    "./src/south-shops.js": "./visite/south-shops.js",
+    "./src/upper-heritage.js": "./visite/upper-heritage.js",
+    "./src/upper-hotels.js": "./visite/upper-hotels.js",
+    "./src/window-tile.js": "./visite/window-tile.js",
+    "./src/window-worker.js": "./visite/window-worker.js"
+  }
+}</script>
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/kerbs.js">
+<link rel="modulepreload" href="src/light.js">
+<link rel="modulepreload" href="src/anfa.js">
+<link rel="modulepreload" href="src/audio.js">
+<link rel="modulepreload" href="src/bike.js">
+<link rel="modulepreload" href="visite/buildings.js">
+<link rel="modulepreload" href="src/cars.js">
+<link rel="modulepreload" href="visite/city.js">
+<link rel="modulepreload" href="src/clutter.js">
+<link rel="modulepreload" href="src/civic.js">
+<link rel="modulepreload" href="src/find.js">
+<link rel="modulepreload" href="src/gardens.js">
+<link rel="modulepreload" href="src/ground.js">
+<link rel="modulepreload" href="src/kit.js">
+<link rel="modulepreload" href="src/landmarks.js">
+<link rel="modulepreload" href="src/life.js">
+<link rel="modulepreload" href="src/map.js">
+<link rel="modulepreload" href="src/mood.js">
+<link rel="modulepreload" href="src/mosque.js">
+<link rel="modulepreload" href="src/people.js">
+<link rel="modulepreload" href="src/plants.js">
+<link rel="modulepreload" href="src/play.js">
+<link rel="modulepreload" href="src/post.js">
+<link rel="modulepreload" href="src/props.js">
+<link rel="modulepreload" href="src/radio.js">
+<link rel="modulepreload" href="src/rider.js">
+<link rel="modulepreload" href="src/signs.js">
+<link rel="modulepreload" href="src/sky.js">
+<link rel="modulepreload" href="src/surface.js">
+<link rel="modulepreload" href="src/tramway.js">
+<link rel="modulepreload" href="src/stops.js">
+<link rel="modulepreload" href="src/street.js">
+<link rel="modulepreload" href="src/talk.js">
+<link rel="modulepreload" href="src/ui.js">
+<link rel="modulepreload" href="src/villas.js">
+<link rel="modulepreload" href="src/walks.js">
+<link rel="modulepreload" href="src/words.js">
+<link rel="preload" href="data/city.json" as="fetch" crossorigin>
+<link rel="preload" href="data/walks.json" as="fetch" crossorigin>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Casablanca by bicycle. Arrow keys ride, M opens the map, Escape opens the menu."></canvas>
+<div id="ui">
+  <main id="title">
+    <div class="plaque sign"><h1><span lang="ar" dir="rtl">الدار البيضاء</span><span lang="fr" dir="ltr">Casablanca</span></h1></div>
+    <p id="intro">The real streets, from the mosque on the Atlantic to the white boulevards. Take the bike.</p>
+    <div id="loading">
+      <span id="loadText">Building the city</span> <span id="loadPercent" dir="ltr"></span>
+      <i><b id="bar"></b></i>
+      <div id="loadHelp" hidden>
+        <a id="lightStart" href="?startup=light">Try lighter startup</a>
+        <a id="loadReport" href="diagnostics.html">Diagnostics</a>
+      </div>
+    </div>
+    <div id="modes" hidden></div>
+    <p id="keys"></p>
+  </main>
+</div>
+<noscript>This ride needs JavaScript and WebGL 2.</noscript>
+<script>
+// Keep a usable exit even if a script fails before the 3D app can start.
+(()=>{
+  const byId=id=>document.getElementById(id);
+  const loading=byId('loading'),help=byId('loadHelp'),bar=byId('bar');
+  const url=new URL(location.href);
+  url.searchParams.set('startup','light');
+  byId('lightStart').href=url.href;
+  let previous='',idle=0,elapsed=0;
+  const timer=setInterval(()=>{
+    if(loading.hidden || !help.hidden){clearInterval(timer);return;}
+    if(document.hidden)return;
+    const value=bar.style.width;
+    idle=value===previous?idle+1:0;
+    previous=value;
+    if(++elapsed>=35 || idle>=15){
+      help.hidden=false;
+      window.dispatchEvent(new Event('ride-loading-delay'));
+    }
+  },1000);
+  window.addEventListener('error',e=>{
+    if(e.target===byId('rideJS')){
+      byId('loadText').textContent='The ride could not start.';
+      help.hidden=false;
+    }
+  },true);
+})();
+</script>
+<script type="module" id="rideJS" src="src/main.js"></script>
+</body>
+</html>
