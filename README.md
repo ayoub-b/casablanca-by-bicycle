@@ -192,6 +192,10 @@ These 240 ground-floor frontages sit on 226 buildings. The names come from the g
 
 Search for an individual name in the game and use Share to copy its link. The first entry in each group in `src/addresses.js` uses the neighbourhood slug. Other entries use `?place=adresse-` followed by the place index.
 
+This branch contains a study of the [240 models](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html#87). Compare each one with its predecessor in the [gallery](facades/README.md) or inspect the [ten street views](facades/rue/README.md). The [source register](facades/sources.json) records what each published image shows. It distinguishes 32 clear storefront views, 33 partial views, one archive, one building view and 22 brand references. The other 151 entries have no verified exterior. These designs are proposals. The game loads only the local design parameters and never requests photographs from third parties.
+
+With Playwright installed, run `node scripts/render-facades.mjs screenshots 87 186 108` to recreate the three café studies. Omit the point IDs to check all 240 in sequence. The script isolates one model at a time, uses the street renderer’s materials, checks for retained textures and geometry, and frames tall projecting signs from further away. Use a street view to judge scale, neighbouring buildings and daylight.
+
 Each active shop uses one mesh with a texture painted in a worker. Nearby shops stream in within 92 metres (66 in light mode). At most 12 are retained on desktop, 7 on touch devices and 5 in light mode. The game releases the geometry and texture when the shop leaves this set. Older browsers can paint during idle time instead.
 
 After updating the map, run `node scripts/check-addresses.mjs` to verify the point indices, building edges, names, arrivals and geometry. Run `node scripts/check.mjs screenshots addresses districts` for the link, mesh retirement, scenery and landmark checks in Chromium.

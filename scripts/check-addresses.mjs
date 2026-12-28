@@ -5,6 +5,7 @@ import {City} from '../src/city.js';
 import {districts,locations} from '../src/addresses.js';
 import {destination,survey} from '../src/address-book.js';
 import {frontGeometry} from '../src/shopfront.js';
+import {references} from '../src/photo-data.js';
 import {Finder} from '../src/find.js';
 
 const read=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url)));
@@ -12,6 +13,15 @@ const city=new City(read('city')), finder=new Finder(city);
 finder.data=read('places');
 const fronts=survey(city),slugs=new Set(),names=new Set(),offsets=[];
 assert.equal(fronts.size,240);
+const sources=JSON.parse(readFileSync(new URL('../facades/sources.json',import.meta.url)));
+assert.deepEqual(Object.keys(references),Object.keys(sources));
+for(const [id,source] of Object.entries(sources)){
+  assert.ok(fronts.has(Number(id)),id);
+  assert.ok(['front','partial','historic','building','brand'].includes(source.level),id);
+  assert.equal(fronts.get(Number(id)).design.level,source.level,id);
+  assert.equal(new URL(source.url).protocol,'https:',id);
+  assert.ok(source.note.trim(),id);
+}
 assert.equal(districts.length,10);
 for(const [i,[slug]] of districts.entries()){
   assert.equal(locations[i].length,24);
@@ -41,9 +51,15 @@ for(const [id,s] of fronts){
     assert.equal(attr.count,geo.attributes.position.count);
     assert.ok(attr.array.every(Number.isFinite),name);
   }
+  assert.ok(geo.attributes.uv.array.every(v=>v>=0&&v<=1),'UV outside atlas for '+name);
+  assert.ok(geo.attributes.role.array.includes(1),'Missing sign for '+name);
+  assert.ok(geo.index.array.every(i=>i<geo.attributes.position.count),name);
+  assert.equal(geo.groups.length,0,'Extra material group for '+name);
   triangles+=geo.index.count/3;
   geo.dispose();
 }
+// The original 240 storefronts averaged 1,129 triangles per address.
+assert.ok(triangles/fronts.size<=1129,'Storefront triangle budget exceeded');
 assert.equal(slugs.size,240);
 assert.equal(names.size,240);
 assert.equal(finder.all.filter(p=>slugs.has(p.slug)).length,240);
