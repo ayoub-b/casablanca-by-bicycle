@@ -1,5 +1,9 @@
 import * as T from '../vendor/three.module.js';
 import {PHONE,THRIFT} from './device.js';
+import {flutter} from './hotel-wind.js';
+import {shelter} from './reveals.js';
+import {opposite,reflection,projectGlass} from './street-glass.js';
+import {picture} from './surface.js';
 import {frontGeometry} from './shopfront.js';
 import {uploadOnce,releaseImage} from './upload.js';
 
@@ -13,19 +17,48 @@ const atlasRead=THRIFT
      if((vRole>.5&&vRole<2.5)||(vRole>6.5&&vRole<7.5))
        printInk=textureGrad(map,st,dx,dy).rgb;`;
 
-function material(image,night,spare){
+function material(image,night,spare,street,shade,time){
+  const cover=new T.DataTexture(shade.data,shade.width,shade.height,T.RedFormat);
+  cover.magFilter=cover.minFilter=T.LinearFilter;
+  cover.needsUpdate=true;
+  const state=spare?.userData??{streets:[new T.Vector4(),new T.Vector4(),new T.Vector4()],scale:new T.Vector3(),cover:{value:null}};
+  state.cover.value=cover;
+  state.scale.fromArray(shade.uv);
+  state.streets.forEach((v,i)=>v.fromArray(street[i]));
   const map=uploadOnce(new T.Texture(image));
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
-  if(spare){spare.map=map;return spare}
-  const m=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.7,envMapIntensity:1.04});
+  if(spare){
+    spare.map=map;return spare;
+  }
+  // On recovery / low-memory devices the sky and opposite street already
+  // supply the pane reflection. Avoid a second convolution lookup per
+  // fragment on those devices. Retain the sun, hemisphere and shadows.
+  const m=THRIFT?new T.MeshLambertMaterial({map,vertexColors:true}):
+    new T.MeshStandardMaterial({map,vertexColors:true,roughness:.7,envMapIntensity:1.04});
+  m.userData=state;
   m.onBeforeCompile=s=>{
+    s.uniforms.uCover=state.cover;
+    s.uniforms.uScale={value:state.scale};
+    s.uniforms.uFront={value:state.streets[0]};
+    s.uniforms.uLeft={value:state.streets[1]};
+    s.uniforms.uRight={value:state.streets[2]};
+    s.uniforms.uLime={value:picture('plaster_c.webp',true)};
     s.uniforms.uDusk=night;
-    s.vertexShader='attribute float role; varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRole=role;vLocal=position;');
-    s.fragmentShader='varying float vRole; varying vec3 vLocal;uniform float uDusk;\n'+s.fragmentShader
+    s.uniforms.uBreeze=time??{value:0};
+    s.vertexShader=flutter+'uniform vec4 uFront,uLeft,uRight; varying vec4 vOpposite;varying float vAlong;attribute float role; varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRole=role;vLocal=position;if(role>10.5)transformed=billow(position,uv);'+projectGlass);
+    s.fragmentShader='varying float vRole; varying vec3 vLocal;uniform float uDusk; uniform vec3 uScale;uniform sampler2D uCover;\n'+reflection+s.fragmentShader
       .replace('#include <map_fragment>',`
         float pane=0.;
+        vec2 faceUV=vLocal.xy*uScale.xy+vec2(uScale.z,0.);
+        float lip=0.;
+        if(vLocal.z>-.012&&vLocal.z<2.452)lip=textureLod(uCover,faceUV,0.).r*2.452;
+        float contact=smoothstep(.008,.44,lip-vLocal.z)*smoothstep(-.012,.045,vLocal.z);
+        float shade=1.-.49*contact;
+        vec2 lime=(vLocal.xy+vec2(.87,.037)*vLocal.z)*.219;
+        vec2 lx=dFdx(lime),ly=dFdy(lime);
         vec2 st=vMapUv;
+        vec2 footprint=fwidth(st);
         if(vRole>1.5 && vRole<2.5){
           pane=1.;
           vec3 ray=normalize(vViewPosition);
@@ -40,32 +73,36 @@ function material(image,night,spare){
         if(vRole>.5 && vRole<2.5) diffuseColor.rgb*=printInk;
         if(pane>.5){
           vec3 n=normalize(vNormal),v=normalize(vViewPosition);
-          vec3 refl=inverseTransformDirection(reflect(-v,n),viewMatrix);
+
           float angle=1.-max(0.,dot(v,n));
           float edgeShade=smoothstep(.204,.35,vMapUv.y)*smoothstep(0.,.07,min(vMapUv.x,1.-vMapUv.x));
-          float skyBand=smoothstep(.09,.43,refl.y);
-          vec3 glint=mix(vec3(.028,.021,.018),vec3(.39,.55,.72),skyBand);
-          totalEmissiveRadiance+=glint*(.125+.83*angle*angle)*(1.-.94*uDusk);
+          vec3 glint=facingStreet(n,v,uDusk);
+          totalEmissiveRadiance+=glint*(.108+.86*angle*angle)*(.35+.65*edgeShade);
           totalEmissiveRadiance+=printInk*mix(.61,1.54,uDusk)*(.46+.54*edgeShade);
           diffuseColor.rgb*=.41;
         }else if(vRole<.5){
-          float grime=.5+.5*sin(vLocal.x*34.7+sin(vLocal.x*12.7)+vLocal.y*.8);
-          diffuseColor.rgb*=1.-(.17+.16*grime)*(1.-smoothstep(.1,.78,vLocal.y));
+          vec3 grain=textureGrad(uLime,lime,lx,ly).rgb;
+          float wet=1.-smoothstep(.03,.94,vLocal.y+grain.g*.51-.37);
+          diffuseColor.rgb*=clamp(.24+grain,.59,1.18)*mix(vec3(1.),vec3(.62,.54,.48),wet);
         }else if(vRole<1.5){
           totalEmissiveRadiance+=printInk*(.19+uDusk*.94);
         }else if(vRole<3.5){
           totalEmissiveRadiance+=diffuseColor.rgb*(.82+3.1*uDusk);
+        }else if(vRole>10.5){
+          diffuseColor.rgb*=.94+.06*sin(st.x*14.+st.y);
         }else if(vRole>9.5){
-          vec2 uv=vLocal.xy;
-          float streak=sin(uv.x*9.1+sin(uv.x*5.7+uv.y*.19));
-          diffuseColor.rgb*=.966+.037*streak+.015*sin(uv.y*13.+uv.x*2.7);
+          vec3 grain=textureGrad(uLime,lime,lx,ly).rgb;
+          vec2 run=vec2(1.57,.095);
+          float wash=textureGrad(uLime,lime*run,lx*run,ly*run).g;
+          float damp=1.-smoothstep(.43,.79,wash);
+          diffuseColor.rgb*=clamp(.08+grain*1.21,.56,1.13)
+            *mix(vec3(1.),vec3(.69,.64,.59),damp);
         }else if(vRole>7.5){
           pane=1.;
           vec3 n=normalize(vNormal),v=normalize(vViewPosition);
-          vec3 dir=inverseTransformDirection(reflect(-v,n),viewMatrix);
+
           float angle=1.-clamp(dot(n,v),0.,1.);
-          float horizon=smoothstep(-.06,.53,dir.y);
-          vec3 light=mix(vec3(.045,.037,.034),vec3(.30,.46,.64),horizon);
+          vec3 light=facingStreet(n,v,uDusk);
           float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
           float mask=.48+.52*smoothstep(.0,.075,edge);
           // The pane seed travels with the model, including on oblique views.
@@ -74,7 +111,7 @@ function material(image,night,spare){
           float curtain=1.-smoothstep(.0,.026,min(st.x,1.-st.x)-.27*key);
           float fold=.86+.14*sin(vLocal.x*36.);
           mask*=mix(.67,1.08,key)*(.82+.18*st.y);
-          light=mix(light,vec3(.36,.315,.255)*fold,curtain*.5+blind*.36);
+          light=mix(light,vec3(.36,.315,.255)*fold,(curtain*.5+blind*.36)*(1.-uDusk));
           diffuseColor.rgb*=.42*fold*mask;
           // The same apartment keeps its shade and colour temperature.
           float lamp=floor((vRole-8.)*16.)/15.;
@@ -82,7 +119,7 @@ function material(image,night,spare){
           vec3 warmth=mix(vec3(1.,.42,.14),vec3(.76,.81,.94),key*key);
           float source=falloff*(.39+.72*fract(7.31*key))*(1.-.67*blind);
           source*=mix(.72+.28*st.y,fold,curtain);
-          totalEmissiveRadiance+=mask*(light*(.28+angle*angle*.65)*(1.-.94*uDusk)
+          totalEmissiveRadiance+=mask*(light*(.31+angle*angle*.65)
              +warmth*source*lamp*uDusk);
         }else if(vRole>6.5){
           diffuseColor.rgb*=printInk;
@@ -91,11 +128,25 @@ function material(image,night,spare){
           float line=uv.y*7.+uv.x*9.+sin(uv.y*7.+sin(uv.x*17.));
           float vein=1.-smoothstep(.0,.17,abs(sin(line)));
           diffuseColor.rgb*=.97+.04*sin(uv.x+line*.33)-.13*vein;
+          if(vRole>6.125){
+            // A joint narrower than a pixel still covers a fraction of
+            // that pixel. Filter it rather than leaving gaps in the mesh.
+            vec2 seam=1.-smoothstep(vec2(0.),footprint+.007,min(st,1.-st));
+            vec2 weight=seam*min(vec2(1.),.018/(footprint+.001));
+            diffuseColor.rgb*=1.-.39*max(weight.x,weight.y);
+          }
         }else if(vRole>4.5){
           vec2 p=abs(fract(vLocal.xy*6.)-.5);
           float d=abs(p.x+p.y-.41);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.49,.21),.89*(1.-smoothstep(.026,.06,d)));
         }
+        diffuseColor.rgb*=shade;
+        #ifdef LAMBERT
+          // Ambient skylight outside the direct sun. The material keeps
+          // the image-based reflection on the full quality path.
+          totalEmissiveRadiance+=vColor.rgb*diffuseColor.rgb*mix(vec3(.29,.335,.397),vec3(.014,.019,.032),uDusk);
+        #endif
+        totalEmissiveRadiance*=mix(shade,1.,.51+.49*uDusk);
       `)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.69,.16,pane);');
   };
@@ -151,15 +202,17 @@ export function storefronts(scene,city,sky,reference){
       try{
         const image=await paint(s);
         if(!current.includes(s) || active.size>=cap){releaseImage(image);continue}
-        const m=material(image,sky.night,spare);
+        const geo=frontGeometry(s,!THRIFT&&!PHONE);
+        const shade=shelter(s,geo.attributes.position.array,THRIFT||PHONE);
+        const m=material(image,sky.night,spare,opposite(city,s),shade,sky.time);
         spare=null;
-        const mesh=new T.Mesh(frontGeometry(s,!THRIFT&&!PHONE),m);
+        const mesh=new T.Mesh(geo,m);
         mesh.position.set(s.x,0,s.z);
         mesh.rotation.y=Math.atan2(s.dz,-s.dx);
         mesh.receiveShadow=true;
         // Write opaque depth before the much more expensive city wall shader.
         mesh.renderOrder=3;
-        mesh.onBeforeRender=()=>{m.envMap=reference.envMap};
+        if(!THRIFT)mesh.onBeforeRender=()=>{m.envMap=reference.envMap};
         mesh.name=s.name;
         scene.add(mesh);active.set(s,mesh);
       }catch(e){console.warn('Storefront unavailable',s.name,e)}
@@ -179,6 +232,8 @@ export function storefronts(scene,city,sky,reference){
       scene.remove(m);active.delete(s);
       m.geometry.dispose();
       if(m.material.map.onUpdate)releaseImage(m.material.map.image);
+      m.material.userData.cover.value.dispose();
+      m.material.userData.cover.value=null;
       m.material.map.dispose();m.material.map=null;
       // Preserve one compiled program across gaps between shops. All texture
       // storage can be returned immediately, even when leaving the district.

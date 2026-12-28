@@ -50,6 +50,54 @@ export function drawMarquee(g,shop){
       g.beginPath();g.moveTo(192,6);g.bezierCurveTo(192-w,17,192-w,26,192,29);
       g.bezierCurveTo(192+w,26,192+w,17,192,6);g.stroke();
     }
+  }else if(!d.level&&!d.sub){
+    const t=d.text,arabic='52px Lalezar, Alexandria, sans-serif';
+    const match=t.match(/^(Boulangerie P[âa]tisserie|Caf[eé]|Restaurant|Snack) +(.{3,})$/i);
+    const mark=(x,color)=>{
+      g.fillStyle=color;
+      g.beginPath();g.ellipse(x,44,24,29,0,0,Math.PI*2);g.fill();
+    };
+    if(/[؀-ۿ]/.test(t)){
+      word(t,192,43,318,64,arabic);
+    }else if(match&&(/snack|boulangerie/i.test(t)||i%3===0)){
+      // Separate Arabic and Latin lettering, as on bilingual fascia panels.
+      const sub=/boulangerie/i.test(t)?'مخبزة وحلويات':/snack/i.test(t)?'سناك':/restaurant/i.test(t)?'مطعم':'مقهى';
+      const baker=shop.kind==='bakery';
+      word(match[2],143,44,229,48,baker?face.script:face.bold);
+      g.fillStyle=ink;g.fillRect(276,14,1.4,60);
+      word(sub,325,41,79,baker?34:49,arabic);
+    }else if(/sushi|wok|jap|viet|thai|thaï|seoul/i.test(t)){
+      mark(36,'#b53526');
+      for(const x of [30,39]){
+        g.fillStyle='#ffedda';g.fillRect(x,26,2,36);
+      }
+      word(t.replace(/(\w)casablanca$/i,'$1 Casablanca').toUpperCase(),220,45,282,45,face.sans);
+    }else if(/juice|^jus /i.test(t)){
+      mark(42,'#e38919');
+      g.fillStyle=ink;
+      for(let j=0;j<8;j++){
+        g.save();g.translate(42,44);g.rotate(j*Math.PI/4);g.fillRect(0,-21,1.8,20);g.restore();
+      }
+      word(t,215,44,266,52,face.script);
+    }else if(/pizz|forno|napoli|trattoria/i.test(t)){
+      for(const [x,c] of [[15,'#2c633f'],[338,'#ae3026']]){
+        g.fillStyle=c;g.fillRect(x,37,31,5);g.fillRect(x+4,48,23,3);
+      }
+      word(t,192,44,263,58,face.script);
+    }else if(/coffee|espresso|caff[eè]|tea/i.test(t)){
+      const light=i%2===0;
+      word(light?t.toUpperCase():t,192,44,304,light?42:55,light?face.sans:face.script);
+      if(light){
+        g.fillStyle=ink;
+        for(const x of [19,365]){g.save();g.translate(x,44);g.rotate(Math.PI/4);g.fillRect(-6,-6,12,12);g.restore()}
+      }
+    }else if(shop.kind==='eat'&&i%3===0){
+      g.strokeStyle=ink;g.lineWidth=1.5;g.strokeRect(7,7,370,74);
+      word(t.toUpperCase(),192,45,286,42,face.serif);
+    }else{
+      const strong=i%4===0&&d.type==='serif';
+      word(strong?t.toUpperCase():t,192,44,t.length<7?275:321,52,strong?face.bold:face[d.type]);
+    }
   }else{
     const sh=d.sub?32:d.type==='script'?50:43;
     word(d.text,192,d.sub?33:45,334,sh);

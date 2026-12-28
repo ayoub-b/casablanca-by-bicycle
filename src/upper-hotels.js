@@ -1,3 +1,4 @@
+import {returns,standard} from './hotel-returns.js';
 // The map determines the wall, datum and roofline. Widths below are projected
 // onto that real frontage. The register in facades/sources.json distinguishes
 // full elevations from references that show only the entrance or a corner.
@@ -167,9 +168,20 @@ export function upperHotel(ctx){
     // a glazed salon in a bronze cage and an overhanging terrace slab.
     const ivory='#e9d8c0',warm='#cbb596';
     base(ivory);
-    // A pale recessed backing leaves the occupied left bay clear.
+    returns(ctx,lit,hotelLetters);
+    // A pale recessed backing leaves the occupied right bay clear.
     // The adjacent footprint is not exactly coplanar with the middle one.
     panel(0,h/2,.006,w,h,ivory,10);
+    // Standalone studies may lack the Sushi Bar mesh. Follow its surveyed
+    // tangent precisely and stay behind the neighbour's own glazing.
+    if(w>35){
+      const at=(u,y,v)=>[u,y,.015+.00439*(u-7.012)+v];
+      for(let i=0;i<5;i++){
+        const b=19.886-i*2.554,a=b-2.446;
+        quad(at(a,.36,0),at(b,.36,0),at(b,h-.338,0),at(a,h-.338,0),'#493c32',8.221);
+        quad(at(a,h-.697,.005),at(b,h-.697,.005),at(b,h-.631,.005),at(a,h-.631,.005),bronze);
+      }
+    }
     // A projecting canopy joins the two colonnades above the main entrance.
     ledge(0,h+.075,w,.15,1.121,'#7f633d');
     ledge(0,h-.049,w,.09,1.026,'#ccb38c');
@@ -180,8 +192,8 @@ export function upperHotel(ctx){
     for(const dir of sides){
       for(let j=0;j<3;j++){
         const X=dir*(8.1+5.23*j);
-        ledge(X,h*.5,.386,h,.729,ivory);
-        ledge(X,.22,.52,.44,.765,warm);
+        ledge(X,h*.5,.386,h,.559,ivory);
+        ledge(X,.22,.52,.44,.588,warm);
       }
     }
     ledge(0,h+.164,w,.32,.827,ivory);
@@ -202,9 +214,9 @@ export function upperHotel(ctx){
         if(detail)panel(x,y,.136,W+.17,.557*pitch,bronze);
         pane(x,y,.159,W,.495*pitch,tint(i,j),lit(i,j));
         if((j+2*i)%6===1)panel(x,y+pitch*.155,.171,W,.164*pitch,'#988163');
-        if(detail){
-          for(const d of sides)panel(x+d*W/6,y,.174,.035,.495*pitch,bronze);
-        }
+        if(detail||i<5){
+          for(const d of sides)panel(x+d*W/6,y,.174,detail?.035:.057,.495*pitch,bronze);
+        }else if(i<11)panel(x,y,.173,.057,.495*pitch,bronze);
       }
     }
     for(let j=1;j<bays;j++)panel(j*step-half,(h+top)/2,.106,.022,top-h,warm);
@@ -217,17 +229,42 @@ export function upperHotel(ctx){
     }
     for(const y of [Y-.14*crown,Y+.23*crown])panel(0,y,.19,w,.045,ink);
     ledge(0,top,w,.16,.314,ivory);
-    ledge(0,H-.865,w,.27,.603,'#302825');
-    panel(0,H-.46,.205,w*.145,.673,'#98232a');
-    ledge(0,H-.117,w,.234,.931,bronze);
-    panel(0,H-.29,.632,w,.094,'#d9aa67',8.62);
-    if(detail)for(let j=0;j<18;j++)panel(((j+.5)/18-.5)*w,H-.381,.632,.224,.098,'#ecc183',9);
+    // Two projecting courses, lit from their lower faces. The stepped
+    // bronze eaves and salon glazing continue onto both lateral streets.
+    ledge(0,H-.873,w,.231,1.076,'#302825');
+    ledge(0,H-.471,w,.563,.439,'#4e433d');
+    ledge(0,H-.118,w,.236,1.382,bronze);
+    panel(0,H-.208,1.389,w,.064,'#f3bf80',3);
+    const crest=w*.145;
+    panel(0,H-.468,.455,crest,.541,'#9b2518');
+    for(let i=0;i<27;i++){
+      const u=((i+.5)/27-.5)*w;
+      if(Math.abs(u)>crest/2)panel(u,H-.487,.492,.05,.535,'#b4956f');
+      if(detail){
+        panel(u,H-.989,1.081,.213,.082,'#ffc079',3);
+        block(u,H-.672,.769,.087,.937,.573,'#645846');
+      }
+    }
+    for(let j=0;j<bays;j++){
+      const u=((j+.5)/bays-.5)*w;
+      panel(u,top+.094,.33,step-.12,.045,'#bb8950',3);
+      if(detail){
+        panel(u,top+.288,.318,step-.156,.035,bronze);
+        for(let i=0;i<4;i++)panel(u+(i-1.5)*step*.214,top+.779,.26,.038,1.256,bronze);
+      }
+    }
+    for(const dir of sides){
+      const U=dir*(half-.356);
+      ledge(U,(h+top)/2,.355,top-h,.237,'#d7c6ae');
+      for(let j=0;j<n;j++)panel(U,h+pitch*(j+.08),.249,.357,.097,'#a28866');
+    }
     return true;
   }
   if(id===40){
     // Marriott. Individual paired punches sit between full-height fins. The
     // dark lantern over the lobby is the only break in the repeated grid.
     base('#dedfdc');
+    returns(ctx,lit,hotelLetters);
     const N=count(w/3.08,4,19),dx=w/N;
     const floors=count((D-1.799)/3.36,2,12),dy=(D-1.799)/floors;
     for(let i=0;i<floors;i++){
@@ -249,9 +286,9 @@ export function upperHotel(ctx){
       if(detail)panel(x+dx*.5,c,.135,.234,D,'#c7c9c6');
     }
     for(let i=0;i<5;i++){
-      const X=half-(i+.42)*dx*2.35;
-      ledge(X,h*.5,.429,h,.785,milk);
-      ledge(X,.143,.526,.286,.821,grey);
+      const X=-half+(i+.42)*dx*2.35;
+      ledge(X,h*.5,.429,h,.552,milk);
+      ledge(X,.143,.526,.286,.593,grey);
       ledge(X,h-.26,.595,.52,.851,stone);
     }
     ledge(0,h+.055,w,.246,.826,stone);
@@ -270,6 +307,7 @@ export function upperHotel(ctx){
     // Gare Casa-Port. The Novotel reference has a two-storey hall
     // and ranks of narrow ribbon windows in a pale stone grid.
     base(id===54?'#f0efea':'#e2dfd7');
+    if(id===41)returns(ctx,lit,hotelLetters);
     const n=id===41?17:count(D/3.44,1,27),pitch=D/n;
     const m=id===41?16:count(w/3.91,2,detail?16:9),span=w/m;
     const W=span*(id===54?.481:.648),T=pitch*(id===54?.518:.342);
@@ -277,9 +315,11 @@ export function upperHotel(ctx){
       const y=h+pitch*(i+.548),x=span*(j+.5)-half;
       const office=id===54&&i>=7;
       pane(x,y,.151,office?span*.924:W,office?.69*pitch:T,office?jade:tint(i,j),lit(i,j));
-      if(detail&&(id===54||i<14)){
-        panel(x,y,.173,.046,office?pitch*.69:T,grey);
-        if(!office&&i<6){
+      if(id===41&&(i+3*j)%7===2)
+        panel(x,y+T*.351,.163,W,T*.284,'#978976');
+      if(detail&&(id===54||i<14)||id===41&&!detail&&i<7){
+        panel(x,y,.173,detail?.046:.064,office?pitch*.69:T,grey);
+        if(!office&&i<(detail?6:2)){
           panel(x,y-T/2,.176,W+.142,.058,grey);
           panel(x,y+T/2,.17,W+.047,.054,'#8e8d85');
         }
@@ -296,6 +336,10 @@ export function upperHotel(ctx){
       panel(gate,h+pitch*.49,.212,9.89,pitch*1.022,stone);
       pane(gate,h+pitch*.46,.236,8.93,pitch*.884,'#171c1e',.02);
       ledge(gate,h+pitch*.94,10.06,.31,.965,stone);
+      for(let j=-2;j<=2;j++){
+        panel(gate+j*1.55,h+pitch*.46,.251,.057,pitch*.884,'#4e4b46');
+        panel(gate+j*1.55,h+pitch*.84,.262,.376,.052,'#ffb96a',3);
+      }
       for(const d of sides)ledge(gate+d*4.65,h+pitch*.5,.461,pitch,.86,milk);
       if(detail)for(let k=-4;k<=4;k++)panel(x0+k*.811,h+pitch*1.18,.153,.102,.069,'#9cc7f0',9);
     }
@@ -360,11 +404,9 @@ export function upperHotel(ctx){
         }
       }
     }
-    ledge(0,H-.124,w,.248,.779,black);
+    ledge(0,H-.124,w,.248,1.336,black);
     ledge(0,h+.138,w,.276,.518,'#d0cec6');
-    ledge(x,H-3.414,1.222,4.987,1.384,'#acb0ac');
-    ledge(x,H-5.885,1.388,.137,1.762,milk);
-    hotelLetters(ctx,x,H-3.368,1.547,1.184,4.824);
+    returns(ctx,lit,hotelLetters);
     return true;
   }
 
@@ -373,6 +415,7 @@ export function upperHotel(ctx){
     const S=limit(ctx.shop.w*.676,4,w*.61),X=limit(x0,-half+S/2,half-S/2);
     const stucco='#e1d7c6',mint='#457974',terrace=H-1.42,pitch=(terrace-h)/3;
     base('#ebe7dd');
+    returns(ctx,lit,hotelLetters);
     function opening(x,y,W,T,z,arch){
       pane(x,y,z,W,T,mint,.61);
       panel(x,y,z+.016,.041,T,ink);
@@ -455,15 +498,9 @@ export function upperHotel(ctx){
       ledge(X+dir*(S+L)*.5,terrace,L,.197,.438,stucco);
       if(L>5)for(let k=1;k<L-1;k+=2.05){
         const x=X+dir*(S/2+k);
-        quad([x-.05,h,.145],[x+.05,h,.145],[x+.252,h+.958,.889],[x+.223,h+.958,.889],grey);
-        // Each pennant hangs from the tip of a pitched staff. Folded
-        // strips give the two sides different reflections at street level.
         const ix=Math.floor(k/2),red='#a21e23',green='#1d5945';
         const palette=[[red,red,red],['#214277',chalk,red],[green,chalk,red],[red,chalk,red]][ix%4];
-        const fold=(i,t)=>[x+.234-(.194+.025*Math.cos(k))*i-.063*t,
-          h+.933+.017*Math.sin(k)-.063*i-t*(.612-.05*Math.cos(i+k)),
-          .879+.092*Math.sin(i*2.3+k)+.077*t];
-        for(let i=0;i<3;i++)quad(fold(i+1,1),fold(i,1),fold(i,0),fold(i+1,0),palette[2-i],4);
+        standard(quad,[x,h-.017,.167],[x+.179*dir,h+1.153,1.033],dir*.698,.228,palette,k*dir,detail);
       }
     }
     return true;

@@ -1,3 +1,4 @@
+import {cornerLobby} from './hotel-returns.js';
 // The street-facing footprint is fixed by the map. Rebuild the entrance
 // within that bay, projecting the roof independently of its pavement base.
 export function hotelStudy(ctx){
@@ -5,6 +6,7 @@ export function hotelStudy(ctx){
     nameUV,glassUV,white,bronze,sides}=ctx;
   const {point:id,w,h}=shop;
   if(![40,43,54,197,341].includes(id))return false;
+  if(id===341&&shop.upper?.paths)return cornerLobby(ctx);
   const black='#151419',silver='#a7a5a1',milk='#f6eddc',brass='#a67f54';
   // A curved ribbon with optional soffit or top surface. Keep UVs
   // continuous across the seams of lettering and revolving glass.
@@ -130,8 +132,8 @@ export function hotelStudy(ctx){
       block(s*(r+span/2),h/2,.225,span,h,.39,'#836e5c');
       for(let j=0;j<4;j++)for(let k=0;k<4;k++){
         const x=s*(r+j*span/4),y=k*h/4;
-        panel(x+s*span/8,y+h/8,.428,span/4-.013,h/4-.014,
-          [stone,'#f1dfcb','#e8d0b4','#efdbc4'][(13*j+7*k)%4],marble);
+        panel(x+s*span/8,y+h/8,.428,span/4,h/4,
+          [stone,'#f1dfcb','#e8d0b4','#efdbc4'][(13*j+7*k)%4],marble+.25);
         if(k&&j){
           const a=[x-.063,y,.44],b=[x,y-.088,.44],c=[x+.063,y,.44],d=[x,y+.088,.44];
           quad(a,b,d,d,'#795439');quad(b,c,d,d,bronze);

@@ -4,6 +4,18 @@
 
 Ces images sont des rendus du jeu. Les photos restent chez leurs auteurs. Les 18 secteurs regroupent chacun 24 lieux, y compris les rues voisines. Les volumes, les hauteurs et les étages non documentés sont interprétés.
 
+## Sept comparaisons dans le jeu principal
+
+[Mesures de rendu et limites des essais](mesures.md)
+
+[Déplacer le curseur avant/après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#341-compare)
+
+Chaque image ci-dessous s’ouvre directement. En haut, le jeu principal à 240 adresses (93b57a3). En bas, la version à 432 adresses. Même caméra, même heure et mode de démarrage léger. Les passants ou les véhicules peuvent changer de place.
+
+[Prince de Paris](comparaison-341.webp) · [Novotel](comparaison-41.webp) · [Royal Mansour](comparaison-43.webp) · [Transatlantique](comparaison-945.webp) · [Marriott](comparaison-40.webp) · [Snack Amine](comparaison-542.webp) · [Marché Maârif](comparaison-659.webp)
+
+Les cinq hôtels ont des côtés modélisés sur les contours de la carte. Les côtés qui ne figurent pas sur les photos prolongent le style de la façade. Les reflets reprennent les hauteurs de la rue opposée. Le dessin des baies dans le reflet est approximatif.
+
 ## Cinq entrées d’hôtel
 
 Maquettes isolées vues de biais, à gauche de jour et à droite de nuit. En balade, ouvre la carte avec M et choisis « Relier les 3 adresses » pour enchaîner les suggestions. Les découvertes sont mémorisées dans le navigateur.

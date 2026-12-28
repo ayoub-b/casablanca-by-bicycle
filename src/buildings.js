@@ -6,7 +6,8 @@ import {threshold,thresholds,windowLight} from './thresholds.js';
 // Balconies and awnings close to the rider are real shapes, placed by the same rules (see bays() and the shader).
 import * as THREE from '../vendor/three.module.js';
 import { seeded } from './city.js';
-import { Shape, Scatter, paint, Pack, Store, due, rest, models, batch, release } from './kit.js';
+import {facadeDetails,indexDetail} from './facade-details.js';
+import { Scatter, paint, Pack, Store, due, rest, models, batch, release } from './kit.js';
 import { picture } from './surface.js';
 import { PHONE } from './device.js';
 import { ShoppingStreets, names, trades, assignSigns } from './commerce.js';
@@ -91,23 +92,44 @@ void facade(inout vec3 c){
   bool gallery=st==11.;
   if(gallery)st=1.;
   float far=length(vP-cameraPosition);vec4 pl=texture2D(tPlaster,vF/4.+sd*7.);float detail=1.-smoothstep(66.,145.,far);
-  vec3 pn=vec3(0.);
-  if(detail>0.)pn=textureGrad(tPn,vF/4.+sd*7.,gx*.25,gy*.25).xyz*2.-1.;
-  float near=exp(-far*.02)*detail;
   if(st>8.5&&st<9.5){ // round tiles in rows, from the eaves to the ridge
     float fu=fwidth(u),a=fract(u/.21),k=1.-smoothstep(.05,.16,fu),row=fract(v/.36),id=hh(floor(vec2(u/.21,v/.36))+sd*9.);c*=(.74+.42*id*k)*(.9+.2*hn(vF*.5));c*=mix(.80,mix(.42,1.12,sin(a*3.1416)),k);c*=1.-.45*k*(1.-smoothstep(0.,.14,row));c=mix(c,c*vec3(.62,.60,.52),.5*smoothstep(.5,.8,hn(vF*.7+sd*20.)));if(c.g>c.r)c*=.72;facRough=c.g>c.r?.55:.8;facEmit=vec3(0.);return;}
   if(st>6.5&&st<7.5){c*=pl.rgb*(.58+.3*hn(vF*.35)+.14*hn(vF*2.));c=mix(c,vec3(.30,.27,.24),.45*smoothstep(.55,.8,hn(vF*.12+sd*40.)));return;}
   vec3 N=normalize(vWn),T=vec3(-N.z,0.,N.x),V=normalize(vP-cameraPosition);rd=vec3(dot(V,T),V.y,max(-dot(V,N),.06));sl=vec3(dot(uSun,T),uSun.y,dot(uSun,N));
   float fu=fwidth(u),fv=fwidth(v),w=max(fu,.004)*.8,wv=max(fv,.004)*.8;
   // weather: rain streaks from the parapet, damp and soot at the foot, patches where the render has come off
-  {vec3 w0=mix(vec3(.78),pl.rgb,.6)/.80;float cl=dot(c,vec3(.33));if(st<2.5)c=mix(c,cl*vec3(1.015,1.,.97),.38)*1.05;c*=w0;}facN=vec3(pn.xy*near,1.);c*=.92+.12*hn(vF*.22+sd*50.);
+  {vec3 w0=mix(vec3(.78),pl.rgb,.6)/.80;float cl=dot(c,vec3(.33));if(st<2.5)c=mix(c,cl*vec3(1.015,1.,.97),.38)*1.05;c*=w0;}c*=.92+.12*hn(vF*.22+sd*50.);
   bool tidy=st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.);
   if(detail>0.) {
-  vec3 clean=c;
-  float streak=hn(vec2(u*2.3+sd*90.,v*.07))*hn(vec2(u*7.+sd*30.,v*.15));c*=1.-(.38*age*smoothstep(.28,.62,streak)*smoothstep(H-9.,H,v));c=mix(c,c*vec3(.80,.74,.66),age*.34*smoothstep(.42,.75,hn(vec2(u*.8+sd*70.,v*.13))));
-  float damp=1.-smoothstep(.1,2.2,v+1.5*hn(vec2(u*.7,sd*30.))-.4);c*=mix(vec3(1.),vec3(.64,.60,.56),damp*.7);
-  float lost=hn(vF*.45+sd*133.)*.7+hn(vF*2.6+sd*17.)*.3-(.80-.17*age*age-.10*damp)-(tidy?.4:0.),bare=0.;{vec4 pe=textureGrad(tPeel,vF/3.+sd*5.,gx/3.,gy/3.);bare=smoothstep(.0,.10,lost)*pe.a;float rim=smoothstep(-.06,.10,lost);c=mix(c,c*mix(vec3(1.),pe.rgb*1.2,.6),rim*(1.-pe.a));c=mix(c,pe.rgb*vec3(.74,.70,.64),bare);}
-  c=mix(clean,c,detail);
+    // Roofs already returned. Normals decay to zero past the detail range.
+    vec2 pn=textureGrad(tPn,vF/4.+sd*7.,gx*.25,gy*.25).xy*2.-1.;
+    facN=vec3(pn*(exp(-far*.02)*detail),1.);
+    vec3 clean=c;
+    // The rain mask vanishes nine metres below the coping. Most street
+    // pixels on taller buildings can skip both fields of streak noise.
+    if(v>H-9.){
+      float streak=hn(vec2(u*2.3+sd*90.,v*.07))*hn(vec2(u*7.+sd*30.,v*.15));
+      c*=1.-(.38*age*smoothstep(.28,.62,streak)*smoothstep(H-9.,H,v));
+    }
+    c=mix(c,c*vec3(.80,.74,.66),age*.34*smoothstep(.42,.75,hn(vec2(u*.8+sd*70.,v*.13))));
+    float damp=0.;
+    if(v<2.61){
+      damp=1.-smoothstep(.1,2.2,v+1.5*hn(vec2(u*.7,sd*30.))-.4);
+      c*=mix(vec3(1.),vec3(.64,.60,.56),damp*.7);
+    }
+    // Noise and damp are bounded by one. On clean surfaces age <= .22,
+    // so the old -.4 bias always keeps lost below -.091, outside the rim.
+    if(!tidy){
+      float lost=hn(vF*.45+sd*133.)*.7+hn(vF*2.6+sd*17.)*.3-(.80-.17*age*age-.10*damp);
+      if(lost>-.06){
+        vec4 pe=textureGrad(tPeel,vF/3.+sd*5.,gx/3.,gy/3.);
+        float bare=smoothstep(.0,.10,lost)*pe.a;
+        float rim=smoothstep(-.06,.10,lost);
+        c=mix(c,c*mix(vec3(1.),pe.rgb*1.2,.6),rim*(1.-pe.a));
+        c=mix(c,pe.rgb*vec3(.74,.70,.64),bare);
+      }
+    }
+    c=mix(clean,c,detail);
   }
   vec3 base=c;
   if(st>7.5)c*=1.12;
@@ -234,7 +256,8 @@ void facade(inout vec3 c){
             vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);
             vec2 coord=vec2(ex/(cw-.33)+.5,e.y/2.6);
             if(fract(r2*57.)>.5)coord.x=1.-coord.x;
-            vec3 goods=pic(tShop,coord,cell,vec2(1./cw,1./2.6))*interior(r2);
+            vec3 goods=vec3(0.);
+            if(!shut)goods=pic(tShop,coord,cell,vec2(1./cw,1./2.6))*interior(r2);
             float rib=fract(e.y*11.);
             vec3 shutter=mix(vec3(.34,.34,.32),paintOf(r2),.42);
             shutter*=.7+.21*smoothstep(.05,.4,rib)-.2*smoothstep(.77,1.,rib);
@@ -367,7 +390,8 @@ void facade(inout vec3 c){
     float s=bal?.08:medina?1.15:.95,t=2.45;bool blank=medina&&r<.45;
     if(!blank){vec4 b=vec4(-hw,s,hw,t);float d=bx(x,-hw,hw,w)*bx(y,s,t,wv),fr=bx(x,-hw-.13,hw+.13,w)*bx(y,s-.13,t+.13,wv);
       q=mix(q,base*1.08,fr*.9);if(fr>.5&&d<.5){facN.x+=(x>0.?1.:-1.)*.4*bx(abs(x),hw+.07,hw+.2,.02);facN.y+=.5*bx(y,t+.07,t+.2,.02);}q*=1.-.45*bx(x,-hw-.05,hw+.05,w)*bx(y,s-.40,s-.13,wv)*(bal?0.:1.);
-      q=mix(q,q*vec3(.66,.60,.54),(bal?0.:.8*age)*bx(abs(x),hw-.25,hw+.06,.06)*smoothstep(s-2.2,s-.1,y)*step(y,s-.1)*hn(vec2(u*9.,v*.6)));
+      if(!bal && y<=s-.1)
+        q=mix(q,q*vec3(.66,.60,.54),.8*age*bx(abs(x),hw-.25,hw+.06,.06)*smoothstep(s-2.2,s-.1,y)*hn(vec2(u*9.,v*.6)));
       float cover=step(.60,fract(r*5.1)),drop=t-(t-s)*mix(.25,1.,fract(r*17.));
       if(d>0.){vec4 h=hole(vec2(x,y),b,.24);vec3 o;
         if(h.w>.5){o=base*(h.w<1.5?.74:h.w<2.5?.98:.45)*sunAt(h.xy,h.z,b);ro=.9;}
@@ -384,7 +408,7 @@ void facade(inout vec3 c){
     }
   }
   // the street lamps reach the lower floors
-  em+=q*vec3(1.,.62,.32)*uNight*(.03+.34*exp(-v*.22)*(.35+.9*hn(vec2(vP.x+vP.z,vP.x-vP.z)*.06)));
+  if(uNight>0.)em+=q*vec3(1.,.62,.32)*uNight*(.03+.34*exp(-v*.22)*(.35+.9*hn(vec2(vP.x+vP.z,vP.x-vP.z)*.06)));
   facN=mix(facN,vec3(0.,0.,1.),lod);c=mix(q,mix(base*.72,q,.45),lod);facEmit=em*mix(1.,.7,lod);facRough=mix(ro,mix(.8,.3,in0*.5),lod);
 }`;
 
@@ -543,21 +567,8 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (!all && performance.now()>=until) return true;
       }
       for (;;) { if (!job) { let best = null, d = 1e9; for (const y of yards) if (!y.mesh && gap(y, x, z) < R) { const q = Math.hypot(y.x - x - aheadX, y.z - z - aheadZ); if (q < d) { d = q; best = y; } } if (!best) return false; job = { y: best, f: blank(best.x, best.z), i: 0, stone: {} }; } work(until); if (!all) return true; } }; }
-  // near detail. x runs along the wall (scaled to the bay), -z sticks out
-  const slab = b => { b.box(1, .10, .98, { at: [0, .01, -.48], color: '#d8d0c0' }).box(1.01, .05, 1.02, { at: [0, .07, -.49], color: '#cfc6b4' }); for (const s of [-.36, .36]) b.box(.06, .22, .6, { at: [s, -.14, -.3], color: '#cbc2b0' }); return b; }, belly = y => -.92 - .09 * Math.sin(Math.min(1, y / .62) * Math.PI);
-  const near = slab(new Shape()); near.box(1, .035, .055, { at: [0, .98, -.92], tint: 1 }).box(1, .025, .03, { at: [0, .14, -.92], tint: 1 }).box(1, .02, .025, { at: [0, .80, -.92], tint: 1 });
-  for (let i = 0; i <= 14; i++) { const x = -.495 + i / 14 * .99; for (let k = 0; k < 5; k++) { const y0 = .1 + k * .176, y1 = y0 + .176, z0 = belly(y0 - .1), z1 = belly(y1 - .1); near.box(.0055, .19, .014, { at: [x, (y0 + y1) / 2, (z0 + z1) / 2], rot: [Math.atan2(z1 - z0, .176), 0, 0], tint: 1 }); } if (i < 14) near.torus(.030, .0045, { at: [x + .035, .89, -.92], tint: 1, scale: [.85, 2.1, 1.6] }, 3, 8); }
-  for (const s of [-1, 1]) { near.box(.014, .035, .9, { at: [s * .492, .98, -.47], tint: 1 }).box(.01, .025, .9, { at: [s * .492, .14, -.47], tint: 1 }); for (let i = 1; i < 8; i++) near.box(.004, .86, .014, { at: [s * .492, .55, -i * .115], tint: 1 }); }
-  const iron = new Shape().box(1, .12, .95, { at: [0, .02, -.47], color: '#d8d0c0' }).box(1, .04, .05, { at: [0, .98, -.92], tint: 1 }); for (let i = 0; i <= 12; i++) iron.box(.007, .9, .015, { at: [-.495 + i / 12 * .99, .5, -.95], tint: 1 }); for (const s of [-1, 1]) iron.box(.012, .04, .9, { at: [s * .49, .98, -.47], tint: 1 });
-  const full = new Shape().box(1, .14, .95, { at: [0, -.02, -.47], tint: 1 }).box(1, .9, .1, { at: [0, .45, -.9], tint: 1 }).box(.03, .9, .9, { at: [-.485, .45, -.45], tint: 1 }).box(.03, .9, .9, { at: [.485, .45, -.45], tint: 1 }).box(1.02, .06, .16, { at: [0, .92, -.9], color: '#ded6c6' }).box(1.02, .05, .05, { at: [0, .12, -.96], color: '#cfc6b4' });
-  /** Cloth on a frame: it sags between the ribs and ends in a scalloped edge. */
-  const awning = stripes => { const s = new Shape(), N = 16, K = 5, p = [[], []], at = (i, k) => { const x = i / N, t = k / K, rib = Math.abs(((x * 4) % 1) - .5) * 2; return [x - .5, -.02 - .62 * t - .05 * Math.sin(t * Math.PI) * (1 - rib * rib) - .03 * t * t, -.04 - 1.32 * t]; }, q = (a, b, c, d, w) => p[w].push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < N; i++) { const w = stripes ? i % 2 : 0; for (let k = 0; k < K; k++) q(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), w); const a = at(i, K), b = at(i + 1, K), m = [(a[0] + b[0]) / 2, a[1] - .27, a[2] - .02]; q(a, b, [b[0], b[1] - .19, b[2] - .01], [a[0], a[1] - .19, a[2] - .01], w); p[w].push(a[0], a[1] - .19, a[2] - .01, b[0], b[1] - .19, b[2] - .01, ...m); } p.forEach((v, w) => { if (!v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); s.add(g, w ? { color: '#d9d2c0' } : { tint: 1 }); }); for (const x of [-.49, .49]) s.box(.008, .02, 1.35, { at: [x, -.68, -.68], rot: [0, 0, 0], color: '#8a8d8c' }).box(.008, .02, 1.5, { at: [x, -.37, -.68], rot: [-.44, 0, 0], color: '#8a8d8c' }); return s.build(); };
-  // what people add to their walls
-  const dish = new Shape(), bowl = new THREE.SphereGeometry(.62, 18, 5, 0, Math.PI * 2, 0, .62); dish.add(bowl, { at: [0, .95, .38], rot: [-2.2, 0, 0], color: '#b9b8b2' }).cyl(.02, .02, .8, 6, { at: [0, .35, 0], color: '#77797a' }).tube([[0, .62, -.1], [0, .72, -.66]], .012, { color: '#77797a' }).box(.07, .07, .12, { at: [0, .75, -.68], color: '#4a4c4e' });
-  const ac = new Shape().box(.82, .56, .30, { at: [0, 0, -.2], color: '#cfcdc4' }).box(.02, .5, .30, { at: [.18, 0, -.205], color: '#b3b1a8' }).cyl(.215, .215, .02, 20, { at: [-.12, 0, -.352], rot: [Math.PI / 2, 0, 0], color: '#35383a' }).torus(.215, .012, { at: [-.12, 0, -.362], color: '#a9a79e' }, 4, 20).cyl(.05, .05, .03, 10, { at: [-.12, 0, -.36], rot: [Math.PI / 2, 0, 0], color: '#a9a79e' }).tube([[.38, -.1, -.1], [.5, -.4, -.03], [.46, -1.3, -.02]], .014, { color: '#d8d6cc' }); for (let i = 0; i < 6; i++) ac.box(.42, .006, .008, { at: [-.12, -.17 + i * .07, -.366], color: '#a9a79e' });
-
-  const pots = new Shape(); for (let i = 0; i < 4; i++) { const x = -.36 + i * .22; pots.cyl(.055, .04, .24, 9, { at: [x, .2, -.72], color: '#9c5636', scale: [.6, 1, 2] }); for (let k = 0; k < 12; k++) pots.add(new THREE.PlaneGeometry(.05, .30).translate(0, .15, 0), { at: [x, .3, -.72], rot: [.5 + .5 * Math.sin(k * 2), k * 2.4, 0], color: ['#3f6130', '#56793a', '#2f4d28'][k % 3] }); }
-  const tank = new Shape().cyl(.55, .55, 1.1, 14, { at: [0, .95, 0], color: '#b9bcbb' }).cyl(.2, .55, .18, 14, { at: [0, 1.58, 0], color: '#b9bcbb' }).box(1.1, .4, 1.1, { at: [0, .2, 0], color: '#a79f90' });
+  const detail=facadeDetails();
+  for(const geo of Object.values(detail))indexDetail(geo);
   const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, o), bi = bal.filter(b => !b.solid), bs = bal.filter(b => b.solid), some = (l, k, f) => l.filter(() => rnd() < k).map(f || (q => ({ ...q, color: undefined })));
   // stonework on a wall that turns its back to the sun gets none of it, whatever the coarse shadow picture says
   const carved = paint({ side: THREE.DoubleSide, roughness: .86, uniforms: { uSun: { value: sky.sunDir } }, types: { uSun: 'vec3' }, move: 'vSunny=1.;\n#ifdef USE_INSTANCING\nvSunny=smoothstep(-.01,.06,-dot(normalize(vec3(instanceMatrix[2][0],0.,instanceMatrix[2][2])),uSun));\n#endif\n', vary: 'varying float vSunny;', lit: 'reflectedLight.directDiffuse*=vSunny;reflectedLight.directSpecular*=vSunny;' }), parts = [], FAR = { cornice: 260, frieze: 170, rail: 300, stone: 260, iron: 200, loggia: 260, gable: 900, bracket: 120, pier: 90, pilaster: 130, window: 110, door: 110, shutters: 200, capital: 80, shield: 100 }; const gables = stone.gable || []; delete stone.gable; for (const k in FAR) { const l = k === 'gable' ? gables : 'live', from = parts.length, big = ['cornice', 'rail', 'stone', 'iron', 'loggia', 'gable'].includes(k), three = !!kit[k + '1'], near = k === 'gable' ? 70 : 24; parts.push(S(l, kit[k], carved, { max: near, cap: 400, shadow: big || k === 'pier', step: 4 }), S(l, kit[k + '0'], carved, { min: near, max: three ? 75 : FAR[k], cap: 3000, shadow: big, cast: 44, step: 8 })); if (three) parts.push(S(l, kit[k + '1'], carved, { min: 75, max: FAR[k], cap: 4000 })); if (l === 'live') cut[k] = parts.slice(from); }
@@ -593,9 +604,9 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     }
   }
   const lines=some(bal,.24,b=>b),hung=new Set(lines);
-  const all = [...parts, S(bi, near.build(), metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, iron.build(), pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, full.build(), pm, { max: 190, cap: 4000, shadow: true }),
-    S(awn.filter((q, i) => q.striped ?? i % 5 < 2), awning(true), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), awning(false), pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
-    ...washing(scene,lines.map(b=>({...b})),sky.time), blankets(scene,bs.filter(b=>!hung.has(b)),sky.time), ...casements(scene,framed), S(some(bi, .22), pots.build(), pm, { max: 70, cap: 400 }), S(units, ac.build(), metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, dish.build(), metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, tank.build(), metal, { max: 420, cap: 1200, shadow: true })];
+  const all = [...parts, S(bi, detail.near, metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, detail.iron, pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, detail.full, pm, { max: 190, cap: 4000, shadow: true }),
+    S(awn.filter((q, i) => q.striped ?? i % 5 < 2), detail.striped, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), detail.plain, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
+    ...washing(scene,lines.map(b=>({...b})),sky.time), blankets(scene,bs.filter(b=>!hung.has(b)),sky.time), ...casements(scene,framed), S(some(bi, .22), detail.pots, pm, { max: 70, cap: 400 }), S(units, detail.ac, metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, detail.dish, metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, detail.tank, metal, { max: 420, cap: 1200, shadow: true })];
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;

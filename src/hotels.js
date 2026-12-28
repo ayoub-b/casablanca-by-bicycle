@@ -1,6 +1,7 @@
 // Place des Nations Unies. Local x runs left to right as seen from the
 // street. Positive depth projects towards the pavement. All units in metres.
 import * as THREE from '../vendor/three.module.js';
+import {flutter} from './hotel-wind.js';
 import { builder } from './facade.js';
 import { arch, slab, rect, move } from './mosque.js';
 
@@ -148,6 +149,18 @@ function details(tex) {
       const sky=g.createLinearGradient(0,0,0,256);
       sky.addColorStop(0,'#152637');sky.addColorStop(.52,['#56778d','#7594aa','#43647d','#99b1bc'][i]);sky.addColorStop(1,'#243d50');
       fill(sky,0,0,512,256);
+      // Recessed room, bedside furniture and the edge of a partition.
+      const lamp=[159,332,205,296][i];
+      fill('#131b2f99',0,42,512,202);
+      fill('#886e56',66,41,390,5);
+      for(const x of [126,379])fill('#5b483c',x,55,7,152);
+      const pool=g.createRadialGradient(lamp,146,2,lamp,146,92);
+      pool.addColorStop(0,'#ffdea6de');pool.addColorStop(1,'#ff903300');
+      fill(pool,lamp-93,50,186,186);
+      fill('#211c1a',lamp-45,185,90,54);
+      fill('#ccb48b',lamp-3,131,6,54);
+      fill('#f4d6a5',lamp-23,121,46,26);
+      fill('#332d31',0,206,512,40);
       for(const s of sides)for(let x=0;x<[34,93,164,218][i];x+=5){
         fill(x%4?'#e7d8bd4a':'#77736545',s<0?x:507-x,0,5,256);
       }
@@ -364,7 +377,7 @@ function lobbyGlass(map){
   return material;
 }
 
-export function buildHotels({root,city,mesh,tex,painted}){
+export function buildHotels({root,city,mesh,tex,painted,time,night}){
   const {map,regions}=details(tex);
   const surface=options=>new THREE.MeshStandardMaterial({map,alphaTest:.42,side:THREE.DoubleSide,...options});
   const materials={
@@ -372,6 +385,39 @@ export function buildHotels({root,city,mesh,tex,painted}){
     glass:surface({roughness:.21,metalness:.27}),
     lit:surface({roughness:.32,emissive:'#ffbc71',emissiveMap:map}),
     sign:surface({emissive:'#ffe4b9',emissiveMap:map})
+  };
+  // The six Moroccan flags share the atlas with the Excelsior grille.
+  // Limit deformation to the flag rectangle, never to the masonry.
+  materials.decor.onBeforeCompile=s=>{
+    s.uniforms.uBreeze=time;
+    s.vertexShader=flutter+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 q=(uv*vec2(2048.,1024.)-vec2(1668.,772.))/vec2(184.,120.);
+      if(all(greaterThanEqual(q,vec2(-.001)))&&all(lessThanEqual(q,vec2(1.001))))
+        transformed=billow(position,q);
+    `);
+  };
+  // Only the bottom strip of the atlas contains tower rooms. The rails
+  // and curtains stay fixed as the reflected square moves across them.
+  for(const mat of [materials.glass,materials.lit])mat.onBeforeCompile=s=>{
+    s.uniforms.uDark=night;
+    s.fragmentShader='uniform float uDark;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      if(vMapUv.y<.25){
+        vec2 st=fract(vMapUv*4.);
+        vec3 eye=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        vec2 street=vec2(fract(atan(ray.x,ray.z)*.159155),clamp(.39+ray.y*.93,.04,.96));
+        vec3 image=textureLod(map,vec2(.752,.25)+street*vec2(.246,.25),1.6).rgb;
+        float grazing=1.-clamp(dot(eye,normal),0.,1.);
+        float shade=smoothstep(.04,.21,1.-st.y);
+        float pane=smoothstep(.009,.027,abs(abs(st.x-.5)-.336))*shade;
+        float f=(.21+.46*grazing*grazing)*pane;
+        diffuseColor.rgb*=.71+.29*shade;
+        diffuseColor.rgb=mix(diffuseColor.rgb,image*(1.-.94*uDark),f);
+        totalEmissiveRadiance*=shade*mix(.24,1.,smoothstep(.15,.43,st.x));
+      }
+    `);
   };
   if(city.excelsior)excelsior(builder(root,mesh,materials,regions),city.excelsior);
   if(city.hyatt)hyatt(builder(root,mesh,materials,regions),city.hyatt,city);

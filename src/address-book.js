@@ -47,9 +47,16 @@ export function survey(city){
 
 // Check again after benches, vehicles and trees have taken their places.
 export function destination(city,shop){
-  const {x,z,dx,dz,name,kind,slug,w}=shop;
+  const {name,kind,slug,w}=shop;
+  let {x,z,dx,dz}=shop;
+  if(shop.point===341){
+    // The Prince's entrance is on the fourth segment of the bow.
+    x-=8.01*dx+1.305*dz;
+    z-=8.01*dz-1.305*dx;
+    [dx,dz]=[(dx+dz)*Math.SQRT1_2,(dz-dx)*Math.SQRT1_2];
+  }
   // Prefer a gap between parked cars and an oblique view past the palms.
-  const skew0=({248:-.47,43:.52,394:.08,766:-.39,418:.46})[shop.point]??.18;
+  const skew0=({248:-.47,43:-.28,394:.08,766:-.39,418:.46})[shop.point]??.18;
   const scale0=({248:.76,43:.76,394:.82,766:.59,418:.61})[shop.point]??.94;
   let fallback;
   for(const scale of [scale0,1,.84,1.16,.72,1.34,.6,1.55]){

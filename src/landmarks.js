@@ -193,7 +193,7 @@ export function buildLandmarks(scene, city, time, night) {
   // These façade meshes are already merged in world space. Keep them out
   // of the render and shadow passes once completely obscured by the fog.
   const facades=[];
-  const kit={root,city,tex,painted:weather(paint(),true),site,night,mesh(...args){
+  const kit={root,city,time,tex,painted:weather(paint(),true),site,night,mesh(...args){
     const object=mesh(...args);
     object.geometry.computeBoundingSphere();
     object.geometry.computeBoundingBox();
