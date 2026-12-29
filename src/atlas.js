@@ -1,4 +1,5 @@
 import {markCrossings} from './road-crossings.js';
+import {parkingPlan,footOffset} from './parking.js';
 import {vergeDetail} from './verges.js';
 import {tramFronts} from './tram-fronts.js';
 import {roadCharacter} from './road-character.js';
@@ -143,6 +144,7 @@ export function studyStart(city,study){
 export function localWalks(city,data){
   if(!city.atlas)return data;
   markCrossings(city,data);
+  parkingPlan(city);
   const {points,links}=data;
   let x=0,z=0,from=0;
   for(let i=0;i<points.length;i+=2){x+=points[i];z+=points[i+1]}
@@ -159,7 +161,7 @@ export function localWalks(city,data){
     const e=city.edges[i];
     if(e.kind<1||e.kind>3||e.len<35||e.side<1.6)continue;
     for(const sign of e.one?[1]:[1,-1]){
-      const offset=sign*(e.w*.5+e.side*.66);
+      const offset=footOffset(e,sign);
       let path=[];
       for(let d=7;d<=e.len-7;d+=4){
         const p=e.path.at(d),u=Math.round((p.x-p.dz*offset)*10),v=Math.round((p.z+p.dx*offset)*10);

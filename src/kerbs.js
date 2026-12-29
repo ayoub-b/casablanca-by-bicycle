@@ -21,7 +21,9 @@ export class Kerbs {
   lay(e) {
     const c = this.city, out = [], rows = [[], []], n = Math.floor(e.len / 2), l = e.len / n, red = e.kind <= 3 && (e.len * 7 + e.name) % 1 < .45, free = (x, z) => c.open(x, z, x, z, -.06);
     for (let i = 0; i < n; i++) {
-      const s = (i + .5) * l, p = e.path.at(s), px = p.x, pz = p.z, dx = p.dx, dz = p.dz, end = Math.min(s, e.len - s); for (const k of [-1, 1]) { const o = (e.w / 2 + .09) * k, x = px - dz * o, z = pz + dx * o, a = l * .5; let walk = false; this.zebra.near(x, z, 3, q => { walk ||= Math.hypot(q[0] - x, q[1] - z) < 2.3; }); if (walk) continue; if (!free(x, z) || !free(x - dx * a, z - dz * a) || !free(x + dx * a, z + dz * a) || c.railed(x, z, 2.1) || c.clearance(x, z, .15) < .15) continue; rows[k > 0 ? 1 : 0].push(i, x, z, Math.atan2(dx * k, -dz * k), l / 2 * 1.01, red && end < 19 ? 1 + i % 2 : 0); }
+      const s = (i + .5) * l, p = e.path.at(s), px = p.x, pz = p.z, dx = p.dx, dz = p.dz, end = Math.min(s, e.len - s); for (const k of [-1, 1]) {
+        if(e.bays?.some(b=>k===b.sign&&Math.abs(s-b.s)<4.1))continue;
+        const o = (e.w / 2 + .09) * k, x = px - dz * o, z = pz + dx * o, a = l * .5; let walk = false; this.zebra.near(x, z, 3, q => { walk ||= Math.hypot(q[0] - x, q[1] - z) < 2.3; }); if (walk) continue; if (!free(x, z) || !free(x - dx * a, z - dz * a) || !free(x + dx * a, z + dz * a) || c.railed(x, z, 2.1) || c.clearance(x, z, .15) < .15) continue; rows[k > 0 ? 1 : 0].push(i, x, z, Math.atan2(dx * k, -dz * k), l / 2 * 1.01, red && end < 19 ? 1 + i % 2 : 0); }
     }
     for (const l of rows) for (let i = 0; i < l.length;) { let j = i + 6; while (j < l.length && l[j] === l[j - 6] + 1) j += 6; if (j - i >= 18 || e.len < 8) for (; i < j; i += 6) out.push(...l.slice(i + 1, i + 6)); i = j; } // no odd stones on their own in the road
     return Float32Array.from(out);

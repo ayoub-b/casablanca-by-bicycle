@@ -118,6 +118,14 @@ Au [croisement Oued Tensift et Moulouya](https://ayoub-b.github.io/casablanca-by
 
 Les grandes emprises ont été présélectionnées en fonction de leur largeur, des bâtiments voisins, de l’usage du sol et des angles dégagés. La vérification visuelle de chaque cas retenu a permis de différencier des barres de logements, des marchés couverts et des hangars. Les repères des clichés et les directions des façades traitées figurent dans `src/observed-blocks.js`. Les couleurs, les divisions entre commerces et les plantations sont des estimations. Les images d’archives ne sont pas redistribuées.
 
+## Stationnement et rez-de-chaussée
+
+Sur 29 rues du réseau, `src/parking-rows.js` décrit 615 emplacements possibles. Les références numériques renvoient à des voies OpenStreetMap avec une indication de stationnement longitudinal ou latéral (345 emplacements). Les autres références renvoient à des vues Carte.ma (270 emplacements). Ce sont des estimations de densité, de côté et d’espacement. Certains emplacements restent vides lorsqu’un objet du décor en occupe déjà une partie.
+
+Le calcul réserve la largeur de circulation existante et place les voitures en retrait. Boulevard Mohamed Bouziane, le chemin piéton suit le trottoir extérieur de la voie de desserte. Sur la Corniche, la promenade cartographiée limite le stationnement avant le carrefour, malgré les véhicules visibles sur la vue 1003341. Le contrôle `node scripts/check-parking.mjs` vérifie les dégagements par rapport aux rues, aux voies ferrées et aux liens de marche.
+
+Le fichier `src/shopping-rows.js` situe 79 façades supplémentaires sur les portions commerçantes. Les vitrines et les stores suivent les murs tournés vers la rue. Les occupants, les enseignes et les baies individuelles sont interprétés à partir du contexte.
+
 ## Crédits
 
 © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

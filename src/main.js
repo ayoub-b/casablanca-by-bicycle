@@ -156,14 +156,16 @@ const act = {
       if(!open||run||mode!=='ride'||!menu?.isConnected)return;
       mountBook(menu,set.lang,()=>{
         const {bike:b,city}=G,{x,z,v}=b;
-        const street=city.nearestStreet(x,z,e=>e.kind<=5&&city.names[e.name]?.[0],26);
+        const street=city.nearestStreet(x,z,e=>e.kind<=5&&city.names[e.name]?.[0],30);
         const name=street&&city.names[street.edge.name];
         // Only offer links which can be restored by the shared-view reader.
         const valid=(G.find||=new Finder(city)).inside(x,z)&&!city.roof(x,z)&&
           !city.inSea(x,z)&&city.clearance(x,z,2)>=.55;
-        return {x,z,v,valid,yaw:gazeAt(),up:gaze.up,url:act.viewLink(),
+        return {city,x,z,v,valid,yaw:gazeAt(),up:gaze.up,url:act.viewLink(),
           street:(set.lang==='ar'&&name?.[1])||name?.[0],
-          path:target?.crossing?target.path:null};
+          path:target?.crossing?target.path:null,
+          resume:!target&&G.archiveTrack&&canResume(G.archiveTrack.track,x,z)?
+            ()=>{startCrossing(G.archiveTrack,true);act.close()}:null};
       },()=>{
         const vis=guide.visible,light=beacon.visible;
         guide.visible=beacon.visible=false;
@@ -293,7 +295,11 @@ function setRoute(r) { route = r; lost = 0; directions = r && (run || target?.pa
   if(G)guide.follow(r,!!target?.path);
 }
 const open2 = (x, z, X, Z) => { const l = Math.hypot(X - x, Z - z); for (let s = 0; s <= l; s += 1) if (G.city.clearance(x + (X - x) * s / l, z + (Z - z) * s / l, 1.2) < 1) return false; return l > 0; };
-function startCrossing(study) {
+function canResume(track,x,z){
+  const pos=track.project(x,z);
+  return pos.d<=28&&track.length-pos.s>30;
+}
+function startCrossing(study,resume=false) {
   const {track:path,to,fr,ar}=study;
   const start=path.at(0),end=path.at(path.length);
   target={path,x:end.x,z:end.z,fr:to,en:to,ar:to,crossing:true};
@@ -308,7 +314,7 @@ function startCrossing(study) {
     });
     G.life.flock.shape=rockDove;
   }).catch(()=>{});
-  putBike(start.x,start.z,Math.atan2(start.dx,-start.dz));
+  if(!resume)putBike(start.x,start.z,Math.atan2(start.dx,-start.dz));
   setRoute(path);
   const km=(path.length/1000).toLocaleString(set.lang,{maximumFractionDigits:1});
   ui.toast(set.lang==='ar'?ar:fr,to+' · '+km+' km');
@@ -533,6 +539,9 @@ function changeVehicle(b,kind) {
   equip(b,kind);
 }
 function putBike(x, z, yaw = 0) {
+  // Populate the stationary vehicles on a jump. Their colliders already
+  // exist, even if the rolling refresh is still finishing the previous street.
+  for(const row of G.props.arrivalCars)row.update(x,z,true,yaw,G.half);
   if(preferredCamera){set.cam=preferredCamera;preferredCamera=null;}
   preset(gaze,'center',true);
   const b = G.bike;
@@ -1124,6 +1133,8 @@ async function boot() {
       if(h){
         shared=G.find.point(h[1]);
         attachView(shared,location.hash,city);
+        // A shared view has priority over the ride until explicitly resumed.
+        if(study?.track&&shared?.arrival)G.archiveTrack={track:study.track,to:study.to,fr:study.fr,ar:study.ar};
       }
       else if(study?.track)shared={trip:study};
       else if(id==='5km')shared={coast:true};

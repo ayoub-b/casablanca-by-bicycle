@@ -103,6 +103,7 @@ export class Maps {
       g.lineWidth = 2 * d / s;
       g.stroke();
     }
+    target?.path?.journal?.mark(g,b,d/s);
     this.arrow(g, b.x, b.z, b.yaw, s / d);
   }
   open(c, b, st, pick) { // st: {route, target, reached, lang}

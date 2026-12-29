@@ -34,16 +34,61 @@ export function leafMat(time, bloom = false) {
         {float k=.24*smoothstep(.15,.6,dot(normal,normalize(vViewPosition)));reflectedLight.directSpecular*=k;reflectedLight.indirectSpecular*=k;} // the crown is lit as a ball; its rim must not shine like one`); };
   m.customProgramCacheKey = () => bloom ? 'bloom' : 'leaf'; return m;
 }
-export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp', true), normalMap: picture(name + '_n.webp') }; return new THREE.MeshStandardMaterial({ ...o, roughness: .9 }); }
+export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp', true), normalMap: picture(name + '_n.webp') }; return new THREE.MeshStandardMaterial({ ...o, roughness: .9, vertexColors:name==='palmbark' }); }
 
-/** Fronds of a date palm, crown at height H. */
+// Washingtonia leaves open into a fan at the end of a narrow petiole.
+// The older, folded fans hang against the trunk. Reuse the rib and a
+// patch of parallel leaflets in the same atlas as the date palms.
+function fanCrown(count,seg,H,wide,long,distant) {
+  const g=new Cards(),r=seeded(71);
+  const panels=distant?1:2*seg-1;
+  for(let i=0;i<count;i++){
+    const t=(i+.5)/count,a=i*2.39996+r()*.32,old=Math.max(0,(t-.67)/.33);
+    const slope=1.47-2.16*t-.83*old+(r()-.5)*.24;
+    const out=V(Math.cos(a),0,Math.sin(a)),side=V(-out.z,0,out.x);
+    const ray=v=>out.clone().multiplyScalar(Math.cos(v)).setY(Math.sin(v));
+    const stem=ray(slope),blade=ray(slope-.20-.32*t+.28*old);
+    const normal=side.clone().cross(blade).normalize();
+    const base=out.clone().multiplyScalar(.13+.21*old).setY(H+.27-.56*t);
+    const joint=base.clone().addScaledVector(stem,(1.64+r()*.58-.49*old)*long);
+    const span=(1.05+.23*r()-.22*old)*Math.min(1.48,wide);
+    const size=(1.91+.48*r())*long;
+    const tone=(.89+.38*r())*(1-.38*t),dry=Math.min(1,old*1.35);
+    const root=g.c.length,swivel=r()*.44-.22;
+    const petiole=(p,s,m)=>[p.clone().addScaledVector(side,s*.052),normal,
+      m?.78:.54,.5+s*.003,m,tone*(m?.71:.36)];
+    g.quad(petiole(base,-1,0),petiole(joint,-1,.52),petiole(joint,1,.52),petiole(base,1,0));
+    // Pleat the fan across its width, letting the split tips fall by
+    // different amounts. Adjacent panels share positions and wind weights.
+    let prev;
+    for(let j=0;j<=panels;j++){
+      const u=j/panels,w=2*u-1,b=w*(panels===1?.79:1.26),fold=j%2?1:-1;
+      const n=normal.clone().addScaledVector(side,.25*fold+.36*w)
+        .addScaledVector(out,.66).addScaledVector(UP,.25).normalize();
+      const p=joint.clone().addScaledVector(blade,size*Math.cos(b)*(.92+.17*r()))
+        .addScaledVector(side,span*Math.sin(b)).addScaledVector(normal,fold*.081+swivel*w);
+      p.y-=(.09+.30*r())*(.28+Math.abs(w)+old);
+      const toe=joint.clone().addScaledVector(side,w*.055);
+      const row=[[toe,n,.565+.099*u,.506,.52,tone*.62],
+        [p,n,.636+.11*u,.885,1.2+.49*r(),tone*(.91+.14*fold)]];
+      if(prev)g.quad(prev[0],prev[1],row[1],row[0]);
+      prev=row;
+    }
+    for(let k=root;k<g.c.length;k+=3){
+      g.c[k]*=.94+1.23*dry;g.c[k+1]*=1-.33*dry;g.c[k+2]*=1.26-.56*dry;
+    }
+  }
+  return g.build();
+}
+
+/** Crown at height H. */
 export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
+  if(H===13)return fanCrown(count,seg,H,wide,long,distant);
   const g = new Cards(), r = seeded(9);
   for (let i = 0; i < count; i++) {
     // Date-palm leaves spring out from the crown before bending down.
-    // Fan palms keep their compact skirt of older, pendant leaves.
     const t=i/count, yaw=i*2.39996+r()*.34;
-    const up=1.42-t*(H===8 ? 1.75 : 2.03)+(r()-.5)*.27;
+    const up=1.42-t*1.75+(r()-.5)*.27;
     const L=(3.35+r()*.88-(t<.15?.82:0))*long;
     const sag=(1.42+t*.72+r()*.54)*long, W=(.62+r()*.32)*wide;
     const out=V(Math.cos(yaw),0,Math.sin(yaw)),side=V(-out.z,0,out.x);
@@ -77,7 +122,27 @@ export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
   return g.build();
 }
 export function palmTrunk(H, n, slim = 1, distant = false) {
-  const pts = [[.46, 0], [.36, .5], [.30, 1.6], [.27, H * .55], [.27, H - 1.1], [.36, H - .6], [.44, H - .15], [.34, H + .15], [.05, H + .4]].map(p => new THREE.Vector2(p[0] * slim, p[1])), g = new THREE.LatheGeometry(distant?[pts[0],pts[2],pts[4],pts[6]]:pts, n), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, p.getY(i) / 1.9); return g;
+  const rings=[[.45,-.04],[.34,.44],[.30,1.6],[.26,H*.55],[.265,H-1.1],
+    [.33,H-.6],[.44,H-.15],[.34,H+.15],[.05,H+.4]];
+  const pts=(distant?[rings[0],rings[2],rings[4],rings[6]]:rings)
+    .map(([r,y])=>new THREE.Vector2(r*slim,y));
+  const g=new THREE.LatheGeometry(pts,n), {uv,position:p}=g.attributes;
+  const colors=[];
+  for(let i=0;i<uv.count;i++){
+    const y=p.getY(i),u=uv.getX(i);
+    // Bow gently into the prevailing wind. Keep the centre of the base
+    // and of the crown fixed across detail levels and random rotations.
+    const lean=.105*Math.sin(Math.PI*y/H);
+    p.setX(i,p.getX(i)+lean);
+    uv.setXY(i,u+.07*Math.sin(y*1.12),y/1.94);
+    if(H===8){
+      const occlusion=.52+.48*Math.min(1,Math.max(0,y*1.9));
+      const weather=.88+.16*Math.cos(12.56637*u+.54*y);
+      colors.push(weather*occlusion,weather*occlusion,occlusion);
+    }
+  }
+  if(colors.length)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  return g;
 }
 /** Where the limbs of a street ficus end and carry leaves: [x, y, z, size]. Two shapes of tree. */
 const LOBES = [
