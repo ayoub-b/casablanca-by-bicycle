@@ -66,6 +66,20 @@ Les départs du réseau et les traversées utilisent les relations T1 à T4 d’
 
 Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), le bus [devant le garage ALSA](https://commons.wikimedia.org/wiki/File:Bus_Casabus_devant_le_garage_ALSA.jpg) et la [ligne 306](https://commons.wikimedia.org/wiki/File:Casabus-L306.jpg) ont servi de références visuelles. Les faces sont dessinées par le jeu, avec des plaques fictives, une girouette générique et un arrière interprété. Le trafic ne reproduit pas les horaires ou les itinéraires d’exploitation. Contrôles locaux avec `node scripts/check-trackwork.mjs` et `node scripts/check-bus.mjs`.
 
+## Le long des axes
+
+[Comparer sept rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les quatre autres paires proviennent des travaux antérieurs sur les grands axes.
+
+Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets retenus. Les 1 033 tronçons de mur et de clôture totalisent 47,06 km, après interruption aux accès, chaussées et constructions. Les 206 positions d’arbres sont déduites d’alignements cartographiés. Les 131 zones de végétation, 125 terrains de sport, 76 parkings et 142 surfaces de terre incluent des secteurs déjà représentés en vert dans les données de base. Les objets portant un identifiant négatif sont des détails interprétés d’après une prise Carte.ma. Le terrain sec et les 112 arbustes de Zefzaf se réfèrent à la vue 3002968. Sur 2 772 départs, 2 351 chargent au moins un de ces éléments dans le secteur, qui peut dépasser le champ de vision du joueur.
+
+À Chouhada, la géométrie des deux files reprend les voies OSM 423507446 et 518363547. Les emprises Microsoft sont ajustées en retrait des chaussées, au lieu de supprimer un bâtiment entier pour un coin en conflit avec le trottoir. Les 18 volumes, les teintes et le découpage des façades viennent d’une interprétation des vues 3002335 à 3002341. Aux Facultés, la clôture du campus et la terre sèche sont estimées d’après les vues 2000314 à 2000317.
+
+## Pendant la balade
+
+Dans le menu d’une traversée, le guidage au sol propose **Carte**, **Virages** et **Continu**. Virages est le réglage de départ. Le bouton 360° indique la direction du vélo quand on regarde sur le côté. Les groupes de pigeons réagissent à l’approche et à la sonnette sur certains trottoirs de jour et par temps sec. Le guidage automatique teste le dégagement entre le guidon et plusieurs points de passage. La circulation reste simulée et des collisions restent possibles.
+
+Contrôles supplémentaires avec `node scripts/check-verges.mjs`, `node scripts/check-leaf-trim.mjs`, `node scripts/check-gap.mjs`, `node scripts/check-route-guide.mjs` et `node scripts/check-street-flock.mjs`.
+
 ## Crédits
 
 © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

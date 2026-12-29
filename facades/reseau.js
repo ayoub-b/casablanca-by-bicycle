@@ -509,9 +509,10 @@ function initialise(data){
       $('photo').append(img);img.src=url;
     }
     const compare=$('compare'),swap=$('swap');
-    compare.hidden=!['1fe','1n7','wl','1o9'].includes(start?.[0]);
+    compare.hidden=!['1fe','1n7','wl','1o9','wb','nj','17z'].includes(start?.[0]);
     if(!compare.hidden){
       const image=compare.querySelector('img');
+      $('pair').href='comparaisons.html#'+start[0];
       const display=before=>{
         image.src='reseau/'+start[0]+(before?'-avant':'')+'.jpg';
         swap.setAttribute('aria-pressed',String(before));

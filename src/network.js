@@ -1,6 +1,7 @@
 // The overview and its photographs stay out of the game. Load only tiles
 // intersecting this ride, then discard geometry away from its corridor.
 import {grab} from './kit.js';
+import {selectVerges} from './verges.js';
 import {trackwork} from './static-tram.js';
 const get=async key=>(await grab('data/network/'+key+'.json')).json();
 const size=2400;
@@ -56,11 +57,13 @@ export async function networkStart(slug,read=get) {
   const ride=corridor(await read('starts'),slug);
   if(!ride)return null;
   const west=ride.path.some(([x,z,r])=>x-r < -8340 && z+r>2450 && z-r<7100);
-  const [parts,shore,profiles,estates,tracks]=await Promise.all([
+  const [parts,shore,profiles,estates,tracks,verges]=await Promise.all([
     Promise.all(ride.keys.map(async key=>clipTile(await read(key),ride.path))),
     ride.keys.length?read('shore'):[],read('profiles'),west?read('west'):null,
-    ride.keys.length?read('trackwork'):null
+    ride.keys.length?read('trackwork'):null,
+    ride.keys.length?read('verges'):null
   ]);
   return {...ride,parts:parts.filter(t=>t[0].length),shore,profiles,estates,
+    verges:verges?selectVerges(verges,ride.path):null,
     trackwork:tracks?trackwork(tracks,ride.path):null};
 }

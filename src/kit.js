@@ -198,10 +198,10 @@ function queueRows(attribute,first,end){
 // Some nearby cornices, balcony rails and mouldings must stay available
 // for shadows even behind the rider. At draw time shorten just the visible
 // pass to the last instance touching the exact camera frustum. No repacking
-// of rows, no new uploads. Opt in only for rigid, undeformed geometries.
+// of rows, no new uploads. Animated meshes need a local displacement bound.
 const rigidView=new THREE.Matrix4(), rigidFrustum=new THREE.Frustum();
 const rigidMatrix=new THREE.Matrix4(), rigidSphere=new THREE.Sphere();
-function trimRigid(mesh){
+function trimRigid(mesh,padding=0){
   let count;
   mesh.onBeforeRender=(renderer,scene,camera)=>{
     count=mesh.count;
@@ -212,7 +212,9 @@ function trimRigid(mesh){
     const sphere=mesh.geometry.boundingSphere;
     while(mesh.count){
       mesh.getMatrixAt(mesh.count-1,rigidMatrix);
-      rigidSphere.copy(sphere).applyMatrix4(rigidMatrix);
+      rigidSphere.copy(sphere);
+      rigidSphere.radius+=padding;
+      rigidSphere.applyMatrix4(rigidMatrix);
       rigidSphere.radius+=.05;
       if(rigidFrustum.intersectsSphere(rigidSphere))break;
       mesh.count--;
@@ -235,6 +237,14 @@ export class Scatter {
     if(rigid){trimRigid(m);this.fringe=[];}
     scene.add(this.mesh); this.last = null;
   }
+  // SWAY in plants.js moves a vertex by at most
+  // 5 * hypot(.068,.058,.014) in model space, before instance scaling.
+  trimLeaves(){
+    if(this.fringe)return;
+    this.plant=true;
+    this.fringe=[];
+    trimRigid(this.mesh,.46);
+  }
   load(k, pack) { this.packs.set(k, pack); this.last = null; }
   drop(k) { if (this.packs.delete(k)) this.last = null; }
   /** yaw: where the camera looks; half: half its width of view. Copies behind it are left out unless they are near enough to throw a shadow. */
@@ -252,7 +262,7 @@ export class Scatter {
     // facade ornaments there, preserving selection under a hard cap. The
     // estimate never rejects anything: trimRigid checks the current camera
     // against every omitted instance, even mid-turn between update calls.
-    const fringe=this.facade && yaw!==null && half<1.46 && this.fringe;
+    const fringe=(this.facade||this.plant) && yaw!==null && half<1.46 && this.fringe;
     const edge=fringe?Math.cos(half+.13):0;
     let limit=this.cap;
     const mobileTrim=this.facade && K<1;
