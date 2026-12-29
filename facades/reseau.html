@@ -114,6 +114,8 @@ footer{border:none}
 @media(max-width:360px){h1{font-size:30px}.stats span:nth-child(2){display:none}.stats{justify-content:start}}
 #journeys{display:flex;align-items:center;gap:14px;border-block:1px solid var(--line);margin:0 0 16px;padding:8px 0}
 #journeys .eyebrow{margin:0;color:var(--sea)}
+#districtLoop{flex:0 0 174px;width:174px;padding-inline:9px;color:#114c4b;background:#fffefa;font-weight:650;font-size:15px}
+#loopCard{border-inline-start:3px solid var(--orange);padding-left:12px;color:#295756;line-height:1.55;font-size:15px}
 #tripList{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:4px;scroll-snap-type:x proximity}
 #tripList button{scroll-snap-align:start;height:auto;min-height:44px;text-align:left;background:#e2eeea;border:1px solid transparent;color:#104c50;font-size:14px;font-weight:650;line-height:1.26;padding:9px 13px}
 #tripList button:before{content:'';width:8px;height:8px;flex-shrink:0;background:#b34920;border:2px solid white;box-shadow:0 0 0 1px #b34920;border-radius:50%}
@@ -167,6 +169,8 @@ body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),bo
   #builder>button{height:42px}
   #journeys{display:grid;grid-template-columns:1fr auto;gap:0;margin-bottom:8px;padding:5px 0}
   #tripList{grid-column:1/-1;grid-row:2}
+  #journeys .eyebrow{display:none}
+  #journeys #districtLoop{width:100%;max-width:100%;margin-bottom:4px}
   #tripList button{max-width:min(78vw,300px)}
   #tripBack{border:0;background:transparent;text-decoration:underline;min-height:32px;padding:0 4px}
 }
@@ -190,6 +194,9 @@ body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),bo
 </nav>
 <div class="between" id="matches" hidden><span role="status" id="count"></span><button id="reset">Tout afficher</button></div>
 <section id="journeys" hidden aria-label="Traversées à vélo">
+  <select id="districtLoop" aria-label="Boucles par arrondissement">
+    <option value="" disabled selected>↻ 16 boucles</option>
+  </select>
   <h2 class="eyebrow">Traversées</h2>
   <div id="tripList" role="group" aria-label="Itinéraires conseillés"></div>
   <button id="tripBack" hidden>← Retour au plan</button>
@@ -249,6 +256,7 @@ body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),bo
       <span id="markNote" hidden>Distances aux repères à vol d’oiseau</span>
       <span id="offsets" hidden></span>
     </div>
+    <p id="loopCard" hidden></p>
     <div id="stops">
       <button id="prev" aria-label="Départ précédent">←</button>
       <select id="start" aria-label="Départ et cap dans le jeu"></select>

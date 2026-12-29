@@ -14,6 +14,23 @@ const sights={
   '3002455l':[5824.75,1022.93,"Avenue Zouhar Med. Najjar","شارع زوهار محمد النجار"],
   '1003399l':[-5393.06,443.37,"Boulevard de l'Océan Atlantique","شارع المحيط الأطلسي"],
   '3003650r':[8007.16,2801.96,"Boulevard Joudar Mohamed Ben Abdellah","شارع جودر محمد بن عبد الله"],
+  '3003120l':[8673.5,3063.24,"Avenue Abdelkader Sahraoui","شارع عبد القادر الصحراوي"],
+  '3003320r':[5016.23,5921.9,"Avenue Mekdad Lahrizi","شارع مقداد الحريزي"],
+  '3000747l':[3721.67,-977.95,"Avenue de l'Ambassadeur Ben Aicha","شارع السفير بن عائشة"],
+  '3000755r':[3495.52,-869.18,"Avenue de l'Ambassadeur Ben Aicha","شارع السفير بن عائشة"],
+  '2002036r':[-4051.88,6434.28,"Boulevard Abdellah Baha","شارع عبد الله باها"],
+  '3000458r':[10645.48,-3132.87,"Boulevard Al Bina","شارع البناء"],
+  '3001230r':[9980.94,-2851.57,"Boulevard Chefchaouni","شارع الشفشاوني"],
+  '000872r':[908.97,3647.11,"Boulevard Modibo Keita","شارع موديبو كيتا"],
+  '3003044r':[8633.58,2352.43,"Boulevard Mohamed Zefzaf","شارع محمد زفزاف"],
+  '3000364l':[11915.31,-2177.11,"Boulevard Mokhtar Ben Ahmed Al Geurraoui","شارع المختار بن أحمد الكراوي"],
+  '3000886l':[4758.91,-493.59,"Boulevard Moulay Ismail","شارع مولاي إسماعيل"],
+  '3000736l':[4078.41,-1155.72,"Boulevard Moulay Slimane","شارع مولاي سليمان"],
+  '2001051l':[-3136.72,2909.19,"Boulevard Yacoub El Mansour","شارع يعقوب المنصور"],
+  '3001555l':[7208.94,-981.33,"Boulevard de la Grande Ceinture","شارع الحزام الكبير"],
+  '3003900r':[3346.13,5187.97,"Boulevard du Lieutenant Médecin Mohamed Bouafi","شارع الطبيب محمد بوافي"],
+  '3000660l':[6213.68,-2253.53,"Route de Zenata","طريق زناتة"],
+  '3000728l':[4385.18,-1307.93,"Voies principales · Aïn Sebaâ","الطرق الرئيسية بعين السبع"],
 };
 export function registerSight(city,b,x,z,X,Z){
   const [,ref,,nx,nz]=b.outerStudy;

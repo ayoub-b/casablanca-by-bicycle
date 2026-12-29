@@ -192,6 +192,16 @@ export function buildGround(scene, city, time, dark, wet) {
     for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : lay === 'lane' ? 4 : 0); }
     paintLanes(L,e,deg);
   }
+  // The young date palm on Yacoub El Mansour, 2001050l–52l.
+  // Paved rim, exposed sandy soil and a dark contact at the trunk.
+  // Both pedestrian paths run outside the 1.5 m square.
+  {
+    const x=-3139.16,z=2906.87,dx=.7986,dz=-.6018;
+    const square=(lot,h)=>lot.ribbon([x-dx*h,z-dz*h,x+dx*h,z+dz*h],h);
+    square(L.edge,.75);
+    square(L.bed,.631);
+    L.slot.disc(x,z,.197,9);
+  }
   // pavement runs up to the walls
   const edges=IPHONE ? perimeters(city.buildings) : null;
   if(!edges)for (const b of city.buildings) { const p = b.rings[0], v = b.style === 5; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1]) > 3) (v ? L.lawn : L.side).ribbon([p[j], p[j + 1], p[i], p[i + 1]], v ? 11 : 2.4, 0); } // and lawns up to those of the villas

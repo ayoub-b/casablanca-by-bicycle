@@ -1,3 +1,5 @@
+import {shopTrim} from './shop-trim.js';
+import {archiveRows,archiveWall} from './archive-blocks.js';
 import {centreHall} from './centre-hall.js';
 // Carte.ma lateral frames (2014), matched to existing footprints. Coordinates
 // are decimetres of the first vertex, plus the seed to guard against retiling.
@@ -5,13 +7,14 @@ import {centreHall} from './centre-hall.js';
 // Heights, outward wall normal, render colour. No change to ground footprints.
 const key=(x,z)=>x*1048576+z;
 const studies=new Map([
+  ...archiveRows,
   [-50257,20318,215,'1003675r',13.8,-.438,-.899,'#e1ddce'], // Boutaleb
   [-7686,35750,204,'2001199r',7.05,.992,.13,'#f3eddd'],
   [-41994,23940,68,'1004136r',7.25,-.492,-.87,'#f3ecdf'],
   [-43680,62402,74,'2000377r',7.15,-.925,-.38,'#f8f0db'],
   [80688,-9425,32,'3000982r',17.6,.058,-.998,'#ece8dc'], // route de Rabat
   [38130,27212,90,'001759l',16.65,.672,-.741,'#e8d2a7'], // Al Joulane
-  [-53935,3214,241,'1003388r',6.6,.902,-.432,'#eeeae0'],
+  [-53935,3214,241,'1003388r',3.95,.902,-.432,'#eeeae0'],
   [40510,-11963,250,'3000736r',4.2,.334,.942,'#e8dbbd'],
   [77887,-26932,107,'3000584l',4.85,-.118,-.993,'#a85c4d'],
   [76424,-13762,173,'3001504r',5.7,.246,.969,'#f0e5d6'],
@@ -23,7 +26,7 @@ const studies=new Map([
 export function surveyOuterHeight(b){
   const r=b.rings[0], row=studies.get(key(Math.round(r[0]*10),Math.round(r[1]*10)));
   if(!row||row[0]!==b.seed*256||b.bare||b.skip||b.front||b.color||b.observed||
-     b.officeForm||b.storefronts||b.upperWalls||b.style!==(row[1]==='3000982r'?4:2))return;
+     b.officeForm||b.storefronts||b.upperWalls||b.style!==(row[6]??(row[1]==='3000982r'?4:2)))return;
   b.outerStudy=row;
   b.originalEave=b.h;
   return row[2];
@@ -37,8 +40,8 @@ export function surveyOuterWall(b,t,x,z,X,Z,tools,ledge){
   const [,ref,,nx,nz,base]=b.outerStudy;
   const L=Math.hypot(X-x,Z-z),dx=(X-x)/L,dz=(Z-z)/L,H=b.h+(b.style===4?.2:.9);
   const wing=ref==='1003675r'&&Math.round(x*10)===-49844&&Math.round(z*10)===20117;
-  if(L<5||!wing&&dz*nx-dx*nz<.93)return false;
-  if(ref!=='2001199r'&&L<(ref==='3000982r'?80:ref==='3003650r'?85:11))return false;
+  if(L<5||!b.outerStudy[6]&&!wing&&dz*nx-dx*nz<.93)return false;
+  if(!b.outerStudy[6]&&ref!=='2001199r'&&L<(ref==='3000982r'?80:ref==='3003650r'?85:11))return false;
   const panel=(a,c,y,h,paint,style=8)=>wall(t,x+a*dx,z+a*dz,x+c*dx,z+c*dz,
     y,h,b.h+.5,b.seed,style,colour(paint));
   const cap=(u,v,y,h,d,tint=base)=>ledge(t,x+u*dx,z+u*dz,x+v*dx,z+v*dz,dz,-dx,
@@ -55,28 +58,42 @@ export function surveyOuterWall(b,t,x,z,X,Z,tools,ledge){
   const panes=(n,y,pitch,h,tint=glass)=>Array.from({length:n},(_,i)=>
     [y+i*pitch,y+i*pitch+h,tint,15]);
   const bays=(a,c,count,fn)=>{for(let i=0;i<count;i++)fn(a+(c-a)*i/count,a+(c-a)*(i+1)/count,i)};
-  cap(0,L,H-.2,.14,.18);
+  if(b.outerStudy[6])return archiveWall(b.outerStudy,x,z,L,H,{panel,cap,strip,panes,bays,tools,dx,dz,t});
+  if(ref!=='1003388r')cap(0,L,H-.2,.14,.18);
   if(ref==='1003675r'){
-    // Three storeys of smoky ribbon glazing above two very different shop rows.
-    const wallPaint='#c7c4be',slate='#586268';
-    const row=(a,c,count)=>bays(a,c,count,(u,v,i)=>{
-      const closed=wing?i>2:i===1||i===2;
-      strip(u,u+.22,wallPaint);
-      strip(u+.22,v,wallPaint,[0,3.16,closed?'#8f8986':'#526169',closed?13:15],
-        [3.16,3.85,i===1?'#287786':i===2?'#604843':'#57545a'],
-        ...panes(3,4.24,3.36,2.7,'#90a4ae'));
-      cap(u+.15,v,3.01,.14,.42,slate);
-    });
-    if(wing)row(0,L,7);
-    else{
-      const stair=L*.84;
-      row(0,stair-1.6,6);
-      strip(stair-1.6,stair+1.6,slate,[0,3.75,dark,15],[3.75,H-.3,'#454e56',15]);
-      row(stair+1.6,L,1);
-      cap(stair-1.6,stair+1.6,3.66,.25,.94);
+    // Boutaleb 1003675r–76r. Continuous glass ribbons turn into the side
+    // street, interrupted by a narrow stair at the change of alignment.
+    // The camera ray hits u=35.3 m. The turquoise sign is just to its left.
+    const wallPaint='#cac8c0',slate='#414951';
+    const bay=(u,v,role,sign)=>{
+      panel(u,u+.23,0,3.98,slate);
+      panel(u+.23,v,0,2.72,role===13?'#99928e':slate,role);
+      panel(u+.23,v,2.72,3.98,sign);
+    };
+    if(wing){
+      bays(0,15,3,(u,v)=>bay(u,v,14,'#91705a'));
+      bays(15,L,4,(u,v)=>bay(u,v,13,'#b7b2aa'));
+      cap(.14,15,2.73,.26,1.3,'#e1d3bb');
+    }else{
+      bays(0,19,3,(u,v)=>bay(u,v,12,'#72615b'));
+      bay(19,25.9,14,'#393541');
+      bay(25.9,27.35,15,slate);
+      bay(27.35,34.8,15,'#343441');
+      bay(34.8,40.5,13,'#07899d');
+      bay(40.5,L,14,'#857365');
+      cap(19,25.9,2.73,.16,.68,slate);
     }
-    cap(.04,L-.04,3.75,.28,.62);
-    for(let i=0;i<3;i++)cap(.04,L-.04,4.06+i*3.36,.14,.22,wallPaint);
+    const a=wing?2.54:0,c=wing?L:L-3.1;
+    panel(wing?0:c,wing?a:L,3.98,H,'#475762',15);
+    panel(a,c,3.98,4.22,wallPaint);
+    for(let i=0;i<3;i++){
+      const y=4.22+i*3.36;
+      panel(a,c,y,y+2.7,'#96a3aa',15);
+      panel(a,c,y+2.7,i===2?H:y+3.36,wallPaint);
+      cap(.04,L-.04,y-.17,.14,.22,wallPaint);
+    }
+    cap(.04,L-.04,3.81,.17,.46);
+    if(tools.fine)shopTrim('boutaleb',tools,x,z,dx,dz,b.seed,a,c);
   }else if(ref==='3000982r'){
     // The jambs are measured from the camera ray, not the lot midpoint.
     const a=31.46,c=41.91;
@@ -115,8 +132,11 @@ export function surveyOuterWall(b,t,x,z,X,Z,tools,ledge){
     const flats=(u,v,n,white)=>bays(u,v,n,(p,q,i)=>{
       const tone=white?'#f0e9d8':base;
       strip(p,p+.44,tone);
-      strip(p+.44,q,tone,[0,3.3,i===1?'#37775c':stone,i===1?15:13],
+      // 001759l: green roller shutter below the second sand-coloured bay.
+      const pharmacy=!white&&i===1;
+      strip(p+.44,q,tone,[0,3.3,pharmacy?'#247751':stone,pharmacy?8:13],
         ...panes(4,4.64,3.12,1.43,'#675e56'));
+      if(pharmacy&&tools.fine)shopTrim('joulane',tools,x,z,dx,dz,b.seed,p+.44,q);
     });
     if(L<28)flats(0,L,4,true);
     else{
@@ -132,19 +152,72 @@ export function surveyOuterWall(b,t,x,z,X,Z,tools,ledge){
       strip(L-2.15,L,edge);
     }
     cap(0,L,3.42,.27,.68);
-  }else if(ref==='1003388r'||ref==='1003399l'){
-    const restaurant=ref==='1003388r',a=L*(restaurant?.34:.32),c=a+4.8;
-    const wing=(p,q,high)=>bays(p,q,2,(u,v,i)=>{
+  }else if(ref==='1003388r'){
+    // Corniche 1003387r–89r. Dark projecting portal, two ochre canopies,
+    // a low glazed dining room on the right and a clerestory on the left.
+    const a=7.85,c=12.25,blue='#303445',oak='#743d2c';
+    const room=(p,q,n)=>{
+      bays(p,q,n,(u,v)=>{
+        strip(u,u+.36);
+        strip(u+.36,v,base,[.88,2.37,'#45414a',15]);
+      });
+      cap(p+.16,q-.08,2.74,.29,.88,'#a56b3b');
+      cap(p,q,3.37,.14,.45);
+      cap(p,q,H-.2,.14,.18);
+    };
+    room(0,a,2);
+    strip(a,a+1.01,base,[0,H,blue]);strip(c-1.01,c,base,[0,H,blue]);
+    const l=a+1.01,r=c-1.01;
+    panel(l,r,2.42,3.16,oak);panel(l,r,3.16,H,blue);
+    cap(a+.9,c-.9,3.13,.14,.27,'#462d2a');
+    cap(a,c,H-.13,.12,.19,'#777473');
+    room(c,L,3);
+    if(!tools.fine){
+      // A deep wood-lined vestibule with a sunlit rear wall, threshold
+      // and the return of a slatted screen. Visual depth, no new entrance.
+      const pt=(u,d)=>[x+dx*u-dz*d,z+dz*u+dx*d];
+      const face=(u,d,v,e,y,Y,col,st=8)=>
+        wall(t,...pt(u,d),...pt(v,e),y,Y,Y+.5,b.seed,st,colour(col));
+      const lid=(u,v,d,e,y,col,up)=>
+        tools.lid(t,[pt(u,d),pt(v,d),pt(v,e),pt(u,e)],y,colour(col),b.seed,up);
+      const deep=5.1;
+      lid(l,r,0,deep,.065,'#78554b',1);
+      lid(l,r,0,deep,2.42,'#392c2a',-1);
+      for(const [u,start,end] of [[l,0,deep],[r,deep,0]]){
+        face(u,start,u,end,0,.92,'#412c26');
+        face(u,start,u,end,.92,2.42,'#ad8f75');
+      }
+      face(l,deep,r,deep,0,2.42,'#cfbda3');
+      for(let j=0;j<4;j++)face(l+.18+j*.24,3.4,l+.3+j*.24,3.4,0,2.28,'#442d28');
+      face(l,.03,r,.03,0,.14,'#372928');
+      // Only the left wing rises over the rooftop terrace. Set it back
+      // inside the surveyed footprint so the return is visible from the west.
+      const u=c+.34,v=L-.3,d=.56,e=6.6,top=7.42;
+      face(v,d,v,e,3.95,top,base);
+      face(u,e,u,d,3.95,top,base);
+      face(v,e,u,e,3.95,top,base);
+      lid(u,v,d,e,top,base,1);
+      bays(u,v,2,(p,q)=>{
+        face(p,d,p+.61,d,3.95,top,base);
+        face(p+.61,d,q-.61,d,3.95,5.04,base);
+        face(p+.61,d,q-.61,d,5.04,6.51,'#443f48',15);
+        face(p+.61,d,q-.61,d,6.51,top,base);
+        face(q-.61,d,q,d,3.95,top,base);
+      });
+    }
+    if(tools.fine)shopTrim('corniche',tools,x,z,dx,dz,b.seed,a,c);
+  }else if(ref==='1003399l'){
+    const a=L*.32,c=a+4.8;
+    const wing=(p,q)=>bays(p,q,2,(u,v)=>{
       strip(u,u+.42);
-      strip(u+.42,v,base,[.62,2.82,restaurant?glass:dark,15],
-        [2.82,3.08,restaurant?'#b48a52':wine],...(high?[[4.41,6.42,glass,15]]:[]));
-      cap(u,v,3.2,.17,.76,restaurant?'#c3a87a':'#693d34');
+      strip(u+.42,v,base,[.62,2.82,dark,15],[2.82,3.08,wine],[4.41,6.42,glass,15]);
+      cap(u,v,3.2,.17,.76,'#693d34');
     });
-    wing(0,a,!restaurant);
-    strip(a,a+.76,restaurant?dark:stone);strip(c-.76,c,restaurant?dark:stone);
-    strip(a+.76,c-.76,restaurant?dark:stone,[0,3.05,'#513c30',15],[3.2,3.54,wine]);
+    wing(0,a);
+    strip(a,a+.76,stone);strip(c-.76,c,stone);
+    strip(a+.76,c-.76,stone,[0,3.05,'#513c30',15],[3.2,3.54,wine]);
     cap(a,c,3.03,.22,.73,dark);
-    wing(c,L,true);
+    wing(c,L);
   }else if(ref==='3003650r'||ref==='3002455l'){
     const red=ref==='3003650r',floors=red?3:4,count=red?7:2;
     bays(0,L,count,(u,v,i)=>{

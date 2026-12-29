@@ -1,7 +1,8 @@
+import {hallText} from './hall-text.js';
 // Aïn Sebaâ Centre. Archive 3000982r and its two neighbouring views.
 // u increases to the left from the east-facing image plane, d into the lot.
 // The shaded arcade is visual only. Keep the barrier at the collision line.
-export function centreHall(t,b,{wall,colour,lid,flat,fine},x,z,dx,dz,a,c){
+export function centreHall(t,b,{wall,colour,lid,flat,inscription,fine},x,z,dx,dz,a,c){
   const pt=(u,d)=>[x+dx*u-dz*d,z+dz*u+dx*d], mid=(a+c)*.5;
   const panel=(u,d,v,e,y,Y,col,st=8)=>wall(t,...pt(u,d),...pt(v,e),y,Y,b.h+.5,b.seed,st,colour(col));
   const front=(u,v,d,y,Y,col,st)=>panel(u,d,v,d,y,Y,col,st);
@@ -46,6 +47,11 @@ export function centreHall(t,b,{wall,colour,lid,flat,fine},x,z,dx,dz,a,c){
     for(let i=0;i<5;i++)front(a-.28,c+.28,-.15,5.81+i*.48,5.88+i*.48,steel);
     for(const u of [a-.35,c+.14])front(u,u+.21,-.19,5.63,8.14,'#88919a');
     return;
+  }
+  // The upper inscription is fixed to the stone above the lintel.
+  for(const [bottom,h,w,points,indices] of hallText){
+    const [X,Z]=pt(mid-.36+w/2,-.073);
+    inscription(X,Z,bottom,dx,dz,w,h,points,indices,colour('#173e62'),b.seed);
   }
   // Slim box letters fixed to the five rails. Strokes share the existing trim pass.
   const glyphs={
