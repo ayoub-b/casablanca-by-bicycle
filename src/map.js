@@ -85,7 +85,7 @@ export class Maps {
   }
   arrow(g, x, z, yaw, s) { g.save(); g.translate(x, z); g.rotate(yaw); g.scale(1 / s, 1 / s); g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#c4211d'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore(); }
   size(c) { const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth * d | 0, h = c.clientHeight * d | 0; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
-  mini(c, b, route, target, reached, cat, ghost) {
+  mini(c, b, route, target, reached, cat, ghost, gaze, half, sight) {
     if (!this.sheet) return;
     if(PHONE)this.follow(b);
     const d = this.size(c), g = c.getContext('2d'), s = .52 * d * c.clientWidth / 148; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height * .62); g.rotate(-b.yaw); g.scale(s, s); g.translate(-b.x, -b.z);
@@ -108,6 +108,16 @@ export class Maps {
       this.lastShutter?.hide();this.lastShutter=journal?.shutter;
     }
     journal?.mark(g,b,d/s);
+    if(Number.isFinite(gaze)&&Number.isFinite(half)&&(sight||Math.cos(gaze-b.yaw)<.98)){
+      g.save();g.translate(b.x,b.z);g.rotate(gaze);g.scale(d/s,d/s);
+      g.beginPath();g.moveTo(0,0);g.arc(0,0,31,-Math.PI/2-half,-Math.PI/2+half);
+      g.closePath();g.fillStyle='rgba(8,99,100,.32)';g.fill();
+      g.lineWidth=1.6;g.strokeStyle='#005e60';g.stroke();g.restore();
+    }
+    if(sight){
+      g.beginPath();g.arc(sight.x,sight.z,5*d/s,0,Math.PI*2);
+      g.fillStyle='#ab4018';g.fill();g.strokeStyle='#fff';g.lineWidth=2*d/s;g.stroke();
+    }
     this.arrow(g, b.x, b.z, b.yaw, s / d);
   }
   open(c, b, st, pick) { // st: {route, target, reached, lang}

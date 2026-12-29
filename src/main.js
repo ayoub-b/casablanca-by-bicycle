@@ -1,6 +1,6 @@
 import {tyreSurface} from './tyre-surface.js';
 import { viewRecord } from './front-records.js';
-import { rotate as turnHead, preset, updateLook, dragView, viewFragment, attachView } from './free-look.js';
+import { rotate as turnHead, preset, updateLook, glance, followGlance, dragView, viewFragment, attachView } from './free-look.js';
 import {avenueStart} from './avenues.js';
 import {Discovery} from './discovery.js';
 import {storefronts} from './fronts.js';
@@ -104,7 +104,52 @@ function cup() {
   const score = results.reduce((total,row) => total+row.rank,0);
   return { results, score };
 }
+let looking=false,sight=null,sightTools,loadingSight;
+const canBrowse=()=>G&&mode==='ride'&&!run&&!open&&!stops?.seated&&!G.bike.impact?.fall;
+function refreshSight(){
+  if(!sightTools||!canBrowse())return;
+  const {bike:b,city,fronts}=G;
+  if(gaze.glance&&!sightTools.visible(city,b,gaze.glance.sight,fronts.active))act.lookAt('center');
+  sight=gaze.glance?.sight||sightTools.nearbySight(city,b,fronts.active,gazeAt(),sight);
+  if(looking)ui.sight(sight?sightTools.labelOf(sight,set.lang):'',sight?Math.hypot(sight.x-b.x,sight.z-b.z):0,!!gaze.glance);
+}
+function readySight(done){
+  if(sightTools)return done();
+  (loadingSight??=import('./ride-sights.js')).then(api=>{sightTools=api;done()}).catch(()=>{loadingSight=null});
+}
+function restorable(b){
+  const city=G.city;
+  return (G.find||=new Finder(city)).inside(b.x,b.z)&&!city.roof(b.x,b.z)&&
+    !city.inSea(b.x,b.z)&&city.clearance(b.x,b.z,2)>=.55;
+}
 const act = {
+  canBook(){return mode==='ride'&&!run},
+  inspect(show){
+    looking=show;
+    sight=null;
+    if(!show){
+      if(gaze.glance)act.lookAt('center');
+      return;
+    }
+    ui.sight('',0,false);
+    readySight(()=>{if(looking)refreshSight()});
+  },
+  glance(){
+    if(!canBrowse())return;
+    if(gaze.glance){act.lookAt('center');if(looking)refreshSight();return}
+    const requested=looking?sight:null,yaw=gaze.yaw,prior=gaze.target;
+    readySight(()=>{
+      if(!canBrowse()||gaze.id!==null||gaze.target!==prior||Math.abs(gaze.yaw-yaw)>.1)return;
+      if(requested){
+        if(!looking||!sightTools.visible(G.city,G.bike,requested,G.fronts.active))return refreshSight();
+      }else refreshSight();
+      const p=requested||sight;
+      if(!p)return;
+      glance(gaze,p);
+      if(looking)refreshSight();
+      if(calm)snap=true;
+    });
+  },
   brief() {
     if (!set.game) return;
     const { score, results } = cup();
@@ -149,7 +194,7 @@ const act = {
     feedback.stop();
   },
   start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
-  menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
+  menu(section) { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(target?.path&&!run)guideOptions(set);
     const menu=document.querySelector('.menu');
     if(!run)prepareRides(G.bike,menu);
@@ -160,10 +205,9 @@ const act = {
         const street=city.nearestStreet(x,z,e=>e.kind<=5&&city.names[e.name]?.[0],30);
         const name=street&&city.names[street.edge.name];
         // Only offer links which can be restored by the shared-view reader.
-        const valid=(G.find||=new Finder(city)).inside(x,z)&&!city.roof(x,z)&&
-          !city.inSea(x,z)&&city.clearance(x,z,2)>=.55;
+        const valid=restorable(b);
         return {city,x,z,v,valid,yaw:gazeAt(),up:gaze.up,url:act.viewLink(),
-          street:(set.lang==='ar'&&name?.[1])||name?.[0],
+          street:(gaze.glance&&sightTools?.labelOf(gaze.glance.sight,set.lang))||(set.lang==='ar'&&name?.[1])||name?.[0],
           path:target?.crossing?target.path:null,
           resume:!target&&G.archiveTrack&&canResume(G.archiveTrack.track,x,z)?
             ()=>{startCrossing(G.archiveTrack,true);act.close()}:null};
@@ -174,6 +218,13 @@ const act = {
         finally{guide.visible=vis;beacon.visible=light}
       },()=>open||run||auto||ui.clear||mode!=='ride'||!target?.crossing?null:
         {bike:G.bike,yaw:gazeAt(),up:gaze.up,lang:set.lang});
+      if(section==='book'){
+        const button=menu.querySelector('[aria-controls="rideBookSheet"]');
+        if(button){
+          button.click();button.focus({preventScroll:true});
+          button.scrollIntoView({block:'start'});
+        }
+      }
     }).catch(error=>console.warn('Ride journal unavailable',error));
   }, map() { act.find(false); },
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, discovery:G.discovery, preview:mode==='title'?null:(spot,from=G.bike)=>tripTo(from,spot,null)?.length, recent: save.recent ||= [] }, type); },
@@ -190,12 +241,16 @@ const act = {
       aim(p);
     } else { putBike(s.x, s.z, s.yaw); framePlace(p); G.discovery.visit(o.slug); snap = true; if (!o.id && o.fr) ui.toast(placeName(p)); } keep();
   },
-  viewLink() {
+  viewLink(validate=false) {
+    if(validate&&!restorable(G.bike))return null;
     const b=G.bike, [lat,lon]=toGeo(b.x,b.z);
     const url=new URL(location.pathname,location.origin);
     const place=new URLSearchParams(location.search).get('place');
     if((G.city.atlas||G.city.centralTrack) && place)url.searchParams.set('place',place);
-    url.hash=viewFragment(lat,lon,b.yaw,gaze,set.cam);
+    const station=(target?.path||G.archiveTrack?.track)?.archiveStation?.();
+    if(station!==undefined)url.searchParams.set('at',station);
+    const view=gaze.glance?{up:gaze.up,yaw:(set.cam==='first'?gazeAt():camYaw+gaze.yaw)-b.yaw}:gaze;
+    url.hash=viewFragment(lat,lon,b.yaw,view,set.cam);
     return url.href;
   },
   link(o) { if(o.slug)return `${location.origin}${location.pathname}?place=${o.slug}`; const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
@@ -290,7 +345,7 @@ let directions;
 function setRoute(r) { route = r; lost = 0; directions = r && (run || target?.path) ? new Directions(r) : null;
   if(G&&(!r||!target?.crossing))G.life.flock=null;
   if (directions && target?.path) {
-    directions.stops=PLACES.map(place=>({place,...r.project(place.x,place.z)}))
+    directions.stops=PLACES.map(place=>({place,...(r.whole||r).project(place.x,place.z)}))
       .filter(q=>q.d<34).sort((a,b)=>a.s-b.s);
   }
   ui.coastCue(null);
@@ -403,7 +458,9 @@ function arrive(dt,displayTick) {
   if (here) { const p = PLACES.find(q => q.id === here); if (Math.hypot(p.x - b.x, p.z - b.z) > 60) here = null; }
   // A road can stop a few metres short of a pavement behind bollards.
   const atEnd=target?.sequence&&route&&Math.hypot(b.x-route.pts.at(-2),b.z-route.pts.at(-1))<4;
-  if(mode==='ride'&&target&&!target.id&&Math.hypot(target.x-b.x,target.z-b.z)<(target.path?6:target.sequence?(atEnd?25:8):14)){
+  if(target?.path?.passVia?.(b)&&route!==target.path)setRoute(target.path);
+  if(mode==='ride'&&target&&!target.id&&Math.hypot(target.x-b.x,target.z-b.z)<(target.path?6:target.sequence?(atEnd?25:8):14)&&
+      (!target.path?.mayFinish||target.path.mayFinish(b))){
     const {sequence}=target,follow=auto;
     G.discovery.visit(target.slug);
     if(!sequence&&target.fr)ui.toast(placeName(target));
@@ -445,7 +502,9 @@ function arrive(dt,displayTick) {
   if (q) {
     lost = q.d > 32 ? lost + dt : 0;
     if (lost > 1 && target.path) {
-      const back=rejoin(G.city,b,target);
+      // A detour must come back to this leg before joining the next one.
+      const current=target.path.legs?.[target.path.leg-1];
+      const back=rejoin(G.city,b,current?{path:current}:target);
       if(back)setRoute(back);
       else lost=0;
     } else if (lost > 1 || run && directions?.backwards > 3 && cue?.wrong) aim(target);
@@ -555,7 +614,10 @@ const toStart = () => putBike(-1082, -1212, Math.atan2(-104, 228));
 // ---- input -----------------------------------------------------------------
 const down = new Set();
 addEventListener('keydown', e => {
+  if(e.target?.id==='viewURL'&&e.code!=='Escape')return;
   if (broken || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (open) act.close(); else if (mode !== 'title' && G) act.menu(); return; } if (open || mode === 'title' || !G) return; if (/^(Arrow|Space)/.test(e.code)) { if (e.code === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); } down.add(e.code); down.add('k:' + e.key.toLowerCase()); if (e.repeat) return;
+  if(e.code==='KeyN')return act.glance();
+  if(e.code==='KeyO'&&mode==='ride'&&!run)return act.menu('book');
   if(e.key.toLowerCase()==='x')return target?.path?.journal?.shutter?.trigger();
   const k = e.key.toLowerCase(); if (e.code === 'Space') act.bell(); else if (k === 'e') act.stop(); else if (k === 'm') act.map(); else if (k === 'f' || e.key === '/') { e.preventDefault(); act.find(true); } else if (k === 'c') act.set('cam', set.cam === 'first' ? 'third' : 'first'); else if (k === 'v') act.lookAt('center'); else if (k === 'b') act.lookAt('rear'); else if (k === 'p') act.photo(); else if (k === 'g' && route && !run) auto = !auto; else if (k === 'r') act.set('radio', (set.radio + 1) % STATIONS.length);
 });
@@ -696,6 +758,10 @@ function camera(dt, now) {
       b.pose(0);
     }
   }
+  if(gaze.glance&&!open){
+    if(!canBrowse())act.lookAt('center');
+    else followGlance(gaze,b,camYaw,set.cam==='first',dt,calm);
+  }
   updateLook(gaze, dt, b.v);
   { const z = calm ? 0 : (b.sprinting ? 6 : moto ? Math.min(7,b.v*.38) : 0) - b.brake * 1.6; if (Math.abs(z - zoom) > .02) zoom += (z - zoom) * (1 - Math.exp(-dt * 3)); lens(zoom); } b.group.visible = true; if (stops.seated) { b.first = false; stops.view(cam, look, gaze); snap = true; return; } const first = set.cam === 'first' && !b.impact?.fall; b.first = first; const rest = Math.abs(b.v) < .4 && mode !== 'tour' ? Math.min(1, idle += dt * .5) : (idle = 0), shake = calm ? 0 : Math.min(1, Math.abs(b.v) / 9), bob = Math.sin(b.crank * 2) * .008 * shake * (b.effort || 0) + Math.sin(b.dist * 5.1) * .003 * shake;
   if (first) { let d = b.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw = snap ? b.yaw : camYaw + d * (1 - Math.exp(-dt * 14)); const s = Math.sin(camYaw), c = Math.cos(camYaw), port = cam.aspect < 1 ? .16 : 0;
@@ -792,12 +858,18 @@ function step(dt, now, catchUp = false) {
   }
   if (open && mode !== 'title' && !still) return;
   if ((slowTick -= dt) <= 0) {
+    if(looking&&document.getElementById('pan')?.hidden)looking=false;
+    if(live&&(looking||gaze.glance)){
+      if(canBrowse())refreshSight();
+      else if(looking)ui.sight('',0,false);
+    }
     if(live&&mode==='ride'&&!run)G.discovery.pass(G.city,b,G.fronts.active);
     slowTick = .15; if (mode !== 'title') trimming = true; if (Math.abs(hour - sky.hour) > .004) { sky.setHour(hour); lights(); } G.hours(life.hour = hour); if (mode !== 'title') { const s = G.city.nearestStreet(b.x, b.z, e => G.city.names[e.name].some(Boolean), 60); { const u0 = under; under = tyreSurface(G.city,b.x,b.z); if (live && under !== u0 && (under === 'paving' || u0 === 'paving') && Math.abs(b.v) > 2.5 && mode !== 'title') { b.bump = Math.max(b.bump, .3); b.vh = Math.min(5.5, 1.8 + Math.abs(b.v) * .4); audio.kerb(); feedback.pulse('kerb'); } b.surface = under; b.rough = { asphalt: .12, paving: .4, setts: 1, dirt: .8 }[under] * (calm ? .3 : 1); } { const n0 = name; name = s && s.d < s.edge.w / 2 + 14 ? G.city.names[s.edge.name] : null; const f = name?.[0], told = save.told ||= []; onStreet = n0 && f === n0[0] ? onStreet + .15 : 0; if (!ui.clear && !run && Math.abs(b.v) < 3 && onStreet > 2.5 && LORE[f] && !told.includes(f) && ui.quiet && !here && live) { told.push(f); ui.note(set.lang === 'ar' && name[1] || f, LORE[f][set.lang], 10000); } } G.props.wires(b.x, b.z, G.half); coast = 999; shore = null;
     G.coast.near(b.x, b.z, 400, p => {
       const d = Math.hypot(p[0] - b.x, p[1] - b.z);
       if (d < coast) { coast = d; shore = p; }
-    }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
+    }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost(),
+      looking||gaze.glance||Math.abs(gaze.yaw)>.08?gazeAt():undefined,G.half,looking||gaze.glance?gaze.glance?.sight||sight:null); } }
   G.ground.focus(b.x,b.z);
   if(mode!=='title'){G.fronts.focus(b.x,b.z);G.relief.focus(b.x,b.z);}
   camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
@@ -979,7 +1051,7 @@ async function boot() {
   const studyId=new URLSearchParams(location.search).get('place');
   const record=viewRecord(studyId);
   const sector=record?.[6]?'atlas-'+record[6]:studyId;
-  const across=/^traversee-(?:[a-z]{2,18}|[a-z0-9]{1,3}-[a-z0-9]{1,3})$/.test(sector);
+  const across=/^traversee-(?:[a-z]{2,18}|[a-z0-9]{1,3}(?:-[a-z0-9]{1,3}){1,2})$/.test(sector);
   const network=across||/^route-[0-9a-z]{1,3}$/.test(sector);
   // Drain the city stream while the network corridor loads. Waiting for all
   // tiles before reading the response can exhaust grab's body timeout.
@@ -1032,7 +1104,7 @@ async function boot() {
   if(study)atlas.linkDistrict(raw,study);
   const city=new City(raw);
   // Crossings wholly inside the original map may not need any extension.
-  if(study?.track&&!city.atlas)city.centralTrack=study.track;
+  if(study?.track&&!city.atlas)city.centralTrack=study.track.whole||study.track;
   parts.length=0;
   city.walks=city.atlas?new Walks(atlas.localWalks(city,await ways)):await ways;
   await wait(.55);
@@ -1139,7 +1211,11 @@ async function boot() {
         shared=G.find.point(h[1]);
         attachView(shared,location.hash,city);
         // A shared view has priority over the ride until explicitly resumed.
-        if(study?.track&&shared?.arrival)G.archiveTrack={track:study.track,to:study.to,fr:study.fr,ar:study.ar};
+        if(study?.track&&shared?.arrival){
+          const at=new URLSearchParams(location.search).get('at');
+          study.track.restoreStation?.(at===null?null:Number(at),shared.x,shared.z);
+          G.archiveTrack={track:study.track,to:study.to,fr:study.fr,ar:study.ar};
+        }
       }
       else if(study?.track)shared={trip:study};
       else if(id==='5km')shared={coast:true};

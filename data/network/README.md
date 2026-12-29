@@ -102,7 +102,7 @@ Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), l
 
 ## Le long des axes
 
-[Comparer quatorze rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
+[Comparer vingt-huit rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
 
 Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets retenus. Les 1 033 tronçons de mur et de clôture totalisent 47,06 km, après interruption aux accès, chaussées et constructions. Les 206 positions d’arbres sont déduites d’alignements cartographiés. Les 131 zones de végétation, 125 terrains de sport, 76 parkings et 142 surfaces de terre incluent des secteurs déjà représentés en vert dans les données de base. Les objets portant un identifiant négatif sont des détails interprétés d’après une prise Carte.ma. Le terrain sec et les 112 arbustes de Zefzaf se réfèrent à la vue 3002968. Sur 2 772 départs, 2 351 chargent au moins un de ces éléments dans le secteur, qui peut dépasser le champ de vision du joueur.
 
@@ -110,7 +110,7 @@ Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets rete
 
 ## Carnet de vues
 
-En balade libre, le menu de pause propose un carnet. Il charge les repères à la première ouverture. Vise une rue à faible vitesse pour retrouver un des 1 046 cadrages du plan, ou enregistre un point de vue libre. La miniature est conservée localement. Un lien partagé ouvre le jeu au même endroit et sous le même angle. L’heure de la journée, la circulation et les passants peuvent différer.
+En balade libre, le menu de pause propose un carnet. Il charge les repères à la première ouverture. Vise une rue à faible vitesse pour retrouver un des 3 313 cadrages du plan, ou enregistre un point de vue libre. La miniature est conservée localement. Un lien partagé ouvre le jeu au même endroit et sous le même angle. L’heure de la journée, la circulation et les passants peuvent différer.
 
 Le test `node scripts/check-ride-book.mjs` vérifie les cadrages, les vitesses, la lecture et l’écriture locales et le décodage des liens. Les liens Carte.ma du plan renvoient à des archives extérieures au carnet.
 
@@ -190,3 +190,11 @@ Deux volumes complètent les lots existants sur les parcours ij et uk. Les murs 
 ## Crédits
 
 © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## Regarder une rue et reprendre sa balade
+
+En balade, ouvre **360°** et touche **Regarder** ou appuie sur **N**. Le jeu vise une enseigne ou un bâtiment proche, s’il est visible depuis le vélo. La commande ne braque pas le guidon. Tourner soi-même la caméra interrompt le suivi. Utilise **O** ou **Carnet** pour retrouver et partager ces points de vue.
+
+Depuis le [plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-ww-wz-ww), choisis un départ, une étape et une arrivée. L’arrivée peut être le départ. Essaie la [boucle Zerktouni et Mohammed V](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-ww-wz-ww). Le trajet passe par un point du réseau à proximité de l’étape. Une destination dont l’accès imposerait un demi-tour peut nécessiter un autre point. Le jeu vérifie aussi la taille estimée des quartiers à charger avant de proposer le départ. Les enregistrements conservent la branche de la boucle, même sur une rue empruntée deux fois.
+
+Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node scripts/check-via-budget.mjs`, `node scripts/check-ride-book.mjs` et `node scripts/check-ride-sights.mjs`. La table de coût de 66 848 octets est chargée à la demande. Les 416 propositions du plan, le choix libre de deux points et les anciennes adresses restent disponibles.

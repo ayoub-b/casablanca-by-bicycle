@@ -104,6 +104,9 @@ function initialise(data){
   }
   function resize(){
     const rect=canvas.getBoundingClientRect(),initial=!width;
+    // Browsers can hide a canvas for one layout pass during a capture
+    // or rotation. Keep the last camera rather than fitting the whole city.
+    if(rect.width<100||rect.height<100)return;
     width=rect.width;height=rect.height;pixel=Math.min(devicePixelRatio||1,2.5);
     canvas.width=Math.round(width*pixel);canvas.height=Math.round(height*pixel);
     const prev=minimum;
@@ -124,11 +127,11 @@ function initialise(data){
   function visible(box){
     return X(box.l)<width+20&&X(box.r)>-20&&Y(box.t)<height+20&&Y(box.b)>-20;
   }
-  function drawPin([x,z],end){
+  function drawPin([x,z],end,via=false){
     c.beginPath();c.arc(X(x),Y(z),13,0,Math.PI*2);
-    c.fillStyle=end?'#155e61':'#a43f1b';c.fill();
+    c.fillStyle=via?'#855933':end?'#155e61':'#a43f1b';c.fill();
     c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();
-    c.fillStyle='#fff';c.font='bold 14px system-ui';c.fillText(end?'B':'A',X(x),Y(z));
+    c.fillStyle='#fff';c.font='bold 14px system-ui';c.fillText(via?'V':end?'B':'A',X(x),Y(z));
   }
   function draw(){
     frame=0;
@@ -181,6 +184,11 @@ function initialise(data){
     const selected=!trip&&chosen?.starts[at];
     if(trip)for(const [x,z] of trip.ends)used.push([X(x)-19,Y(z)-19,X(x)+19,Y(z)+19]);
     else if(ride)used.push([X(ride.a[1])-17,Y(ride.a[2])-17,X(ride.a[1])+17,Y(ride.a[2])+17]);
+    const waypoint=trip?.viaIndex?trip.points.slice(trip.viaIndex,trip.viaIndex+2):ride?.v?.slice(1,3);
+    if(waypoint){
+      const x=X(waypoint[0]),y=Y(waypoint[1]);
+      used.push([x-19,y-19,x+19,y+19]);
+    }
     if(selected){
       const x=X(selected[1]),y=Y(selected[2]);
       used.push([x-17,y-17,x+17,y+17]);
@@ -220,7 +228,9 @@ function initialise(data){
         }
         next-=length;
       }
-      trip.ends.forEach(drawPin);
+      drawPin(trip.ends[0],false);
+      if(!trip.loop)drawPin(trip.ends[1],true);
+      if(trip.viaIndex)drawPin(trip.points.slice(trip.viaIndex,trip.viaIndex+2),false,true);
     }else if(chosen){
       const seen=[];
       for(const s of chosen.starts){
@@ -234,7 +244,8 @@ function initialise(data){
     }
     if(ride&&!trip){
       drawPin(ride.a.slice(1,3),false);
-      if(selected&&selected!==ride.a)drawPin(selected.slice(1,3),true);
+      if(ride.v)drawPin(ride.v.slice(1,3),false,true);
+      if(selected&&selected!==ride.a&&selected!==ride.v)drawPin(selected.slice(1,3),true);
     }else if(selected){
       const [,x,z,bearing]=selected;
       c.save();c.translate(X(x),Y(z));c.rotate(bearing*Math.PI/180);
@@ -289,7 +300,7 @@ function initialise(data){
     document.querySelector('.legend .selected').parentNode.lastChild.nodeValue=t?'Itinéraire conseillé':'Voie choisie';
     for(const entry of journeys.values())entry.button.setAttribute('aria-pressed',String(entry===t));
     $('play').firstChild.nodeValue=t?'Lancer la traversée ':'Rouler ici ';
-    if(t)hint.textContent='A · Départ   →   B · Arrivée. Touche le tracé pour zoomer.';
+    if(t)hint.textContent=t.loop?'A · Départ et retour   →   V · Étape':t.viaIndex?'A · Départ   →   V · Étape   →   B · Arrivée':'A · Départ   →   B · Arrivée. Touche le tracé pour zoomer.';
     else hint.innerHTML=standardHint;
   }
   function showTrip(t){
@@ -306,7 +317,7 @@ function initialise(data){
     $('tripVia').textContent=t.via.length?'Via '+t.via.join(' · '):'';
     $('tripVia').hidden=!t.via.length;
     $('tripTo').textContent=t.to;
-    const offsets=[['A',t.offsetA],['B',t.offsetB]]
+    const offsets=[['A',t.offsetA],['V',t.offsetV],['B',t.loop?0:t.offsetB]]
       .filter(([,m])=>Number.isFinite(m)&&m>=.5)
       .map(([point,m])=>point+' ≈ '+distanceLabel(m));
     $('offsets').hidden=!offsets.length;
@@ -318,7 +329,8 @@ function initialise(data){
     if(t.button)list.scrollLeft=t.button.offsetLeft-list.offsetLeft-(list.clientWidth-t.button.offsetWidth)/2;
     fit(t.box);
     if(ride){
-      $('confirmB').textContent='Changer l’arrivée';
+      $('viaActions').hidden=true;
+      $('confirmB').textContent='Modifier';
       $('confirmB').disabled=false;
       $('cancelRide').textContent='Retour au plan';
       $('routeStatus').textContent=distanceLabel(t.metres)+' · Cet itinéraire suit les sens uniques du jeu. Ne l’utilise pas pour circuler en ville.';
@@ -351,8 +363,14 @@ function initialise(data){
     }
     $('journeys').hidden=!journeys.size;
   }
-  function beginRide(r,a,bKey){
+  function beginRide(r,a,bKey,vKey){
     ride={a,r,original:a,search:search.value,district:district.value,photos:photosOnly.checked,cx,cz,zoom};
+    if(vKey){
+      const [via,j]=byStart.get(vKey);
+      ride.v=via.allStarts[j];ride.vName=via.name;
+    }
+    $('nearPlace').open=false;
+    $('placeQuery').value='';$('placeResults').replaceChildren();
     document.body.classList.add('planning');
     $('builder').hidden=false;
     $('details').setAttribute('aria-label','Point d’arrivée');
@@ -362,7 +380,11 @@ function initialise(data){
     search.value=district.value='';photosOnly.checked=false;
     options();
     selectRoad(...byStart.get(bKey||a[0]));
-    fit(city);
+    if(ride.v){
+      const box=bounds();
+      for(const pin of [a,ride.v,chosen.starts[at]])grow(box,pin[1],pin[2]);
+      fit(box);
+    }else fit(city);
   }
   function endRide(){
     ++request;
@@ -378,15 +400,81 @@ function initialise(data){
     // Discard any late route result if the player changes B or cancels.
     ++request;
     $('alternatives').replaceChildren();
-    const b=chosen?.starts[at],valid=b&&b!==ride.a;
+    const b=chosen?.starts[at],v=ride.v,valid=b&&b!==v&&(b!==ride.a||v);
+    $('viaActions').hidden=false;
+    $('waypoints').classList.toggle('hasVia',!!v);
+    $('viaDot').hidden=$('rideVia').hidden=!v;
+    $('rideVia').textContent=v?ride.vName:'';
+    $('markVia').disabled=!v&&!valid;
+    $('markVia').textContent=v?'Retirer l’étape':'En faire une étape';
+    $('loop').disabled=!v&&!valid;
+    $('nearPlace').hidden=!!v;
     $('rideFrom').textContent=ride.r.name;
-    $('rideTo').textContent=valid?chosen.name:'Choisis une arrivée';
+    $('rideTo').textContent=valid?b===ride.a?'Retour au départ':chosen.name:'Choisis une arrivée';
     $('confirmB').textContent='Tracer l’itinéraire';
     $('confirmB').disabled=!valid;
     $('cancelRide').textContent='Annuler';
     $('routeStatus').textContent=valid?'Vérifie le point B sur le plan avant de tracer ton trajet.':'Touche une voie sur le plan ou recherche une rue pour choisir B.';
-    hint.textContent='A · Départ   →   B · Arrivée. Les flèches sous le nom de la voie permettent d’ajuster B.';
+    if(v)$('routeStatus').textContent=valid?'Le parcours passera par l’étape sans arrêt automatique.':'Choisis B sur le plan ou reviens au départ avec « Retour à A ».';
+    hint.textContent=v?'A · Départ   →   V · Étape   →   B · Arrivée':'A · Départ   →   B · Arrivée. Les flèches sous le nom de la voie permettent d’ajuster B.';
   }
+  function setVia(r,point,label,place){
+    ride.v=point;ride.vName=label||r.name;ride.place=place;
+    $('nearPlace').open=false;
+    updateRide();repaint();
+  }
+  $('markVia').onclick=()=>{
+    if(ride.v){setVia(ride.r,null);return}
+    const point=chosen?.starts[at];
+    if(point&&point!==ride.a)setVia(chosen,point);
+  };
+  $('loop').onclick=()=>{
+    if(!ride.v){
+      const p=chosen?.starts[at];
+      if(!p||p===ride.a)return;
+      setVia(chosen,p);
+    }
+    search.value=district.value='';photosOnly.checked=false;
+    options();selectRoad(...byStart.get(ride.a[0]));
+    calculateRide();
+  };
+  let places;
+  $('placeQuery').oninput=async()=>{
+    const input=$('placeQuery'),out=$('placeResults'),raw=input.value;
+    const terms=words(raw).split(' ').filter(Boolean);
+    out.replaceChildren();
+    if(!ride||!terms.length||raw.trim().length<2)return;
+    const context=ride;
+    try{
+      const data=await (places??=fetch('../data/places.json').then(r=>{
+        if(!r.ok)throw Error('Missing places');return r.json();
+      }).then(({list})=>list.map(([name,,x,z])=>({name,x,z,terms:words(name)}))));
+      if(input.value!==raw||ride!==context||ride.v)return;
+      const {nearPlace}=await import('../src/waypoint.js');
+      if(input.value!==raw||ride!==context||ride.v)return;
+      for(const row of data){
+        if(!terms.every(t=>row.terms.includes(t)))continue;
+        const hit=nearPlace(row,roads,ride.a);
+        if(!hit)continue;
+        const button=document.createElement('button');
+        const label=row.name+' · '+hit.road.name+' à '+distanceLabel(hit.metres)+' du lieu à vol d’oiseau';
+        button.textContent=label;
+        button.onclick=()=>{
+          if(ride!==context||ride.v)return;
+          search.value=district.value='';photosOnly.checked=false;options();
+          selectRoad(...byStart.get(hit.point[0]),'stop');
+          setVia(hit.road,hit.point,label,row);
+          $('loop').focus({preventScroll:true});
+        };
+        out.append(button);
+        if(out.childElementCount===4)break;
+      }
+      if(!out.childElementCount)out.textContent='Aucun repère du plan à moins de 100 m pour cette recherche.';
+    }catch{
+      places=null;
+      if(context===ride&&input.value===raw)out.textContent='Recherche indisponible. Choisis une voie sur le plan.';
+    }
+  };
   function offerStop(side,stop,id){
     if(!stop||!byStart.has(stop.id)||stop.id===ride.a[0]||stop.id===chosen.starts[at][0])return;
     const button=document.createElement('button');
@@ -429,19 +517,51 @@ function initialise(data){
   }
   async function calculateRide(){
     const from=ride.a[0],to=chosen?.starts[at]?.[0];
-    if(!to||from===to)return;
+    const via=ride.v?.[0];
+    if(!to||from===to&&!via||to===via)return;
     const id=++request;
-    history.replaceState(null,'','#traversee-'+from+'-'+to);
+    history.replaceState(null,'','#traversee-'+[from,via,to].filter(Boolean).join('-'));
     $('alternatives').replaceChildren();
     $('routeStatus').textContent='Calcul de l’itinéraire…';
     $('confirmB').disabled=true;
     try{
       const {planRide,nearbyStop}=await import('../src/itinerary.js');
       if(request!==id)return;
-      const result=await planRide(from,to);
+      const result=via?await (await import('../src/waypoint.js')).planVia(from,via,to,planRide):await planRide(from,to);
       if(request!==id)return;
       const t=makeTrip(result);
       if(!t){
+        if(via){
+          const reasons={turn:'Demi-tour trop serré à cette étape.',overlap:'Le retour reprend trop de chaussée en sens inverse.',
+            detour:'Détour trop important pour cette étape.',short:'Ces deux repères sont trop proches.',
+            budget:'Cette traversée demanderait trop de décor à charger.',far:'Étape trop loin d’une voie jouable.',
+            road:'Autoroutes et trémies exclues.',missing:'Ces points ne sont pas reliés dans ce sens.'};
+          const reason=reasons[result?.reason]||'Parcours indisponible.';
+          $('routeStatus').textContent=reason+' Recherche d’une étape voisine…';
+          const {alternate}=await import('../src/waypoint.js');
+          if(request!==id)return;
+          const other=await alternate(from,ride.v,to,roads,planRide,()=>request===id);
+          if(request!==id)return;
+          if(!other){
+            $('routeStatus').textContent=reason+' Choisis une autre étape ou une autre arrivée.';
+            return;
+          }
+          const {road,point,d,trip:proposal}=other,place=ride.place;
+          const distance=place?Math.hypot(point[1]-place.x,point[2]-place.z):null;
+          const label=place?place.name+' · '+road.name+' à '+distanceLabel(distance)+' du lieu à vol d’oiseau':road.name;
+          $('routeStatus').textContent=reason+' A et B restent inchangés. Distances à vol d’oiseau.';
+          const button=document.createElement('button');
+          button.dataset.side='V';
+          button.textContent='Déplacer V de '+distanceLabel(d)+' · '+label+' → '+distanceLabel(proposal.metres)+' de balade';
+          button.onclick=()=>{
+            if(request!==id)return;
+            setVia(road,point,label,place);
+            $('cancelRide').focus({preventScroll:true});
+            calculateRide();
+          };
+          $('alternatives').append(button);
+          return;
+        }
         $('routeStatus').textContent='Aucun trajet disponible entre ces points dans le jeu. Change B ou annule pour choisir un autre départ.';
         if(result===null&&nearbyStop){
           const [a,b]=await Promise.all([nearbyStop(from),nearbyStop(to)]).catch(()=>[]);
@@ -456,7 +576,7 @@ function initialise(data){
       // Reconstruct the same labels on a shared link. An ordinary A/B
       // journey along a different portion keeps its own name.
       const r=ride.r;
-      if(r===chosen&&r.route?.[0]===from&&r.route[1]===to&&r.route[2]===t.metres){
+      if(!via&&r===chosen&&r.route?.[0]===from&&r.route[1]===to&&r.route[2]===t.metres){
         const [a,b]=[byStart.get(from)[1],byStart.get(to)[1]];
         const origin=r.allStarts[a],end=r.allStarts[b];
         const heading=Math.atan2(end[1]-origin[1],origin[2]-end[2])*180/Math.PI;
@@ -618,6 +738,13 @@ function initialise(data){
     if(t){showTrip(t);return}
     search.value=district.value='';photosOnly.checked=false;
     options();
+    const triple=/^traversee-([a-z0-9]{1,3})-([a-z0-9]{1,3})-([a-z0-9]{1,3})$/.exec(hash);
+    if(triple&&triple.slice(1).every(id=>byStart.has(id))&&triple[1]!==triple[2]&&triple[2]!==triple[3]){
+      const [r,i]=byStart.get(triple[1]);
+      beginRide(r,r.allStarts[i],triple[3],triple[2]);
+      calculateRide();
+      return;
+    }
     const pair=/^traversee-([a-z0-9]+)-([a-z0-9]+)$/.exec(hash);
     if(pair&&byStart.has(pair[1])&&byStart.has(pair[2])&&pair[1]!==pair[2]){
       const [r,i]=byStart.get(pair[1]);
