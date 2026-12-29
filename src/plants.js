@@ -19,6 +19,19 @@ class Cards {
       this.index.push(n+4,n,n+1,n+4,n+1,n+2,n+4,n+2,n+3,n+4,n+3,n);
     }else this.index.push(n,n+1,n+2,n,n+2,n+3);
   }
+  // The atlas is opaque at the centre of this spray, even on the
+  // smallest texture. Fixed UVs and zero sway keep the bark solid.
+  stem(h,r) {
+    const p=(a,y,k)=>{
+      const x=Math.cos(a),z=Math.sin(a),w=r*(y>0?.86:1.24);
+      return [V(x*w,y,z*w),V(x,0,z),.125,.27,0,k];
+    };
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2,b=a+Math.PI/2,j=this.c.length;
+      this.quad(p(a,-.05,.48),p(a,h,.79),p(b,h,.79),p(b,-.05,.48));
+      for(let k=j;k<this.c.length;k+=3){this.c[k]*=2.1;this.c[k+1]*=.87;this.c[k+2]*=4.5}
+    }
+  }
   build() { const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', this.p, 3); a('normal', this.n, 3); a('uv', this.u, 2); a('aMove', this.m, 1); a('color', this.c, 3); g.setIndex(this.index); return g; }
 }
 const SWAY = 'float mv=mod(aMove,5.);if(mv>0.){float q=uT*1.15+instanceMatrix[3].x*.2+instanceMatrix[3].z*.13;transformed.x+=(sin(q)*.05+sin(q*3.1+position.y*2.+position.z)*.018)*mv;transformed.z+=(cos(q*.8)*.04+cos(q*2.7+position.x*2.)*.018)*mv;transformed.y+=sin(q*2.3+position.x*3.)*.014*mv;}';
@@ -39,8 +52,9 @@ export function barkMat(name, sx, sy) { const o = { map: picture(name + '_c.webp
 // Washingtonia leaves open into a fan at the end of a narrow petiole.
 // The older, folded fans hang against the trunk. Reuse the rib and a
 // patch of parallel leaflets in the same atlas as the date palms.
-function fanCrown(count,seg,H,wide,long,distant) {
+function fanCrown(count,seg,H,wide,long,distant,stem) {
   const g=new Cards(),r=seeded(71);
+  if(stem)g.stem(H+.13,.215);
   const panels=distant?1:2*seg-1;
   for(let i=0;i<count;i++){
     const t=(i+.5)/count,a=i*2.39996+r()*.32,old=Math.max(0,(t-.67)/.33);
@@ -82,9 +96,10 @@ function fanCrown(count,seg,H,wide,long,distant) {
 }
 
 /** Crown at height H. */
-export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
-  if(H===13)return fanCrown(count,seg,H,wide,long,distant);
+export function fronds(count, seg, H, wide = 1, long = 1, distant = false, stem = false) {
+  if(H===13)return fanCrown(count,seg,H,wide,long,distant,stem);
   const g = new Cards(), r = seeded(9);
+  if(stem)g.stem(H+.21,.33);
   for (let i = 0; i < count; i++) {
     // Date-palm leaves spring out from the crown before bending down.
     const t=i/count, yaw=i*2.39996+r()*.34;
@@ -124,7 +139,7 @@ export function fronds(count, seg, H, wide = 1, long = 1, distant = false) {
 export function palmTrunk(H, n, slim = 1, distant = false) {
   const rings=[[.45,-.04],[.34,.44],[.30,1.6],[.26,H*.55],[.265,H-1.1],
     [.33,H-.6],[.44,H-.15],[.34,H+.15],[.05,H+.4]];
-  const pts=(distant?[rings[0],rings[2],rings[4],rings[6]]:rings)
+  const pts=(distant?[rings[0],rings[2],rings[4],rings[7]]:rings)
     .map(([r,y])=>new THREE.Vector2(r*slim,y));
   const g=new THREE.LatheGeometry(pts,n), {uv,position:p}=g.attributes;
   const colors=[];
@@ -151,13 +166,14 @@ const LOBES = [
   // clipped flat like a parasol, as along the avenues of Anfa
   [[0, 4.75, 0, .95], [1.55, 4.55, .3, .92], [-1.5, 4.6, -.4, .95], [.35, 4.5, -1.6, .90], [-.4, 4.55, 1.6, .92], [2.35, 4.3, -.95, .70], [-2.3, 4.35, .95, .72], [1.1, 4.3, 2.15, .70], [-1.1, 4.3, -2.2, .72], [2.1, 4.35, 1.45, .62], [-2.1, 4.35, -1.5, .60]]];
 /** A street ficus: sprays of leaves around the ends of its limbs, open where the lobes part. */
-export function ficus(count, size, shape = 0) {
+export function ficus(count, size, shape = 0, stem = false) {
   const g = new Cards(), r = seeded(17 + (shape.L ? shape.L.length : shape)), L = shape.L || LOBES[shape], C = V(0, shape.y || 4.35, 0), sum = L.reduce((a, l) => a + l[3] ** 2, 0);
   for (const [lx, ly, lz, R] of L) { const n = Math.max(2, Math.round(count * R * R / sum)), O = V(lx, ly, lz); for (let i = 0; i < n; i++) {
     const y = 1 - (i + .5) / n * 1.8, a = i * 2.39996 + lx * 5, s = Math.sqrt(Math.max(0, 1 - y * y)), o = V(Math.cos(a) * s, y, Math.sin(a) * s), deep = i % 5 === 4 ? .45 : .78 + r() * .34, pos = o.clone().multiply(V(1.05, .82, 1.05)).multiplyScalar(R * deep).add(O), f = pos.clone().sub(C).normalize();
     const n3 = o.clone().addScaledVector(f, .6).add(V((r() - .5) * 1.1, (r() - .5) * .9 + .35, (r() - .5) * 1.1)).normalize(), x = V(r() - .5, r() - .5, r() - .5).cross(n3).normalize(), z = n3.clone().cross(x), S = size * (.75 + r() * .5), out = pos.clone().sub(C).multiply(V(.55, .75, .55)).length(), shade = (.52 + .54 * Math.min(1, out) ** 1.5) * (.82 + .22 * o.y) * (.88 + r() * .24), N = o.clone().multiplyScalar(.7).add(f).lerp(n3, .35).normalize(), qu = Math.floor(r() * 2) * .25 + .125, qv = Math.floor(r() * 2) * .5 + .25;
     const c = (p, q) => [pos.clone().addScaledVector(x, p * S).addScaledVector(z, q * S).addScaledVector(n3, -(p * p + q * q) * S * .24), N, qu + p * .122, qv + q * .244, 1, shade]; g.quad(c(-1,-1),c(1,-1),c(1,1),c(-1,1),count>100?c(0,0):null);
   } }
+  if(stem)g.stem(4.5,.23);
   if (shape.stem) { const [h, a, b] = shape.stem, N = 5; for (let i = 0; i < N; i++) { const p = i / N * 6.283, q = (i + 1) / N * 6.283, P = (t, R, y) => [V(Math.cos(t) * R, y, Math.sin(t) * R), V(Math.cos(t), 0, Math.sin(t)), .125, .27, 0, .62]; g.quad(P(p, a, 0), P(p, b, h), P(q, b, h), P(q, a, 0)); } }
   return g.build();
 }
