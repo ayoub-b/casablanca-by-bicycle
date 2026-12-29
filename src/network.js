@@ -16,7 +16,14 @@ export function corridor(catalog,slug) {
   // street, but avoid distant namesakes and unrelated unnamed stretches.
   const path=[[x,z,1050]];
   if(!fr.startsWith('Voies ')){
-    const remaining=catalog.starts.filter(s=>s!==start && s[0]===street && (s[1]-x)**2+(s[2]-z)**2<4000**2);
+    // Route endpoints are selectable starts, not additional scenery anchors.
+    // Keep loading the same free-ride corridor after adding more itineraries.
+    const limit=catalog.corridorCount??catalog.starts.length;
+    const remaining=[];
+    for(let i=0;i<limit;i++){
+      const s=catalog.starts[i];
+      if(s!==start&&s[0]===street&&(s[1]-x)**2+(s[2]-z)**2<4000**2)remaining.push(s);
+    }
     for(let i=0;i<path.length && path.length<34;i++){
       const [u,v]=path[i];
       for(let j=remaining.length-1;j>=0;j--){

@@ -103,7 +103,7 @@ for(const r of plan.roads){
   stats.close+=match.exact;
   for(const id of r.districts)districts.add(id);
 }
-assert.ok(stats.rides>=374&&stats.metres>=502875);
+assert.ok(stats.rides>=416&&stats.metres>=571958);
 assert.equal(districts.size,plan.districts.length);
 if(rebuild)fs.writeFileSync(file,JSON.stringify(plan)+'\n');
 console.log(stats);

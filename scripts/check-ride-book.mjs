@@ -8,7 +8,7 @@ import {corridor} from '../src/network.js';
 
 // Alignment and speed determine eligibility. Free views do not grant a viewpoint.
 const json=name=>JSON.parse(readFileSync(new URL('../facades/'+name+'.json',import.meta.url)));
-const points=locations(json('reseau'));assert.equal(points.length,989);
+const points=locations(json('reseau'));assert.equal(points.length,1046);
 let photoPoints=0,routeMatches=0;
 for(const p of points){
   const q=hint(points,new Set(),{...p,v:1});

@@ -36,7 +36,7 @@ for(const [i,node] of graph.stops.entries()){
   }
 }
 assert.equal(connected+isolated,catalog.starts.length);
-assert.ok(connected>=2675);
+assert.ok(connected>=3216);
 const samples=['1n7-1o9','1o9-1n7','wl-1fe','1b4-wb','1fs-1i9','1ph-12d','w5-4c','1n3-ja','1ox-bk','qk-1b9','17u-xp','1fe-yn','1mv-1n7','1n7-1mv','w1-wl','wl-w1'];
 for(const id of samples){
   const study=await crossing('traversee-'+id,read,plan);

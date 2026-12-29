@@ -44,7 +44,7 @@ for(const [i,[street,x,z,bearing]] of starts.entries()){
     assert.ok(edge.path.project(u,v).d<=edge.w*.5-.75,slug+' road edge');
   }
 }
-assert.equal(starts.length,2772);
+assert.equal(starts.length,3313);
 assert.ok(shifted>2600&&twoShifted>740);
 console.log({starts:starts.length,centred,shifted,twoWay,twoShifted,
   meanShiftMetres:Number((sum/shifted).toFixed(2)),example});
