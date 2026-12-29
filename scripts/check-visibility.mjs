@@ -42,6 +42,14 @@ console.log('900 views and shadow passes,',checks,'visible objects retained');
 
 // A colour-pass reduction must not change shadow rows, trigger uploads or
 // persist across two camera directions when the simulation has not stepped.
+// Rigid batches move off-axis instances to the tail of each draw range.
+// Compare every submitted transform bit for bit, retaining duplicate rows.
+// Slots beyond the requested count are recycled from previous frames.
+function submitted(mesh){
+  const a=mesh.instanceMatrix.array;
+  const bits=new Uint32Array(a.buffer,a.byteOffset,mesh.count*16);
+  return Array.from({length:mesh.count},(_,i)=>bits.subarray(16*i,16*i+16).join(',')).sort();
+}
 let omitted=0,draws=0;
 const rigidGeo=new T.BoxGeometry(1,2.1,1.3).translate(.9,1.2,-.4);
 const staticItems=items.map((p,i)=>({...p,y:i%8*3,s:1+i%4,sy:.65,sz:i%2?-1:2,yaw:i*.33}));
@@ -58,7 +66,8 @@ for(const max of [22,180]){
     for(const s of [reference,row])s.update(x,z,true,yaw,.84);
     const count=m.count,version=m.instanceMatrix.version;
     assert.equal(count,reference.mesh.count);
-    assert.deepEqual(m.instanceMatrix.array,reference.mesh.instanceMatrix.array);
+    assert.deepEqual(submitted(m),submitted(reference.mesh),'colour pass instances');
+    const original=m.instanceMatrix.array.slice();
     for(const turn of [0,.5,2.9]){
       camera.position.set(x,1.7,z);
       camera.rotation.set(.26,yaw+turn,0,'YXZ');
@@ -76,6 +85,7 @@ for(const max of [22,180]){
       assert.equal(m.count,count);
       m.onBeforeShadow();reference.mesh.onBeforeShadow();
       assert.equal(m.count,reference.mesh.count);
+      assert.deepEqual(submitted(m),submitted(reference.mesh),'shadow pass instances');
       m.onAfterShadow();reference.mesh.onAfterShadow();
       assert.equal(m.count,count);
       assert.equal(m.instanceMatrix.version,version);
@@ -83,6 +93,7 @@ for(const max of [22,180]){
     m.onBeforeRender(null,scene,new T.OrthographicCamera());
     assert.equal(m.count,count);
     m.onAfterRender();
+    assert.deepEqual(m.instanceMatrix.array,original,'camera passes changed a transform');
   }
 }
 assert(omitted>0);
