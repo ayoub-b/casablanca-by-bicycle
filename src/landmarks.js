@@ -192,7 +192,7 @@ export function buildLandmarks(scene, city, time, night) {
   }
   // These façade meshes are already merged in world space. Keep them out
   // of the render and shadow passes once completely obscured by the fog.
-  const facades=[];
+  const facades=[],landmarkBatches=[];
   const kit={root,city,time,tex,painted:weather(paint(),true),site,night,mesh(...args){
     const object=mesh(...args);
     object.geometry.computeBoundingSphere();
@@ -201,6 +201,14 @@ export function buildLandmarks(scene, city, time, night) {
     return object;
   }};
   root.userData.focus=(x,z,far)=>{
+    // The historic centre can be several kilometres behind the fog on
+    // perimeter rides. Include the whole group radius, plus room for
+    // the camera offset and the far corners of a wide field of view.
+    const reach=far*2.7+140;
+    for(const group of landmarkBatches){
+      const {center,radius}=group.boundingSphere;
+      group.visible=(x-center.x)**2+(z-center.z)**2<(reach+radius)**2;
+    }
     for(const object of facades){
       const {center,radius}=object.geometry.boundingSphere;
       const dx=center.x-x,dz=center.z-z,d2=dx*dx+dz*dz;
@@ -221,6 +229,11 @@ export function buildLandmarks(scene, city, time, night) {
   root.traverse(o=>{if(o.material?.userData?.glazing)windows.add(o.material)});
   root.userData.glazing=[...windows];
   gather(root, 420);
+  for(const group of root.children){
+    if(group.isBatchedMesh && group.visible && group.boundingSphere && group.material.fog){
+      landmarkBatches.push(group);
+    }
+  }
   root.traverse(o => o.layers.enable(1)); root.userData.update = () => { const n = night.value; anfa?.(); updateSigns(n); updateGlobe(n); for(const light of districts)light?.(n); civic.userData.theatre.emissiveIntensity = n * .9; mats.clock.emissiveIntensity = n * .9; mats.lat.emissiveIntensity = n * .8; root.userData.hall.emissiveIntensity = n * .35; root.userData.portsign.emissiveIntensity = .1 + n; mats.stained.emissiveIntensity = n * 1.3; root.userData.stall.emissiveIntensity = .22+n*.51; root.userData.laser.material.opacity = n * .28; };
   return root.userData;
 }

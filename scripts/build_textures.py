@@ -204,7 +204,30 @@ def leaves():
     Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8), 'RGBA').save(OUT + 'leaves.webp', quality=82, method=5, exact=True); print('leaves')
 def bark():  # 1.6 m round, 1.6 m up: left as cut palm boots is another picture
     n = 512; a, b = noise(n, 1.4, 1, ax=3.2), noise(n, .9, 2, ax=2.2); h = np.abs(a) * 5 + b * .8; save('bark', rgb('#8b8172') * (.72 + .12 * np.clip(np.abs(a), 0, 2) + .05 * b)[..., None], .88 + 0 * a, h, .8)
-def palmbark():  # diamond scars left by the cut leaves
-    n = 512; y, x = np.mgrid[0:n, 0:n] / n; N = 6; u, v = x * N, y * N; d = np.abs(((u + v) % 1) - .5) , np.abs(((u - v) % 1) - .5); e = np.clip((.5 - np.maximum(*d)) / .12, 0, 1); id = (np.floor(u + v).astype(int) % N) * N + np.floor(u - v).astype(int) % N; r = np.random.default_rng(3); t = r.normal(0, 1, N * N)[id]; lip = ((v - u) % 1 + (v + u) % 1) / 2; f = noise(n, .9, 4, ax=2.2); save('palmbark', rgb('#80694c') * ((.45 + .62 * e) * (1 + .12 * t + .09 * f))[..., None], .9 + 0 * f, e * 9 + lip * 6 + f * .9, .7)
+def palmbark():
+    """Staggered cut leaf bases. Each stump has a weathered upper lip,
+    a dry cut and long fibres running down into the next row."""
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    fibres = noise(n, .95, 4, ax=1, ay=3.7)
+    grain = noise(n, .5, 33)
+    rough = noise(n, 1.65, 12)
+    # Both coordinates close exactly at the seams. Stumps follow two
+    # unequal helices instead of a regular lattice of incised diamonds.
+    u = 7*x + 10*y + .11*rough + .043*noise(n, 1.25, 16)
+    v = 6*x - 12*y + .10*rough + .041*noise(n, 1.4, 17)
+    a, b = u % 1, v % 1
+    rng = np.random.default_rng(42)
+    # Index invariant under shifts (7,6) and (10,-12).
+    ids = ((-6*np.floor(u) + 7*np.floor(v)) % 144).astype(int)
+    tone, wear, chip = rng.uniform(-1, 1, (3, 144))[:, ids]
+    depth = np.minimum(a*(1-a), b*(1-b))
+    rim = np.clip(depth*10 + .14*fibres + .17*wear, 0, 1)
+    cut = np.clip((a-b-.09)*6 + .22*fibres + .31*chip, 0, 1)*rim
+    split = np.maximum(0, -fibres-.8)*(.65+.32*chip)
+    tooth = np.clip(.62+.16*tone+.24*rim+.07*grain+.07*fibres-.09*split, .23, 1.5)
+    col = tooth[...,None]*(rgb('#826b55') + cut[...,None]*rgb('#302c24'))
+    h = rim*(5.1 + 1.9*tone + (a-b)*1.8) - cut*1.6 + .83*fibres + .42*grain - .87*split
+    save('palmbark', col, .9+0*x, h, .67, q=77)
 if __name__ == '__main__':
     for k in sys.argv[2:] or ['ashlar', 'zellige', 'bejmat', 'rooftile', 'carved', 'bronze', 'esplanade', 'asphalt', 'slabs', 'setts', 'plaster', 'grass', 'sand', 'cement', 'shops', 'leaves', 'bark', 'palmbark']: globals()[k]()

@@ -31,7 +31,7 @@ const avenues = {
 // Horizontal and vertical scales are deliberately independent. Young
 // street trees have a narrow crown, but still let a pedestrian walk under.
 const sizes = { F:[1.07,1.08], C:[.84,.96], N:[.55,.86],
-  P:[.96,1.09], W:[.92,1.07], S:[.73,.54] };
+  P:[.96,1.09], W:[1.01,1.04], S:[.83,.51] };
 
 // Reserve the complete turning envelope even at a junction mapped as two
 // short overlapping segments. A parallel carriageway needs less clearance.
@@ -84,7 +84,12 @@ export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,color
     if(city.axisAt(q.x,q.z,20))block(q.x,q.z,row===lamps ? .72 : 2);
   }
   return e=>{
-    const id=e.axis?.id, plan=e.axis?.planting||avenues[id];
+    const id=e.axis?.id;
+    // Carte.ma 3001698. These shopfronts are clear. A single row of
+    // mixed-age Washingtonias follows the divider between carriageways.
+    const belt=id==='survey-P' && city.names[e.name]?.[0]==='Boulevard de la Grande Ceinture'
+      && e.pts[0]>=5400 && e.pts[0]<=6100 && e.pts[1]>1260 && e.pts[1]<1460;
+    const plan=belt?['-',1,'W',11]:e.axis?.planting||avenues[id];
     if(!plan || e.kind>3 || e.side<1.4 || e.len<18 || !city.main[e.a])return;
     const random=seeded(e.id*19937+e.name);
     const at=(p,offset)=>[p.x-p.dz*offset,p.z+p.dx*offset];
@@ -98,7 +103,7 @@ export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,color
         if(i && i%5===0)kind=pattern[Math.floor(random()*pattern.length)];
         // The mature shade trees opposite the FAR hotels end before the
         // open junction. The block at the tram arcade is almost bare.
-        let species=kind;
+        let species=belt&&i%3===1?'S':kind;
         if(id==='far'&&!median&&p.x>595&&p.x<815)species='F';
         if(id==='anfa'&&p.x>-980)species=k===1?'S':'N';
         if(species==='-'||random()<skip)continue;
@@ -142,4 +147,35 @@ export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,color
       }
     }
   };
+}
+
+// Carte.ma 3003703–07. The two rows on Mohamed Bouziane have younger
+// fan palms, interspersed with broadleaf shade trees on the divider.
+// Preserve tree positions, colliders and the original random stream.
+export function palmRows(trees,palms,talls){
+  for(const row of [talls,palms,trees]){
+    for(let i=row.length-1;i>=0;i--){
+      const t=row[i],x=t.x-6892.9,z=t.z-2832.6;
+      if(x< -135||x>76||z< -54||z>81)continue;
+      const along=-.88295*x+.46947*z,side=-.46947*x-.88295*z;
+      if(along< -64||along>146)continue;
+      const outside=Math.abs(side-13.4)<.9;
+      if(!outside && (Math.abs(side+7.7)>1.3 || row===trees))continue;
+      if(row!==talls){row.splice(i,1);talls.push(t)}
+      const variation=Math.abs(Math.sin(t.yaw*41));
+      t.s=t.sz=.81+.18*variation;
+      t.sy=(outside?.35:.31)+.071*variation;
+    }
+  }
+}
+
+// A younger palm has a shorter stem, not a flattened crown. Anchor the
+// petioles at the tip of the stem in each of the three detail bands.
+export function fanHeads(stems){
+  if(!stems.some(t=>t.sy<.72))return stems;
+  return stems.map(t=>{
+    if(!(t.sy<.72))return t;
+    const sy=Math.max(.72,(t.s||1)*.86);
+    return {...t,sy,y:(t.y||0)+13*(t.sy-sy)};
+  });
 }

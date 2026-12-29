@@ -1,3 +1,4 @@
+import {parkedCars} from './parking.js';
 import { forecourt } from './marjane.js';
 import * as offsets from './street-seeds.js';
 import { PHONE } from './device.js';
@@ -11,7 +12,7 @@ import { Kerbs } from './kerbs.js';
 import { leafMat, barkMat, fronds, palmTrunk, ficus, ficusTrunk, hedge, trunkContact } from './plants.js';
 import { buildTramway } from './tramway.js';
 import { Clutter } from './clutter.js';
-import { avenueRows, clearCorner } from './avenue-trees.js';
+import { avenueRows, clearCorner, palmRows, fanHeads } from './avenue-trees.js';
 import { buildStreet, streetReservations } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
 import { buildGardens } from './gardens.js';
@@ -35,6 +36,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const clear = (x, z, d) => city.clearance(x, z, d) >= d, park = city.ground.green.map(p => p[0]);
   const treeAt = (x, z, p, big = 0) => { const s = p === 2 ? .8 + r() * .45 : p ? .85 + r() * .55 : .75 + r() * .55 + big * (.3 + r() * .5); (p === 2 ? talls : p ? palms : trees).push({ x, z, yaw: r() * 6.28, s, sy: s * (.9 + r() * .3), sz: s, color: GREENS[Math.floor(r() * 5)] }); };
   for (const [i,[x, z]] of city.trees.entries()) {r=i>=start.trees?south:centre; if (marks.every(m => Math.hypot(m[0] - x, m[1] - z) > m[2])) treeAt(x, z, r() < .62 ? r() < .45 ? 2 : 1 : 0);}
+  const bays=parkedCars(city,CARS);
   const gates=new Grid(12);
   for(const w of city.walls) if(w.gate && w.pts[1]>4450) {
     const p=w.pts;
@@ -72,7 +74,10 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       const flags=e.axis ? ['hassan-ii','far','moulay-youssef'].includes(e.axis.id)&&i%3===0 : e.name%3<2;
       lamps.push({x,z,yaw:Math.atan2(k*p.dz,k*p.dx),sy,wide:wide&&flags});
     }
-    if ((e.kind === 2 || e.kind === 3) && e.w >= 6.6 && !e.rail) for (let s = 12; s < e.len - 12; s += 6) { if (r() > (e.mood === VILLA ? .15 : e.mood === HOMES || e.mood === SHOPS ? .5 : .36)) continue; const p = e.path.at(s), k = r() < .6 ? 1 : -1, o = (e.w / 2 - .95) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (near(x, z, e) || city.railed(x, z, 3)) continue; const o2 = city.nearestStreet(x, z, q => q !== e && q.kind <= 5, 30); if (o2 && o2.d < Math.max(2.6, o2.edge.w / 2 + 1.4) || e.path.project(x, z).d < e.w / 2 - 1.1) continue; const taxi = r() < (e.mood === VILLA ? 0 : .1), fy = k > 0 ? 1 : -1; cars.push({ x, z, yaw: Math.atan2(p.dx * fy, -p.dz * fy), s: .94 + r() * .1, ...pick(r, taxi) }); city.addSolid(x - p.dx * 1.3, z - p.dz * 1.3, x + p.dx * 1.3, z + p.dz * 1.3, .8); }
+    if ((e.kind === 2 || e.kind === 3) && e.w >= 6.6 && !e.rail) for (let s = 12; s < e.len - 12; s += 6) { if (r() > (e.mood === VILLA ? .15 : e.mood === HOMES || e.mood === SHOPS ? .5 : .36)) continue; const p = e.path.at(s), k = r() < .6 ? 1 : -1, o = (e.w / 2 - .95) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (near(x, z, e) || city.railed(x, z, 3)) continue; const o2 = city.nearestStreet(x, z, q => q !== e && q.kind <= 5, 30); if (o2 && o2.d < Math.max(2.6, o2.edge.w / 2 + 1.4) || e.path.project(x, z).d < e.w / 2 - 1.1) continue; const taxi = r() < (e.mood === VILLA ? 0 : .1), fy = k > 0 ? 1 : -1; const candidate={ x, z, yaw: Math.atan2(p.dx * fy, -p.dz * fy), s: .94 + r() * .1, ...pick(r, taxi) };
+      // Consume the same random draws before replacing roadside parking.
+      if(e.bays)continue;
+      cars.push(candidate); city.addSolid(x - p.dx * 1.3, z - p.dz * 1.3, x + p.dx * 1.3, z + p.dz * 1.3, .8); }
   }
   const mopeds = []; for (const e of city.edges) { // in rows between the trees and the shop fronts
     // On the narrow market frontage by Chouhada the moped handlebar
@@ -102,6 +107,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     yaw:1.6+s, s:.83, sy:.92+.04*s, sz:.83, color:GREENS[1] });
   for (const t of [...trees, ...flat, ...palms, ...talls]) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
   city.garden.slice(0, 3).forEach((l, k) => { for (let i = 0; i < l.length; i += 2) { const x = l[i], z = l[i + 1], q = Math.abs(Math.sin(x * 12.9 + z * 78.2)) % 1; [trees, palms, talls][k].push({ x, z, yaw: q * 40, s: .72 + q * .4, sy: .72 + q * .45, sz: .72 + q * .4, color: GREENS[Math.floor(q * 97) % 5] }); } }); // the tall trees of the gardens, behind their walls
+  if(city.atlas?.network)palmRows(trees,palms,talls);
   const lamp = new Shape().cyl(.045, .08, 6.2, 12, { at: [0, 3.9, 0], color: '#6fa9c9' }).cyl(.11, .15, .75, 12, { at: [0, .5, 0], color: '#6fa9c9' }).cyl(.17, .20, .14, 12, { at: [0, .07, 0], color: '#6fa9c9' }).cyl(.14, .14, .05, 12, { at: [0, .9, 0], color: '#6fa9c9' }).cyl(.08, .08, .05, 12, { at: [0, 6.8, 0], color: '#6fa9c9' }).box(.12, .3, .01, { at: [0, .5, -.145], color: '#1c2624' }).tube([[0, 6.8, 0], [0, 7.3, -.35], [0, 7.4, -1.5]], .035, { color: '#6fa9c9' }).box(.26, .07, .72, { at: [0, 7.42, -1.72], color: '#86929a' }).build(), head = new Shape().box(.2, .04, .5, { at: [0, 7.37, -1.75] }).build();
   const headM = new THREE.MeshStandardMaterial({ color: '#dcd8cc', emissive: '#ffbf73', emissiveIntensity: 0 });
   const pool = new THREE.CircleGeometry(9, 28).rotateX(-Math.PI / 2).translate(0, .05, -1.7), poolM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: night }, vertexShader: 'varying vec2 v;void main(){v=vec2(position.x,position.z+1.7)/9.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float uNight;void main(){float d=max(0.,1.-length(v));gl_FragColor=vec4(vec3(1.,.62,.27)*d*d*.42*uNight,1.);}' });
@@ -127,9 +133,10 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const covered = cars.filter((_, i) => i % 19 === 7); for (const c of covered) cars.splice(cars.indexOf(c), 1);
   forecourt(scene,city,cars,pick,seeded(535));
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
+  const crowns=fanHeads(talls);
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     S(palms, fronds(52, 7, 8), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(palms, fronds(34, 4, 8, 1.15), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(palms, fronds(PHONE?13:17, PHONE?2:3, 8, 1.7, 1, PHONE), leaf, { min: 240, max: 1500, cap: 3500 }), S(palms, palmTrunk(8, 14), scars, { max: 150, cap: 600, shadow: true }), S(palms, palmTrunk(8, 5, 1, PHONE), scars, { min: 150, max: 1100, cap: 3000 }),
-    S(talls, fronds(44, 5, 13, 1, .62), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(talls, fronds(30, 3, 13, 1.2, .62), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(talls, fronds(PHONE?11:14, 2, 13, 1.8, .62, PHONE), leaf, { min: 240, max: 1500, cap: 3000 }), S(talls, palmTrunk(13, 10, .62), bark, { max: 150, cap: 500, shadow: true }), S(talls, palmTrunk(13, 5, .62, PHONE), bark, { min: 150, max: 1100, cap: 2500 }),
+    S(crowns, fronds(44, 5, 13, 1, .62), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(crowns, fronds(30, 3, 13, 1.2, .62), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(crowns, fronds(PHONE?11:14, 2, 13, 1.8, .62, PHONE), leaf, { min: 240, max: 1500, cap: 3000 }), S(talls, palmTrunk(13, 10, .62), bark, { max: 150, cap: 500, shadow: true }), S(talls, palmTrunk(13, 5, .62, PHONE), bark, { min: 150, max: 1100, cap: 2500 }),
     S(benches, new Shape().box(1.7, .05, .13, { at: [0, .45, -.16], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, 0], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, .16], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .66, .26], rot: [.2, 0, 0], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .84, .30], rot: [.2, 0, 0], color: '#7a5230' }).box(.06, .45, .42, { at: [-.7, .22, .03], color: '#23282a' }).box(.06, .45, .42, { at: [.7, .22, .03], color: '#23282a' }).build(), plain, { max: 140, cap: 200, shadow: true }),
     ...[0, 1].flatMap(k => { const l = trees.filter((_, i) => i % 2 === k); return [S(l, ficus(330, .62, k), leaf, { max: 45, cap: 90, shadow: true, step: 8 }), S(l, ficus(110, 1.0, k), leaf, { min: 45, max: 170, cap: 450, shadow: true }), S(l, ficus(40, 1.5, k), leaf, { min: 170, max: 1200, cap: 2000 }), S(l, ficusTrunk(9, k), bark, { max: 42, cap: 90, shadow: true, step: 8 }), S(l, ficusTrunk(5, k, 3), bark, { min: 42, max: 140, cap: 300, shadow: true })]; }), S(flat, ficus(380, .56, 2), leaf, { max: 42, cap: 50, shadow: true, step: 8 }), S(flat, ficus(120, .95, 2), leaf, { min: 42, max: 160, cap: 200, shadow: true }), S(flat, ficus(44, 1.45, 2), leaf, { min: 160, max: 1100, cap: 900 }), S(flat, ficusTrunk(8, 2, 5), bark, { max: 34, cap: 40, shadow: true, step: 8 }), S(flat, ficusTrunk(4, 2, 2), bark, { min: 34, max: 260, cap: 300, shadow: true }), S(trees, new THREE.CylinderGeometry(.13, .2, 3, 5).translate(0, 1.5, 0), bark, { min: 120, max: 700, cap: 2000 }),
     S(lamps, lamp, plain, { max: 320, cap: 900, rigid:city.atlas?.network }), S(lamps, head, headM, { max: 700, cap: 2500, rigid:city.atlas?.network }), S(lamps, pool, poolM, { max: 420, cap: 1200 }),
@@ -146,8 +153,21 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;
       return [near,mid,far];
-    }), S(cars.concat(covered), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
+    }), S(cars.concat(covered,bays), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
+  const arrivalCars=[];
   if(city.atlas?.network){
+    // Reserve the heavy close-up cars for traffic and the original city.
+    // Reuse two existing body meshes and their materials per occupied type.
+    for(const [model,g]of models){
+      const row=bays.filter(c=>c.model===model);
+      if(!row.length)continue;
+      const near=S(row,g[1],carMat(g[1],night,false),{max:29,cap:24,shadow:true,step:3,rigid:true});
+      const far=S(row,g[2],carMat(g[2],night,false),{min:29,max:180,cap:100,step:3,rigid:true});
+      near.nextDetail=far;far.follows=true;
+      if(PHONE)carShadow(near.mesh,g[2],near);
+      list.push(near,far);
+      arrivalCars.push(near,far);
+    }
     // Use the existing lighter crowns earlier on low settings. Link their
     // refreshes so a passing tree stays in exactly one detail band.
     for(let i=0;i<list.length-2;i++){
@@ -177,7 +197,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     for (let s = q() * 40; s < e.len - 6; s += 50 + q() * 40) { const p = e.path.at(s), o = (q() - .5) * e.w * .5; if (!track(p.x - p.dz * o, p.z + p.dx * o)) clutter.put('lid', p.x - p.dz * o, p.z + p.dx * o, q() * 6, { y: .035 }); } }
   for (const t of cafes) clutter.cafe(t); for (const c of covered) clutter.put('car', c.x, c.z, c.yaw, { color: ['#ffffff', '#cfd3d8', '#b9a88c'][Math.floor(clutter.r() * 3)] });
   clutter.r=seeded(77+Math.imul(146311,0x6D2B79F5));
-  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
+  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { arrivalCars, guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
 }
 /** A step-through moped, as they lean along every pavement. The panels take the instance colour. */
 /** The moped, modelled by scripts/blender/moped.py: whole, and simpler for further away. */

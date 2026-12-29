@@ -1,5 +1,6 @@
 import {identifyFront} from './front-records.js';
 import {observedHeight} from './observed-blocks.js';
+import {shoppingRows} from './shopping-rows.js';
 // FAR. The long bars and the short frontage lots stand in different rows.
 // Set a common eave for adjoining parts of one street wall. These heights
 // are visual estimates in 3.2 m storeys, not surveyed altitudes. Each run
@@ -80,7 +81,7 @@ export function streetFinish(city,b){
     return {form,paint:b.front[12]};
   }
   if(b.style===2&&city.atlas?.network){
-    const row=streetside.get(Math.round(r[0]*10));
+    const row=streetside.get(frontKey(Math.round(r[0]*10),Math.round(r[1]*10)));
     if(row&&row[0]===Math.round(r[1]*10)&&row[1]===b.seed*256)
       return {form:row[2],paint:row[3],market:true,street:row};
   }
@@ -115,6 +116,7 @@ export function retailFront(city,b,x,z,X,Z,length,street){
 // 3001698 (Grande Ceinture), 001630 (Guédira) and 2000887 (Georges).
 // First vertex and seed identify the lot, final pair points to the road.
 // Keep the retail treatment off party walls and back courts.
+const frontKey=(x,z)=>x*1048576+z;
 const streetside=new Map([
   [57648,[13428,102,8,'#ede3ce',-.156,.988]],
   [57485,[13537,54,8,'#d9c6ae',-.156,.988]],
@@ -126,4 +128,18 @@ const streetside=new Map([
   [-65074,[47340,63,8,'#f5ebdf',-.588,-.809]],
   [-65408,[46884,25,5,'#f2ede8',.809,-.588]],
   [-65252,[46875,128,8,'#eaddce',-.588,-.809]]
-]);
+].map(([x,row])=>[frontKey(x,row[0]),row]));
+// Extend the same guarded street treatment to the photographed shopping
+// stretches. Keep the existing trim buffer and narrow upper shutters.
+const finishes={
+  shops:['78785',['#eddabc','#f1e9da','#daa08d','#f7f0e2']],
+  market:['8887',['#ecd1a3','#e5b391','#efe3c9']],
+  avenue:['457',['#f6efe0','#ede0ca','#d9cdb9']],
+  trade:['877',['#cfbca3','#ebe1cb','#bfa98f']]
+};
+for(const [x,z,seed,nx,nz,,use]of shoppingRows){
+  const [mix,palette]=finishes[use];
+  const key=frontKey(x,z);
+  if(!streetside.has(key))streetside.set(key,[z,seed,+mix[seed%mix.length],
+    palette[(seed*13)%palette.length],nx/100,nz/100]);
+}
