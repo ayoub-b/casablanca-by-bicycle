@@ -35,7 +35,11 @@ function bindViewCopy(panel,copy,field,status,ui) {
   field.onclick=()=>field.select();
   copy.onclick=async()=>{
     reset();
-    const id=request, link=ui.act.viewLink();
+    const id=request, link=ui.act.viewLink(true);
+    if(!link){
+      status.textContent=copy.textContent={fr:'Vue indisponible ici',en:'View unavailable here',ar:'المنظر غير متاح هنا'}[ui.set.lang];
+      timer=setTimeout(reset,2000);return;
+    }
     const current=()=>id===request && panel.isConnected && !panel.hidden;
     try {
       await navigator.clipboard.writeText(link);
@@ -80,20 +84,24 @@ export class UI {
   fail(m, again, go = () => location.reload()) { $('loadHelp').hidden=false; const l = $('loadText'); l.textContent = m + ' '; const b = document.createElement('button'); b.className = 'link'; b.textContent = again; b.onclick = go; l.append(b); b.focus(); }
   title(on) { $('title').hidden = !on; $('langs').hidden = !on; if (on) $('hud')?.remove(); else this.hud(); }
   hud() {
-    if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="coastCue" hidden></div><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);
+    if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="coastCue" hidden></div><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap" aria-label="${this.f.goto}">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);
     this.hudMode();
     this.driveLabels();
     const directions = ['left','up','right','rear','down','center'];
     const glyphs = ['←','↑','→','↶','↓','⊙'];
     const buttons = directions.map((name,i) =>
       `<button data-gaze="${name}" title="${t.orbit[i]}" aria-label="${t.orbit[i]}">${glyphs[i]}</button>`).join('');
-    const compass = el(`<div id="compass"><button class="tool" id="b360" aria-controls="pan" aria-expanded="false" title="${t.look}">360°</button><div id="pan" dir="ltr" hidden>${buttons}<button id="copyView" dir="auto">${this.f.share}</button><input id="viewURL" dir="ltr" aria-label="${this.f.share}" aria-describedby="viewStatus" readonly hidden><span id="viewStatus" dir="auto" role="status" aria-live="polite" aria-atomic="true"></span></div></div>`, $('hud'));
+    const compass = el(`<div id="compass"><button class="tool" id="b360" aria-controls="pan" aria-expanded="false" title="${t.look}">360°</button><div id="pan" dir="ltr" hidden>${buttons}<button id="sight" aria-keyshortcuts="N" hidden><span dir="auto"></span><small></small></button><button id="openBook" aria-keyshortcuts="O" hidden></button><button id="copyView" dir="auto">${this.f.share}</button><input id="viewURL" dir="ltr" aria-label="${this.f.share}" aria-describedby="viewStatus" readonly hidden><span id="viewStatus" dir="auto" role="status" aria-live="polite" aria-atomic="true"></span></div></div>`, $('hud'));
     const toggle = $('b360'), pan = $('pan');
     const resetCopy=bindViewCopy(pan,$('copyView'),$('viewURL'),$('viewStatus'),this);
+    $('sight').onclick=()=>this.act.glance();
+    $('openBook').onclick=()=>this.act.menu('book');
     toggle.onclick = () => {
       resetCopy();
       pan.hidden = !pan.hidden;
       toggle.setAttribute('aria-expanded', String(!pan.hidden));
+      $('hud').classList.toggle('viewing',!pan.hidden);
+      this.act.inspect(!pan.hidden);
     };
     compass.querySelectorAll('[data-gaze]').forEach(button => {
       button.onclick = () => {
@@ -104,7 +112,22 @@ export class UI {
     });
     $('mini').onclick = () => this.act.map(); $('bMap').onclick = () => this.act.find(true); $('bMenu').onclick = () => this.act.menu(); $('stop').onclick = () => { this.act.stop(); $('view').focus(); }; this.lastPrompt = null; if (this.touch) this.grip(); this.lastName = undefined; this.jobKey = null;
   }
-  get clear() { return !this.set.game && this.set.clearView; }
+  sight(label,distance,active) {
+    const button=$('sight'),book=$('openBook');
+    if(!button||!book)return;
+    const t={fr:['Carnet','Regarder','Recentrer'],en:['Journal','Look','Recenter'],ar:['الدفتر','انظر','للأمام']}[this.set.lang];
+    book.hidden=!this.act.canBook();
+    if(book.textContent!==t[0]){book.textContent=t[0];book.title=t[0]+' (O)'}
+    button.hidden=!label;
+    if(!label)return;
+    const small=(active?t[2]:t[1])+' · '+Math.round(distance)+(this.set.lang==='ar'?' م':' m');
+    if(button.firstChild.textContent!==label)button.firstChild.textContent=label;
+    if(button.lastChild.textContent!==small)button.lastChild.textContent=small;
+    if(button.getAttribute('aria-pressed')!==String(active))button.setAttribute('aria-pressed',String(active));
+    const title=label+' · '+small+' (N)';
+    if(button.title!==title)button.title=title;
+  }
+  get clear() { return !this.set.game && !!this.set.clearView; }
   hudMode() {
     const hud = $('hud');
     if (!hud) return;

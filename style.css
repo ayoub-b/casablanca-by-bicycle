@@ -194,3 +194,34 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}.hr{d
 }
 
 .ask.network{color:inherit;text-decoration:none;min-height:44px}
+
+#pan #sight,#pan #openBook{grid-column:1/-1;width:100%;font:600 14px/1.22 system-ui,sans-serif;padding:6px;overflow-wrap:anywhere}
+#pan #sight{color:#113c42;background:#def1e9;text-align:center}
+#sight span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sight small{display:block;color:#17595b;font-size:12px;margin-top:3px}
+#pan #sight[aria-pressed=true]{background:#ffdfb4}
+#pan #sight:focus-visible,#pan #openBook:focus-visible{outline:2px solid #fff}
+@media(max-height:470px) and (min-width:520px){
+  #pan #openBook{grid-column:4;grid-row:2}
+  #pan #sight{grid-column:1/4;grid-row:3}
+  #pan #viewURL{grid-column:4;grid-row:3}
+}
+#pan:not([hidden]){max-height:calc(100dvh - var(--top) - 115px);overflow-y:auto;overscroll-behavior:contain}
+/* Keep the expanded controls clear of the rider's thumbs. */
+#pan,#pan button,#pan span{touch-action:pan-y}
+@media(max-height:470px) and (min-width:520px){
+  #pan{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top) + 52px)}
+  #pan:not([hidden]){max-height:calc(100dvh - var(--top) - 72px)}
+}
+@media(max-width:393px){
+  .touch #bMap span{display:none}
+  .touch #steer{padding-right:7px;gap:6px}
+  .touch #steer [data-p]{width:clamp(54px,50vw - 100px,80px)}
+  .touch #drive{padding-left:7px;grid-template-columns:60px 72px;gap:6px}
+  .touch .p-brake{width:60px!important}
+  .touch .p-go{width:72px!important}
+  .touch [data-p] small{font-size:11.5px}
+  .touch #speed{font-size:28px}
+}
+/* A street plaque can sit directly behind the open 360° controls. */
+.touch #hud.viewing #street{visibility:hidden}

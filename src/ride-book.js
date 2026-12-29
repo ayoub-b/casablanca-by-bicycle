@@ -22,11 +22,15 @@ export function onRide(points,path){
   let rows=projected.get(path);
   if(rows)return rows;
   rows=[];
-  for(const p of points){
-    const q=path.project(p.x,p.z);
-    if(q.d>20)continue;
-    const t=path.at(q.s);
-    if(Math.sin(p.yaw)*t.dx-Math.cos(p.yaw)*t.dz>=.7)rows.push({...p,s:q.s});
+  let base=0;
+  for(const leg of path.legs||[path]){
+    for(const p of points){
+      const q=leg.project(p.x,p.z);
+      if(q.d>20)continue;
+      const t=leg.at(q.s);
+      if(Math.sin(p.yaw)*t.dx-Math.cos(p.yaw)*t.dz>=.7)rows.push({...p,s:q.s+base});
+    }
+    base+=leg.length;
   }
   rows.sort((a,b)=>a.s-b.s);
   projected.set(path,rows);
@@ -72,7 +76,7 @@ const words={
   ar:['دفتر المشاهد','احفظ هذا المنظر','جولتي','وجدت موقع الصورة','خفّف السرعة إلى أقل من 9 كم/س','انظر يسارًا','انظر يمينًا','على مسارك','على خط مستقيم','صورة Carte.ma','مشاهدة','نسخ','حذف','تأكيد الحذف','حُفظ المنظر على هذا الجهاز','نُسخ الرابط','التخزين غير متاح','محفوظ من قبل','مواقع الصور غير متاحة','حُفظ الرابط دون صورة مصغرة','منظر حر','تبقى الصور المصغرة على جهازك. يعيد الرابط موقعك وزاوية النظر بينما تتغير حركة الشارع.']
 };
 
-const viewPattern=/^(?:\?place=[a-zA-Z0-9._-]+)?#@-?\d+\.\d+,-?\d+\.\d+\/(?:-?\d\.\d{4},){2}-?\d\.\d{4}\/[13]$/;
+const viewPattern=/^(?:\?place=[a-zA-Z0-9._-]+(?:&at=\d{1,6})?)?#@-?\d+\.\d+,-?\d+\.\d+\/(?:-?\d\.\d{4},){2}-?\d\.\d{4}\/[13]$/;
 export function readEntries(storage){
   try{
     const rows=JSON.parse((storage||localStorage).getItem(storageKey))||[];

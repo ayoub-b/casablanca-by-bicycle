@@ -56,7 +56,19 @@ function swath(track){
 }
 
 const rides=new Set('atlantique corniche golf levant maarif palmiers marches sud deuxmars orient sidibelyout est couchant jardins anfa sudest'.split(' '));
-export async function crossing(slug,read=get,planner){
+export async function crossing(slug,read=get,planner,budget){
+  const via=/^traversee-([a-z0-9]{1,3})-([a-z0-9]{1,3})-([a-z0-9]{1,3})$/.exec(slug);
+  if(via){
+    const {planVia,markVia}=await import('./waypoint.js');
+    const t=await planVia(via[1],via[2],via[3],planner,budget);
+    if(t.reason)return null;
+    const study=await follow(t,slug,t.points,t,read);
+    // Defence against a stale budget file. Never build an oversized scene.
+    const count=study.parts.reduce((n,[w,h,,,,f=[]])=>n+w.length+h.length+f.length,0);
+    if(count>=10000)return null;
+    markVia(study.track,t.viaIndex);
+    return study;
+  }
   const pair=/^traversee-([a-z0-9]{1,3})-([a-z0-9]{1,3})$/.exec(slug);
   if(pair){
     const plan=planner||(await import('./itinerary.js')).planRide;

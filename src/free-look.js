@@ -3,6 +3,7 @@
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const pitch = y => Math.max(-1.06, Math.min(1.38, y));
 export function rotate(g, right, up) {
+  g.glance=null;
   g.yaw = wrap(g.yaw + right);
   g.up = pitch(g.up + up);
   g.free = true;
@@ -11,6 +12,7 @@ export function rotate(g, right, up) {
   g.target = null;
 }
 export function preset(g, name, instant) {
+  g.glance=null;
   let yaw = g.yaw, up = g.up;
   if (name === 'rear' && (g.target?.rear || (!g.target && Math.abs(yaw) > 3))) name = 'center';
   switch (name) {
@@ -45,6 +47,7 @@ export function dragView(canvas, g, enabled, center) {
   canvas.addEventListener('pointerdown', e => {
     if (g.id !== null || e.button !== 0 || !enabled(e.pointerType)) return;
     Object.assign(g, { id:e.pointerId, x:e.clientX, y:e.clientY, far:false, since:e.timeStamp });
+    g.glance=null;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
@@ -81,4 +84,26 @@ export function attachView(point,hash,city) {
   point.lookYaw=wrap(+m[2]);
   point.lookUp=pitch(+m[3]);
   if(m[4])point.camera=m[4]==='1'?'first':'third';
+}
+
+// A deliberate glance, never a steering command. While moving the view
+// tracks the same facade briefly. Pausing freezes it for a precise photo.
+export function glance(g,sight){
+  g.glance={sight,elapsed:0};
+  g.free=true;g.arrival=false;g.target=null;g.tap=null;g.hold=0;
+}
+export function followGlance(g,b,yaw,first,dt,calm){
+  const shot=g.glance;
+  if(!shot)return;
+  const p=shot.sight,x=p.x-b.x,z=p.z-b.z,d=Math.hypot(x,z);
+  const a=wrap(Math.atan2(x,-z)-yaw-(first?b.steer*.5:0));
+  const moving=Math.abs(b.v)>.7;
+  if(moving)shot.elapsed+=dt;
+  if(d<3||shot.elapsed>2.25||(moving&&Math.abs(a)>2.25)){
+    preset(g,'center',calm);return;
+  }
+  const up=Math.min(.91,(first?.178:.14)+Math.atan2(p.height-1.6,d));
+  const f=calm?1:1-Math.exp(-dt*13);
+  g.yaw=wrap(g.yaw+wrap(a-g.yaw)*f);
+  g.up+=(up-g.up)*f;
 }
