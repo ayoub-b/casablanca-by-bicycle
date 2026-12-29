@@ -39,6 +39,7 @@ export class Finder {
   inside(x, z, m = 30) {
     if(this.city.atlas?.path?.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r-m)**2))return true;
     if(this.city.areas.some(([a, b, c, d]) => x > a + m && z > b + m && x < c - m && z < d - m))return true;
+    if(this.city.onOuterRoad?.(x,z))return true;
     // The safe inset of two adjoining districts can hide a perfectly
     // valid view on the loaded guide. Keep the exception close to it.
     return !!this.city.centralTrack&&this.city.centralTrack.project(x,z).d<=28; }

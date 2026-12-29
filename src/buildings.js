@@ -601,7 +601,10 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     for (const [p, q, s] of [[P[0], Q[0], 1], [P.at(-1), Q.at(-1), -1]]) { const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, w = [-(p[1] - q[1]) / l * s, 0, (p[0] - q[0]) / l * s]; quad(s > 0 ? [q[0], y, q[1], p[0], y, p[1], p[0], y + h, p[1], q[0], y + h, q[1]] : [p[0], y, p[1], q[0], y, q[1], q[0], y + h, q[1], p[0], y + h, p[1]], w); } };
   const area = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
   const finishes=new WeakMap();
-  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5 || b.outerStudy)) t.homes.push(b); if(!fine){
+  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5 || b.outerStudy)) t.homes.push(b);
+    if(b.bakkal)return b.bakkal(t,TOOLS,ledge);
+    if(b.selk)return b.selk(t,TOOLS,ledge);
+    if(!fine){
       let finish=streetFinish(city,b);
       if(b.plaster&&!finish?.street&&!b.front&&!b.officeForm&&!b.color&&!b.upperWalls&&!b.storefronts)
         finish={...finish,paint:b.plaster};
@@ -848,6 +851,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const fence = (t, w) => { const h = w.tall, p = w.pts, c = TOOLS.colour(limeOf(w.seed)); let u = 0; for (let i = 2; i < p.length; i += 2) { const x = p[i - 2], z = p[i - 1], X = p[i], Z = p[i + 1], l = Math.hypot(X - x, Z - z); if (l < .05) continue; const nx = (Z - z) / l * .11, nz = -(X - x) / l * .11; if (fine) { for (const s of [1, -1]) { const a = [x + nx * s * 1.5, z + nz * s * 1.5], b = [X + nx * s * 1.5, Z + nz * s * 1.5]; flat4(fine, s > 0 ? [a[0], h, a[1], b[0], h, b[1], b[0], h + .09, b[1], a[0], h + .09, a[1]] : [b[0], h, b[1], a[0], h, a[1], a[0], h + .09, a[1], b[0], h + .09, b[1]], [nx * 9 * s, 0, nz * 9 * s], 0, w.seed, c); } flat4(fine, [x + nx * 1.5, h + .09, z + nz * 1.5, X + nx * 1.5, h + .09, Z + nz * 1.5, X - nx * 1.5, h + .09, Z - nz * 1.5, x - nx * 1.5, h + .09, z - nz * 1.5], [0, 1, 0], 0, w.seed, c); } else { wall(t, x + nx, z + nz, X + nx, Z + nz, 0, h, h, w.seed, 10, c, u, l); wall(t, X - nx, Z - nz, x - nx, z - nz, 0, h, h, w.seed, 10, c, u, l); t.room(4, 6); for (const [a, b] of [[x + nx, z + nz], [X + nx, Z + nz], [X - nx, Z - nz], [x - nx, z - nz]]) put(t, a, h, b, 0, 1, 0, c, 0, h, h, w.seed, 8, 1); t.quad(); } u += l; } };
   for (const w of city.walls) if (w.seed !== undefined && !w.gate) { tileAt(w.pts[0], w.pts[1]).homes.push(w); fence(lowAt(w.pts[0], w.pts[1]), w); }
   let done = 0; for (const b of city.buildings) { done++; if (due()) { told(done / city.buildings.length); await rest(); } if (!b.skip && !b.bare) house(b); }
+  city.outerTracks?.platforms?.(tiles.get('26,17'),put,TOOLS.colour);
   assignSigns(streets.stores);
   for(const {counter,canopy,t,start} of signWalls) {
     const index=counter.index;

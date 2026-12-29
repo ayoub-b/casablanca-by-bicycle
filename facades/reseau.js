@@ -711,6 +711,43 @@ function initialise(data){
     ({cx,cz,zoom}=old);repaint();
     (old.shortcut?axis:$('markA')).focus({preventScroll:true});
   };
+  // Archive panoramas are cubes. The back face can be closest to
+  // the direction of travel on a divided boulevard.
+  function showArchive(start,name){
+    const ref=$('reference'),link=$('photo'),retry=$('archiveRetry');
+    const photo=start?.[4],status=$('archiveStatus');
+    ref.hidden=!photo;
+    link.replaceChildren();
+    if(!photo)return;
+    const buttons=[...$('archiveDir').querySelectorAll('button')];
+    const distance=start[6],at=distance?'≈ '+distance+' m':'au départ';
+    function orient(d){
+      const suffix='frbl'[(d+(start[5]?2:0))%4];
+      const url='https://media.carte.ma/panos/casablanca/releases/2026-07-14-a/'+encodeURIComponent(photo)+'/mobile_'+suffix+'.jpg';
+      const img=new Image();
+      const direction=buttons.find(b=>+b.dataset.dir===d).textContent;
+      for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.dir===d));
+      ref.classList.remove('failed');
+      retry.hidden=true;
+      $('original').href=link.href=url;
+      status.textContent='2014 · '+at+' · '+direction;
+      img.alt=direction+' près de '+name+', archive de 2014';
+      img.referrerPolicy='no-referrer';
+      img.decoding='async';
+      img.onerror=()=>{
+        // A late error on another street must not replace the new photo.
+        if(link.firstChild!==img)return;
+        ref.classList.add('failed');
+        link.textContent='Photo indisponible. Ouvrir directement sur Carte.ma ↗';
+        retry.hidden=false;
+      };
+      retry.onclick=()=>orient(d);
+      link.replaceChildren(img);
+      img.src=url;
+    }
+    for(const b of buttons)b.onclick=()=>orient(+b.dataset.dir);
+    orient(0);
+  }
   function selectRoad(r,i,view){
     ++request;
     $("districtLoop").value="";
@@ -756,17 +793,7 @@ function initialise(data){
     $('stops').hidden=$('play').parentElement.hidden=!start;
     if(!start)$('message').textContent='Aucun départ disponible sur ce tracé. Choisis une voie voisine.';
     else $('play').href='../?place=route-'+encodeURIComponent(start[0]);
-    const photo=start?.[4];
-    $('reference').hidden=!photo;$('photo').replaceChildren();
-    if(photo){
-      const img=new Image();
-      const url='https://media.carte.ma/panos/casablanca/releases/2026-07-14-a/'+encodeURIComponent(photo)+'/mobile_f.jpg';
-      $('original').href=$('photo').href=url;
-      img.alt='Vue de référence près de '+r.name;
-      img.referrerPolicy='no-referrer';img.decoding='async';
-      img.onerror=()=>img.remove();
-      $('photo').append(img);img.src=url;
-    }
+    showArchive(start,r.name);
     const compare=$('compare'),swap=$('swap');
     compare.hidden=!['9u','lz','7a','8r','86','ij','uk','gp','za','iv','sb','1fe','1n7','wl','1o9','wb','nj','17z','va','1cz','8t','17v','1lz','1c5','11q','15y','10t','1gq'].includes(start?.[0]);
     if(!compare.hidden){

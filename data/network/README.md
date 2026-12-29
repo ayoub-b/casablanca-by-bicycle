@@ -367,3 +367,55 @@ et 17 des données de Microsoft. Les ambiguïtés de projection et les bâtiment
 déjà traités à la main ont été écartés à la revue. Les 329 lignes de
 `plaster.csv` ne changent ni la hauteur, ni la géométrie et se contrôlent par
 `node scripts/check-plaster.mjs`.
+
+### Balade libre au départ du centre
+
+En ouvrant le jeu sans itinéraire, le chargement du centre conserve les
+identifiants de ses 30 141 arêtes et complète le réseau avec 2 158 arêtes
+supplémentaires. Les 30 sorties testées ont chacune un retour, dont deux
+reprennent le réseau central existant. Les 33,578 km incluent les sections
+communes aux allers et retours. Les 5 728 liens piétons représentent 39,609 km.
+Ces extensions font partie de la scène chargée au départ. En dehors de leur
+périmètre, le plan reste le moyen de charger un autre quartier.
+
+Les données sont regroupées dans `rim.json`. Les rues reprennent les géométries
+du réseau par secteur. Les murs, voies de tram, pistes, quais et enclos ont
+été simplifiés pour préserver la chaussée et les chemins utilisables dans le jeu.
+Sur la route des Ouled Ziane, les quais suivent les objets OSM 1319751390
+et 1319751391. Les abris et les finitions sont estimés. Les voies de cette
+extension sont statiques. L’ajout de rails ne représente pas un service animé.
+
+Le fichier `rim-survey.csv` recense les 74 dernières emprises intégrées.
+La colonne `network_iou` mesure la concordance avec une forme déjà utilisée
+dans une autre scène du jeu. Les références MS3 indiquent la ligne à partir
+de zéro dans la tuile 033112303 de Microsoft. Les hauteurs manquantes sont
+estimées. Le carrefour Mohammed V et Mohamed Ben Ahmed Al Bakkal utilise
+six volumes découpés à partir des trois lignes 126032, 161938 et 118247.
+Les retraits et les balcons suivent les archives 3002022 à 3002029.
+
+Le souk Selk suit le périmètre OSM 391064130 et des emprises Microsoft.
+Les vues 2000779r à 2000783r servent de référence pour le porche, les rangs
+d’étals, les parasols et la pharmacie. L’emplacement des clients, les portants,
+les tissus et le chariot de jus constituent une interprétation. La place garde
+une allée ouverte. Le commerce vocal reprend les interactions existantes.
+
+Depuis la racine, `node scripts/check-central-rim.mjs --walks` vérifie les
+routes, le stationnement, le marché et les chemins. Les scripts
+`check-rim-walls`, `check-outer-trams`, `check-ziane` et
+`check-junction-fill` contrôlent respectivement les murs, les rails, les quais et
+la géométrie des carrefours. Les contrôles de distances ne mesurent pas les FPS.
+
+### Photographie et orientation
+
+[Album des quartiers](https://ayoub-b.github.io/casablanca-by-bicycle/facades/quartiers.html).
+Les trente images locales sont des captures du jeu. Les vues de référence de
+Carte.ma, datées de 2014, sont consultées en ligne. Le plan propose quatre
+directions à 1 075 départs. Le cadrage par défaut utilise la face avant ou
+arrière selon le sens de départ, à 32° et 26 m au maximum. Cette mesure
+concerne la caméra, pas la ressemblance du bâtiment en jeu.
+
+Dans une boucle, ouvrir le carnet avec O puis la promenade photo. Les
+111 cadrages proposés mêlent des références et des compositions libres.
+La plus grande distance entre deux occasions de cadrage mesurées est de
+1 960 m. Le déclencheur tient compte de l’orientation du regard.
+Lancer `node scripts/check-photo-details.mjs` pour contrôler les seize séries.

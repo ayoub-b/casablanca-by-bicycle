@@ -90,7 +90,11 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     // would sit in the pedestrian lane, right at the café entrances.
     if(e.axis?.id==='survey-H'&&e.side<3.2)continue;
     r=bikes(e);
-    if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
+    if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] });
+      // Reject a moped over a passive surface rail after its random
+      // appearance has been drawn, not before.
+      if(city.outerTracks&&e.westLink&&city.railed(x,z,1.85)){mopeds.pop();continue}
+      city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
   const hedges=[], reserved=streetReservations(city);
   surveyedSeats(city,benches,clutter);
   const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved);
@@ -251,6 +255,21 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     omit.add(t);
     saplings.push({...t,s,sz:s,sy:.75+.12*Math.sin(.35*along)});
   }
+  // Filter props after all street seeds have advanced, otherwise a tram line
+  // on one side of the street moves trees onto the opposite pavement.
+  if(city.outerTracks){
+    const hits=t=>((t.x>2220&&t.x<3650&&t.z>200&&t.z<2450)||
+      (t.x<-4970&&t.z>650&&t.z<1800))&&city.railed(t.x,t.z,2.1);
+    for(const row of [trees,flat,palms])for(const t of row)if(hits(t))omit.add(t);
+    for(const row of [talls,lamps]){
+      let n=0;
+      for(const t of row)if(!hits(t))row[n++]=t;
+      row.length=n;
+    }
+  }
+  city.bakkalTrees?.(city,saplings,lamps,GREENS);
+  city.selkTrees?.(city,trees,mapped[0],omit,talls,lamps);
+  city.clubTrees?.(city,palms,talls,mapped,omit,saplings,GREENS);
   for (const t of [...trees, ...flat, ...palms, ...talls, ...saplings]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
   for(const t of youngFans)talls.push(t);
   if(academy){
@@ -303,9 +322,10 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     }
     return lod;
   };
-  const vegetation=[...bands(palms.filter(t=>!omit.has(t)),8),...bands(talls,13),
+  const vegetation=[...bands(palms.filter(t=>!omit.has(t)),8),...bands(talls.filter(t=>!omit.has(t)),13),
     ...[0,1].flatMap(k=>bands(trees.filter((t,i)=>i%2===k&&t!==academy&&!youngFans.has(t)&&!omit.has(t)),k)),...bands(flat.filter(t=>!omit.has(t)),2)];
   const shade=new StreetShade(scene,cars.concat(covered,bays),vegetation);
+  const arrivalProps=[...vegetation,shade];
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     ...vegetation,
     S(benches, new Shape().box(1.7, .05, .13, { at: [0, .45, -.16], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, 0], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, .16], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .66, .26], rot: [.2, 0, 0], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .84, .30], rot: [.2, 0, 0], color: '#7a5230' }).box(.06, .45, .42, { at: [-.7, .22, .03], color: '#23282a' }).box(.06, .45, .42, { at: [.7, .22, .03], color: '#23282a' }).build(), plain, { max: 140, cap: 200, shadow: true }),
@@ -319,12 +339,27 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       // Keep every LOD boundary on the same frame through turns and braking.
       const shell=PHONE?parkedSilhouette(g[2]):g[2];
       const far=S(l,shell,carMat(shell,night,false),{min:75,max:480,cap:1200,step:6,rigid:true});
+      if(k==='hatch'&&city.outerParking&&bays.length){
+        // Reuse a single existing batch, up to two hatchbacks.
+        const small=new Pack(bays);
+        small.smallCrown=true;
+        far.load(-1,small);
+        // A shared view can jump here before the rolling scatter pass has
+        // reached this model. Update its three linked ranges together, but
+        // only for arrivals close enough to see the club parking clearly.
+        const [u,v,U,V]=small.box;
+        arrivalProps.push({update(x,z,force,yaw,half){
+          if(x<u-120||x>U+120||z<v-120||z>V+120)return;
+          near.update(x,z,force,yaw,half);
+          mid.update(x,z,force,yaw,half);
+          far.update(x,z,force,yaw,half);
+        }});
+      }
       near.nextDetail=mid; mid.nextDetail=far; mid.follows=far.follows=true;
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;
       return [near,mid,far];
     }), shade];
-  const arrivalProps=[...vegetation,shade];
   if(city.atlas?.network){
     // Reserve the heavy close-up cars for traffic and the original city.
     // Reuse two existing body meshes and their materials per occupied type.
@@ -344,6 +379,12 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);
   // Do not wait a full scatter rotation for the low garden walls when
   // jumping directly to a district. Ordinary riding is unchanged.
+  if(city.clubScreen?.length){
+    // Share the medium-distance ivy batch all the way up to the wall.
+    const screen=new Pack(city.clubScreen);
+    screen.smallCrown=true;
+    G.arrivalHedges[1].load(-1,screen);
+  }
   arrivalProps.push(...G.arrivalHedges);
   if(city.atlas?.network){
     // Use the leaf shader's displacement bound only for leaf-card batches.
@@ -358,7 +399,11 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     for (let s = q() * 40; s < e.len - 6; s += 50 + q() * 40) { const p = e.path.at(s), o = (q() - .5) * e.w * .5; if (!track(p.x - p.dz * o, p.z + p.dx * o)) clutter.put('lid', p.x - p.dz * o, p.z + p.dx * o, q() * 6, { y: .035 }); } }
   for (const t of cafes) clutter.cafe(t); for (const c of covered) clutter.put('car', c.x, c.z, c.yaw, { color: ['#ffffff', '#cfd3d8', '#b9a88c'][Math.floor(clutter.r() * 3)] });
   clutter.r=seeded(77+Math.imul(146311,0x6D2B79F5));
-  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); arrivalProps.push(clutter); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { arrivalProps, guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
+  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); arrivalProps.push(clutter); if(city.selkStalls)arrivalProps.push({update(x,z,...view){
+    if(Math.abs(x+5295)>146||Math.abs(z-2636)>120)return;
+    for(const i of [1,6])street.scatters[i].update(x,z,...view);
+  }});
+  list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { arrivalProps, guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
 }
 /** A step-through moped, as they lean along every pavement. The panels take the instance colour. */
 /** The moped, modelled by scripts/blender/moped.py: whole, and simpler for further away. */

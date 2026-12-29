@@ -1,0 +1,75 @@
+lot,route,street,source,id,h_dm,archive,network_iou
+1742,72,Avenue Mehdi Ben Barka,OSM,415673618,167,,1.0
+1743,1dg,Boulevard de la Mecque,OSM,1106170855,135,,1.0
+1744,1dg,Boulevard de la Mecque,OSM,1106172453,103,,1.0
+1745,72-back,Avenue Mehdi Ben Barka,OSM,242908609,200,,1.0
+1746,17s,Boulevard de Bourgogne,OSM,414742104,103,,1.0
+1747,17s,Boulevard de Bourgogne,MS3,36632,166,,0.993
+1748,17s,Boulevard de Bourgogne,MS3,66344,166,,0.99
+1749,17s,Boulevard de Bourgogne,MS3,105108,103,,0.995
+1750,q1-back,Boulevard Franklin Roosevelt,OSM,414743888,167,,1.0
+1751,1ge-back,Boulevard du Lido,OSM,1106160750,103,,1.0
+1752,1ge-back,Boulevard du Lido,OSM,1110648956,167,,1.0
+1753,1ge-back,Boulevard du Lido,OSM,1362620276,71,,1.0
+1754,2gl,Main Street,OSM,668046899,167,,0.999
+1755,fm,Boulevard Abou Bakr El Kadiri,OSM,1110644735,167,,1.0
+1756,fm,Boulevard Abou Bakr El Kadiri,OSM,1110644745,103,,1.0
+1757,fm,Boulevard Abou Bakr El Kadiri,OSM,1110644749,135,,1.0
+1758,1ez-back,Boulevard des Musées,MS3,17292,103,,0.994
+1759,1ez,Boulevard des Musées,MS3,117531,103,,0.99
+1760,1cu,Boulevard de la Grande Ceinture,OSM,1106156749,135,,1.0
+1761,1cu,Boulevard de la Grande Ceinture,OSM,1106156755,135,,1.0
+1762,1cu,Boulevard de la Grande Ceinture,OSM,1106156780,167,,1.0
+1763,1cu,Boulevard de la Grande Ceinture,OSM,1106157184,135,,1.0
+1764,1cu,Boulevard de la Grande Ceinture,OSM,1106157915,103,,1.0
+1765,1cu,Boulevard de la Grande Ceinture,OSM,1106157945,71,,0.994
+1766,1cu,Boulevard de la Grande Ceinture,OSM,1106158390,71,,1.0
+1767,1cu,Boulevard de la Grande Ceinture,OSM,1106159092,135,,1.0
+1768,1cu,Boulevard de la Grande Ceinture,OSM,1106159098,135,,0.996
+1769,1cu-back,Boulevard de la Grande Ceinture,OSM,1106159493,103,,1.0
+1770,1cu-back,Boulevard de la Grande Ceinture,OSM,1106159499,103,,0.992
+1771,1cu-back,Boulevard de la Grande Ceinture,OSM,1106159827,135,,1.0
+1772,1bg-back,Boulevard de l'Océan Pacifique,OSM,1106159868,103,,1.0
+1773,1cu-back,Boulevard de la Grande Ceinture,OSM,1106160444,103,,0.998
+1774,1cu-back,Boulevard de la Grande Ceinture,OSM,1106160445,135,,1.0
+1775,1cu,Boulevard de la Grande Ceinture,OSM,1106162618,167,,0.98
+1776,1cu,Boulevard de la Grande Ceinture,OSM,1106163007,135,,1.0
+1777,1cu-back,Boulevard de la Grande Ceinture,MS3,8675,166,,0.994
+1778,16f-back,Boulevard d'Afghanistan,OSM,594759716,167,,1.0
+1779,16f-back,Boulevard d'Afghanistan,OSM,1111906751,167,,1.0
+1780,16f-back,Boulevard d'Afghanistan,MS3,48379,134,,0.994
+1781,16f,Boulevard d'Afghanistan,MS3,54034,134,,0.972
+1782,16f-back,Boulevard d'Afghanistan,MS3,154515,103,,0.975
+1783,22u,Rue Mohammed Ben Radi Slaoui,MS3,5438,166,,0.992
+1784,1za,Boulevard d'Oujda,MS3,160991,166,,0.988
+1785,pe-back,Boulevard El Hachmi El Filali,OSM,1173965829,103,,0.991
+1786,15l,Boulevard Yafa,OSM,1392447538,103,,0.999
+1787,26p-back,Avenue Pasteur,OSM,420308786,167,,1.0
+1788,1q9,Route des Ouled Ziane,OSM,483492444,103,,1.0
+1789,1q9,Route des Ouled Ziane,MS3,55666,134,,0.99
+1790,1q9,Route des Ouled Ziane,MS3,57645,103,,0.986
+1791,1q9,Route des Ouled Ziane,MS3,185313,103,,0.996
+1792,lz-back,Boulevard Bouchaib Doukkali,OSM,419545055,167,,1.0
+1793,1q9-back,Route des Ouled Ziane,OSM,420358037,167,,1.0
+1794,lz-back,Boulevard Bouchaib Doukkali,OSM,420362343,103,,1.0
+1795,lz-back,Boulevard Bouchaib Doukkali,MS3,10338,103,,0.968
+1796,1a2,Boulevard de Smara,OSM,420646502,167,,0.994
+1797,19u-back,Avenue du 6 Novembre 1975,MS3,7380,103,,0.977
+1798,19u-back,Avenue du 6 Novembre 1975,MS3,135693,103,,0.984
+1799,1a2-back,Boulevard de Smara,MS3,153251,166,,0.992
+1800,4g-back,Avenue 2 Mars,MS3,49988,166,,0.994
+1801,4g,Avenue 2 Mars,MS3,55680,103,,0.996
+1802,4g-back,Avenue 2 Mars,MS3,105852,103,,0.992
+1803,1q9,Route des Ouled Ziane,MS3,9400,134,,0.987
+1804,1q9-back,Route des Ouled Ziane,MS3,180371,166,,0.906
+1805,1q9-back,Route des Ouled Ziane,MS3,144340,134,,0.876
+1806,1a2-back,Boulevard de Smara,MS3,157142,166,,0.902
+1807,1bg,Boulevard de l'Océan Pacifique,OSM,1106159697,99,,
+1808,1bg,Boulevard de l'Océan Pacifique,OSM,1106159698,99,,
+1809,1q9,Route des Ouled Ziane,MS3,23846,57,001085l,
+1810,lz-back,Boulevard Bouchaib Doukkali,MS3,25785,165,001787r,
+1811,lz-back,Boulevard Bouchaib Doukkali,MS3,41395,136,001788r,
+1812,wy,Boulevard Mohammed V,MS3,67121,198,3002013l,
+1813,lz-back,Boulevard Bouchaib Doukkali,MS3,81572,98,001789r,
+1814,17s,Boulevard de Bourgogne,MS3,107961,134,000132l,
+1815,5n,Boulevard Abdellatif Ben Kaddour,MS3,150514,72,1002196l,

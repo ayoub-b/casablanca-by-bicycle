@@ -27,7 +27,21 @@ export class Grid {
 
 /** The same for walls, of which there are hundreds of thousands: five numbers each in one long list. What `near` hands over is only good until the next one. */
 class Walls {
-  constructor(size) { this.size = size; this.d = new Float32Array(1 << 16); this.n = 0; this.m = 0; this.what = new Int32Array(1 << 16); this.then = new Int32Array(1 << 16); this.cells = new Map(); this.out = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; this.deep = 0; }
+  constructor(size,segments) {
+    // Start near the normal size of the static street graph. Use the same
+    // growth sequence as addSegment, which still handles larger districts.
+    const capacity=min=>{
+      let n=1<<16;
+      while(n<min)n=Math.ceil(n*1.5);
+      return n;
+    };
+    this.size=size;
+    this.d=new Float32Array(capacity(segments*5));
+    const links=capacity(segments*2);
+    this.what=new Int32Array(links);this.then=new Int32Array(links);
+    this.n=this.m=0;this.cells=new Map();this.deep=0;
+    this.out=[[0,0,0,0,0],[0,0,0,0,0]];
+  }
   addSegment(x1, z1, x2, z2, r = 0) {
     const more = a => { const b = new a.constructor(Math.ceil(a.length * 1.5)); b.set(a); return b; }, s = this.size, a = Math.floor((Math.min(x1, x2) - r) / s), b = Math.floor((Math.max(x1, x2) + r) / s), c = Math.floor((Math.min(z1, z2) - r) / s), e = Math.floor((Math.max(z1, z2) + r) / s), q = this.n++, o = q * 5; if (o + 5 > this.d.length) this.d = more(this.d); const D = this.d; D[o] = x1; D[o + 1] = z1; D[o + 2] = x2; D[o + 3] = z2; D[o + 4] = r;
     for (let i = a; i <= b; i++) for (let j = c; j <= e; j++) { const k = (i + 4096) * 8192 + j + 4096, m = this.m++; if (m >= this.what.length) { this.what = more(this.what); this.then = more(this.then); } this.what[m] = q; this.then[m] = this.cells.get(k) ?? -1; this.cells.set(k, m); }
@@ -58,7 +72,19 @@ export function insideRings(x, z, rings) {
 
 /** A line you can ask "where is metre s, and which way does it point there". */
 export class Path {
-  constructor(pts) { this.pts = pts; this.cum = [0]; for (let i = 2; i < pts.length; i += 2) this.cum.push(this.cum.at(-1) + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1])); this.length = this.cum.at(-1); }
+  constructor(pts) {
+    this.pts=pts;
+    // Most streets have only two or three points. Allocate their exact
+    // length once, keeping the original double precision and sum order.
+    const cum=this.cum=new Array(Math.max(1,Math.ceil(pts.length/2)));
+    cum[0]=0;
+    let length=0;
+    for(let i=2;i<pts.length;i+=2){
+      length+=Math.hypot(pts[i]-pts[i-2],pts[i+1]-pts[i-1]);
+      cum[i/2]=length;
+    }
+    this.length=length;
+  }
   at(s, out = {}) {
     s = Math.max(0, Math.min(this.length, s)); let lo = 0, hi = this.cum.length - 2;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.cum[m] <= s) lo = m; else hi = m - 1; }
@@ -101,7 +127,7 @@ function footprint(points,x,z,angle) {
 export class City {
   // Only the live loader can transfer ownership of the encoded buffers.
   // Keep the input intact for tools and tests that reuse a city snapshot.
-  constructor(d,consume=false) {
+  constructor(d,consume=false,extension=null) {
     this.southStart=d.southStart||{}; this.bounds = d.bounds; this.areas = d.areas || [d.bounds]; this.names = d.names.map(([fr, ar]) => [fr, (ar || '').replace(/[A-Za-zÀ-ÿ'’.-]+/g, '').trim()]); this.nodes = decode(d.nodes);
     this.edges = d.edges.map(([a, b, kind, w, side, one, name, pts], id) => { const path = new Path(decode(pts)); return { id, a, b, kind, w: w / 10, side: side / 10, one, name, path, pts: path.pts, len: path.length }; });
     if(consume)d.nodes=d.names=d.edges=null;
@@ -190,6 +216,7 @@ export class City {
           const r = 4.4, t = r * Math.tan(turn / 2), X = x - ax * t - az * r * way, Z = z - az * t + ax * r * way, N = 7, pts = []; for (let k = 0; k <= N; k++) { const g = turn * k / N * way, vx = az * way, vz = -ax * way; pts.push(X + (vx * Math.cos(g) - vz * Math.sin(g)) * r, Z + (vx * Math.sin(g) + vz * Math.cos(g)) * r); }
           b.rings[0] = Float32Array.from([...q.slice(0, i * 2), ...pts, ...q.slice(i * 2 + 2)]); b.round = { i, n: N, x: X, z: Z, r, len: r * turn }; break; } } }
     oumTerrace(this.buildings);
+    if(extension&&!d.atlas)extension(this,Path,decode);
     this.lines = new Grid(20); for (const t of this.trams) if (t.length > 500) for (let i = 2; i < t.pts.length; i += 2) { const q = [t.pts[i - 2], t.pts[i - 1], t.pts[i], t.pts[i + 1]]; this.lines.addSegment(...q, q); }
     // streets that share the rails: no cars there
     { for (const e of this.edges) if (e.kind > 1 && e.kind < 5 && e.len > 8) { let n = 0; for (const k of [.2, .5, .8]) { const p = e.path.at(e.len * k); n += this.railed(p.x, p.z, 3.5); } e.rail = n > 1; } }
@@ -198,7 +225,7 @@ export class City {
     const gardenEdge=this.walls[683]?.pts;
     if(gardenEdge?.length===4&&Math.hypot(gardenEdge[0]+913.3,gardenEdge[1]-957.3)<.2)
       gardenEdge.set([-900.2,967.3]);
-    this.solid = new Walls(16); this.streets = new Grid(50);
+    this.solid = new Walls(16, 7*this.buildings.length+this.walls.length); this.streets = new Grid(50);
     for (const b of this.buildings) if (!b.skip) for (const r of b.rings) this.addSolidRing(r);
     for(const wing of sqala.bastion?.wings??[])this.addSolidRing(wing);
     for (const p of this.ground.sea || []) for (const r of p) this.addSolidRing(r);

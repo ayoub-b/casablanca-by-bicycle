@@ -230,6 +230,7 @@ export class Life {
         const x = cart.x - fx * 1.03 - fz * offset, z = cart.z - fz * 1.03 + fx * offset;
         if (c.clearance(x, z, .6) < .32 || !c.open(x, z, x, z, .22)) continue;
         cart.vendor = { x, z, yaw: cart.yaw, vendor: cart.kind ? 'bread' : 'juice' };
+        if(cart.selk)cart.vendor.market=true;
         put(cart.vendor);
         break;
       }
@@ -256,6 +257,7 @@ export class Life {
       this.returns=[worker,c.mallCart];
       worker.size=1;worker.color=new THREE.Color('#33528c');
     }
+    c.selkShoppers?.(c,put);
   }
   /** Where the camera looks: things behind it are not drawn, unless near enough to throw a shadow into the picture. */
   sees(yaw, half) { this.sx = Math.sin(yaw); this.sz = -Math.cos(yaw); this.sc = Math.cos(Math.min(3.1, half + .2)); }

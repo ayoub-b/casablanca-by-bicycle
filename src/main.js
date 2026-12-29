@@ -194,7 +194,7 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && (G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)||G.city.onOuterRoad?.(save.x,save.z))) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu(section) { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(target?.path&&!run)guideOptions(set);
     const menu=document.querySelector('.menu');
@@ -1118,6 +1118,10 @@ async function boot() {
   // Drain the city stream while the network corridor loads. Waiting for all
   // tiles before reading the response can exhaust grab's body timeout.
   let cancelled=false;
+  const edgeStudy=!network&&!record&&!/^atlas-/.test(sector)?
+    Promise.all([import('./outer-roads.js'),grab('data/rim.json').then(r=>r.json())])
+      .then(([{centralExtension},pack])=>centralExtension(pack))
+      .catch(()=>null):null;
   const readCity=async()=>{
     const res=await grab('data/city.json'), reader=res.body.getReader(), chunks=[];
     let got=0;
@@ -1140,7 +1144,10 @@ async function boot() {
       Object.assign(study,{fr,x,z,bearing,slug:studyId,front:record[8]});
     }
     if(cancelled)return;
-    const ways=grab('data/walks.json').then(r=>r.json()).then(data=>study?.parts.length?data:new Walks(data));
+    const walkData=grab('data/walks.json').then(r=>r.json());
+    const ways=edgeStudy?Promise.all([walkData,edgeStudy]).then(([data,rim])=>
+      new Walks(data,rim?.walk)):
+      walkData.then(data=>study?.parts.length?data:new Walks(data));
     ways.catch(()=>0);
     return {atlas,study,ways};
   };
@@ -1164,7 +1171,7 @@ async function boot() {
   await wait(.45);
   const raw=JSON.parse(await new Blob(parts).text());
   if(study)atlas.linkDistrict(raw,study);
-  const city=new City(raw,!!raw.atlas?.network);
+  const city=new City(raw,!!(raw.atlas?.network||edgeStudy),edgeStudy?(await edgeStudy)?.extend:null);
   // Crossings wholly inside the original map may not need any extension.
   if(study?.track&&!city.atlas)city.centralTrack=study.track.whole||study.track;
   parts.length=0;

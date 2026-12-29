@@ -1,5 +1,17 @@
 // Where people may walk: a line along every pavement, joined round the corners and over the crossings (data/walks.json, made by scripts/walks.mjs).
-const undo = l => { const o = new Float32Array(l.length); let x = 0, z = 0; for (let i = 0; i < l.length; i += 2) { x += l[i]; z += l[i + 1]; o[i] = x / 10; o[i + 1] = z / 10; } return o; }, CELL = 40;
+const CELL=40;
+function undo(list,extra){
+  // Optional deltas continue from the last point in the original table.
+  const out=new Float32Array(list.length+(extra?.length||0));
+  let x=0,z=0,k=0;
+  for(const column of extra?[list,extra]:[list]){
+    for(let i=0;i<column.length;i+=2){
+      x+=column[i];z+=column[i+1];
+      out[k++]=x/10;out[k++]=z/10;
+    }
+  }
+  return out;
+}
 // The pavement generator traces both sides of each FAR carriageway. The
 // two inward pavements coincide with the narrow planted reservations.
 // Retain crossings and their end nodes, but don't route along the planters.
@@ -26,11 +38,24 @@ function planted(P,a,b){
   return (lo<425&&hi>384)||(lo<465&&hi>441)||(lo<585&&hi>517)||(lo<671&&hi>617);
 }
 export class Walks {
-  constructor(d) {
-    this.pts = undo(d.points); this.spots = undo(d.spots); this.zebra = d.zebra.map(z => z.map(v => v / 10)); const L = d.links, n = L.length / 2, A = this.a = new Int32Array(n), B = this.b = new Int32Array(n), first = this.first = new Int32Array(this.pts.length / 2 + 1); this.over = new Uint8Array(n);
+  constructor(d,extra){
+    // If these assets came from different releases keep only the original
+    // walk graph. No per-frame work is needed to join the two districts.
+    if(extra&&(extra.base[0]!==d.points.length||extra.base[1]!==d.links.length))extra=null;
+    this.pts = undo(d.points,extra?.points); this.spots = undo(d.spots); this.zebra = d.zebra.map(z => z.map(v => v / 10)); const n = (d.links.length+(extra?.links.length||0))/2, A = this.a = new Int32Array(n), B = this.b = new Int32Array(n), first = this.first = new Int32Array(this.pts.length / 2 + 1); this.over = new Uint8Array(n);
     // Temporarily complement the start index of excluded links while building
     // adjacency and spawn cells. Restore it to keep external link IDs stable.
-    let a = 0; for (let i = 0; i < n; i++) { a += L[i * 2]; const v = L[i * 2 + 1]; this.over[i] = v & 1; A[i] = a; B[i] = a + (v >> 1); if(!this.over[i]&&planted(this.pts,A[i],B[i])){A[i]=~A[i];continue} first[A[i] + 1]++; first[B[i] + 1]++; }
+    let a=0,row=0;
+    for(const column of extra?[d.links,extra.links]:[d.links]){
+      for(let j=0;j<column.length;j+=2){
+        const i=row++,v=column[j+1];
+        a+=column[j];
+        this.over[i]=v & 1;
+        A[i]=a;B[i]=a+(v>>1);
+        if(!this.over[i]&&planted(this.pts,A[i],B[i])){A[i]=~A[i];continue}
+        first[A[i]+1]++;first[B[i]+1]++;
+      }
+    }
     for (let i = 1; i < first.length; i++) first[i] += first[i - 1]; const at = first.slice(), l = this.links = new Int32Array(n * 2); for (let i = 0; i < n; i++) { if(A[i]<0)continue; l[at[A[i]]++] = i; l[at[B[i]]++] = i; }
     this.cells = new Map(); const P = this.pts; for (let i = 0; i < n; i++) { if(A[i]<0){ A[i]=~A[i]; continue; } if (this.over[i]) continue; const x = (P[A[i] * 2] + P[B[i] * 2]) / 2, z = (P[A[i] * 2 + 1] + P[B[i] * 2 + 1]) / 2, k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); this.cells.has(k) ? this.cells.get(k).push(i) : this.cells.set(k, [i]); }
   }

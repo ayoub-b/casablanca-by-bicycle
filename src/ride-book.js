@@ -1,3 +1,5 @@
+import {subjectName} from './loop-photos.js';
+import {detailsOnRide,clue} from './photo-details.js';
 import {makeShutter} from './shutter.js';
 import {referenceLabel,shotName,chapter,studied,startWalk} from './promenade.js';
 // Optional photo notebook. The module loads at pause, and the road survey
@@ -46,7 +48,9 @@ export function hint(points,seen,view,path){
     if(seen.has(p.id))continue;
     const dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
     if(d2>400)continue;
-    const turn=heading(p.yaw-yaw),d=Math.sqrt(d2);
+    const goal=p.focus?p.focus(view):p.yaw;
+    if(!Number.isFinite(goal))continue;
+    const turn=heading(goal-yaw),d=Math.sqrt(d2);
     const penalty=d+Math.abs(turn)*.23+(Math.abs(turn)>25?24:0);
     if(penalty<score){
       near={p,turn,d,tilted:Math.abs(up)>.5,ready:Math.abs(turn)<=25&&Math.abs(v)<2.5&&Math.abs(up)<=.5};
@@ -123,7 +127,9 @@ function record(view,fragment,slug,road,capture,language){
   if(road?.key){
     entry.walk=slug+'/'+road.key;
     entry.metres=Math.round(road.s);
-    entry.angle=road.yaw;
+    entry.angle=road.focus?view.yaw:road.yaw;
+    if(road.detail)entry.detail=road.detail;
+    if(road.topic){entry.topic=road.topic;entry.subject=road.subject}
     if(!road.id)Object.assign(entry,{prompt:road.prompt,fr:road.fr,ar:road.ar});
   }
   try{
@@ -208,7 +214,15 @@ export function mountBook(menu,language,getView,capture,head){
     en:['Loading viewpoints…','Look towards the horizon','Move away from the wall or return to the route to save a shareable view.','Select the link to copy it manually.'],
     ar:['جارٍ تحميل المواقع…','انظر نحو الأفق','ابتعد عن الجدار أو عُد إلى المسار لحفظ منظر قابل للمشاركة.','حدد الرابط لنسخه يدويًا.']
   }[language];
-  let points=[],loaded=false,serial=0,index=new Map(),expanded=false;
+  const facade={
+    fr:['Détails d’architecture','Vues de rue','Comparer avec l’album'],
+    en:['Architectural details','Street views','Compare with album'],
+    ar:['تفاصيل معمارية','مشاهد الشوارع','قارن مع الألبوم']
+  }[language];
+  let points=[],loaded=false,serial=0,index=new Map(),expanded=false,details=false,showAll=false;
+  // Paused here. Toggling the preview, paging saved shots and copying links
+  // all stay at this same station until the menu closes.
+  let preview;
   function refresh(){
     status.textContent='';
     const view=getView(),url=new URL(view.url),fragment=url.search+url.hash;
@@ -247,32 +261,49 @@ export function mountBook(menu,language,getView,capture,head){
         const prior=last&&Number(last.walk.split('/')[1].split('-')[0]);
         const resume=Number.isInteger(prior)&&prior>=0&&at.s>=prior-25&&at.s<=prior+1880;
         const refs=onRide(points,path);
-        const shots=album||chapter(path,refs,resume?prior:at.s,view.city);
+        const options=album?[]:(preview??=detailsOnRide(path,index,view.city,at.s,slug,refs));
+        if(options.length){
+          const toggleView=action(walk,details?facade[1]:facade[0]+' · '+options.length,()=>{
+            details=!details;refresh();walk.querySelector('[data-series]')?.focus({preventScroll:true});
+          });
+          toggleView.setAttribute('data-series','');
+        }
+        const shots=album||(details&&options.length?options:chapter(path,refs,resume?prior:at.s,view.city));
         if(shots.length){
-          const detail=el('small',walk,active?.length===0?w[9]:w[10]);
+          const all=shots[0].circuit,done=all&&shots.filter(p=>studied(p,rows,slug)).length;
+          const detail=el('small',walk,(all?done+' / '+shots.length+' · ':'')+(active?.length===0?w[9]:w[10]));
           detail.style.cssText='font-size:13px;color:var(--soft);line-height:1.55';
-          for(const p of shots){
-            const found=studied(p,rows,slug),passed=p.s+20<at.s;
+          const upcoming=all&&shots.filter(p=>p.s+12>=at.s&&!studied(p,rows,slug));
+          const sample=all&&upcoming.length?upcoming.slice(0,3):shots.slice(-3);
+          for(const p of all&&!showAll?sample:shots){
+            const found=studied(p,rows,slug),passed=p.s+(p.focus?12:20)<at.s;
             const slot=el('div',walk);
             slot.style.cssText='border-inline-start:3px solid '+(found?'#1a7666':passed?'#c3cad2':'#cd9033')+';padding-inline-start:10px;display:grid;gap:4px';
             const body=el('b',slot,shotName(p,language));body.dir='auto';body.style.fontSize='14px';
             const state=found?'✓ '+w[5]:passed?w[6]:w[4];
             const line=el('small',slot,state+' · '+distance(p.s,language)+' '+w[13]+' · '+referenceLabel(p,language));
             line.style.cssText='font-size:13px;color:var(--soft)';
-            if(!p.id)el('small',slot,w[7]).style.color='var(--soft)';
+            if(!p.id)el('small',slot,clue(p.detail,language)||subjectName(p,language)||w[7]).style.color=p.detail?'#10655c':'var(--soft)';
+          }
+          if(all&&shots.length>3){
+            const more={fr:['Toute la série','Version courte'],en:['Full series','Short list'],ar:['كل اللقطات','قائمة مختصرة']}[language];
+            const expand=action(walk,more[+showAll],()=>{
+              showAll=!showAll;refresh();walk.querySelector('[data-all]')?.focus({preventScroll:true});
+            });
+            expand.setAttribute('data-all','');expand.setAttribute('aria-expanded',String(showAll));
           }
           const begin=stops=>{
             if(!stops.length){status.textContent=t[18];return}
-            startWalk(path,stops,rows,slug);
+            showAll=false;startWalk(path,stops,rows,slug);
             if(head)attachShutter(path,slug,head,getView,capture);
             refresh();summary.focus({preventScroll:true});
           };
           if(!album){
-            const start=action(walk,resume?w[11]:w[1],()=>begin(shots));
+            const start=action(walk,resume&&!all&&!shots[0].detail?w[11]:w[1],()=>begin(shots));
             start.style.cssText+=';background:#10655c;color:#fff';
           }else{
-            const next=Math.max(at.s,shots.at(-1).s+80,shots[0].chapter+1880);
-            if(next+200<path.length&&at.s+20>=shots.at(-1).s)action(walk,w[3],()=>begin(chapter(path,refs,next,view.city)));
+            const next=Math.max(at.s,shots.at(-1).s+80,(shots[0].chapter??0)+1880);
+            if(!all&&!shots[0].detail&&next+200<path.length&&at.s+20>=shots.at(-1).s)action(walk,w[3],()=>begin(chapter(path,refs,next,view.city)));
             // Repeat the pause menu's existing resume action below the list,
             // so touch users need not scroll back to the top after activating.
             const close=menu.querySelector('[data-a="close"]');
@@ -292,7 +323,7 @@ export function mountBook(menu,language,getView,capture,head){
       suggestion.along||suggestion.direct?t[suggestion.along?7:8]+' · '+distance(suggestion.d,language):
       suggestion.ready?(road.id?t[3]:w[12])+' ✓':Math.abs(suggestion.turn)>25?
         t[suggestion.turn<0?5:6]+' · '+Math.abs(suggestion.turn)+'°':suggestion.tilted?messages[1]:t[4];
-    if(road)tip.textContent+=' · '+referenceLabel(road,language)+(!road.id?' · '+w[7]:'');
+    if(road)tip.textContent+=' · '+referenceLabel(road,language)+(!road.id?' · '+(clue(road.detail,language)||subjectName(road,language)||w[7]):'');
     saveSlot.replaceChildren();buttons.replaceChildren();cards.replaceChildren();
     cards.style.marginTop=rows.length?'14px':'0';
     sheet.setAttribute('aria-busy',String(!loaded));
@@ -374,6 +405,13 @@ export function mountBook(menu,language,getView,capture,head){
       const foot=el('div',card);
       foot.style.cssText='display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:0 10px;border-top:1px solid #e4eaf3;padding-top:4px';
       if(source)plan(foot,source.id,w[15]);
+      const topic=subjectName(entry,language);
+      if(topic)el('small',body,topic).style.color='#10655c';
+      const feature=clue(entry.detail,language);
+      if(feature){
+        el('small',body,feature).style.color='#10655c';
+        action(foot,facade[2],()=>window.open('facades/quartiers.html#'+entry.detail,'_blank','noopener'));
+      }
       const remove=action(foot,t[12],()=>{
         if(remove.textContent===t[12]){remove.textContent=t[13];remove.style.color='var(--red)';return}
         if(writeEntries(readEntries().filter(r=>r.url!==entry.url))){
