@@ -36,7 +36,19 @@ This repository includes the geometry and discovery checks. Run `node scripts/ch
 | Arrows, WASD or ZQSD | ride |
 | Shift / Space | go faster / ring or honk |
 | F, M, C, P, G, R | find a place, map, camera, photo, follow the way automatically, radio |
+| J / L and I / K | look left / right and up / down |
+| B / V | look back / return to the road |
 | Escape | menu |
+
+## Share a ride at street level
+
+[Browse the 30 street views](https://ayoub-b.github.io/casablanca-by-bicycle/facades/relief.html) across 20 axes. Pick a view, then choose Ride. The bike points along the street while the camera faces the selected building. The gallery holds paired game captures. It links out to the archival Carte.ma imagery. The game loads neither the gallery nor those photographs.
+
+Drag on the picture to look around without steering. The view stays put until you change it. Double-click or double-tap to recenter. On a controller, move the right stick and press it to reset. The 360° menu also works with touch dragging switched off.
+
+Use **360° → Copy link** while riding to share your virtual position, heading, gaze and camera mode. The recipient starts a free ride. The angle link leaves their saved camera setting intact. Traffic, the hour and transient actions can differ. The ride uses a safe nearby arrival if the original spot is blocked.
+
+The 30 reconstructions use interpreted storey counts, bay spacing, materials and signage from historical photographs. Only seven views show a full silhouette or give an unambiguous storey count. The other heights are estimates. The original storefronts may have changed. The 3D detail activates locally and releases its texture and geometry away from the street. Run `node scripts/check-relief.mjs` to validate the wall coordinates, starts, gaze and link format.
 
 ## How it is made
 

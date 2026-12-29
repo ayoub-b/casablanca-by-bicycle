@@ -1,3 +1,4 @@
+import {identifyFront} from './front-records.js';
 // FAR. The long bars and the short frontage lots stand in different rows.
 // Set a common eave for adjoining parts of one street wall. These heights
 // are visual estimates in 3.2 m storeys, not surveyed altitudes. Each run
@@ -21,6 +22,12 @@ row(23257,23257,866,-183,29.8,3);
 row(23258,23258,893,-183,29.8,3);
 
 export function axisHeight(b,index){
+  const front=identifyFront(b);
+  if(front){
+    b.front=front;
+    b.originalEave=b.h;
+    return (b.style===1?4.4:3.9) + 3.2*front[9];
+  }
   const run=rises.get(index);
   if(!run||b.style!==1||b.color||b.bare||b.skip||b.h<=13||b.h>=run.h)return b.h;
   const r=b.rings[0];
@@ -65,6 +72,10 @@ export function streetFinish(city,b){
   if(!city.axisAt||b.bare||b.color||b.skip||b.upperWalls||b.storefronts||
     (b.style!==1&&b.style!==2&&b.style!==3&&b.style!==5))return;
   const r=b.rings[0];
+  if(b.front){
+    const type=b.front[11], form={glass:3,ribbon:1,piers:2,arches:6,deco:6,flats:7,plain:7,loggia:5}[type];
+    return {form,paint:b.front[12]};
+  }
   let axis=city.axisAt(r[0],r[1],31);
   if(!axis&&r.length>=6){
     const j=r.length>>2<<1;

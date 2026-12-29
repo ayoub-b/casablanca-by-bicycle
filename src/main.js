@@ -1,3 +1,5 @@
+import { viewRecord } from './front-records.js';
+import { rotate as turnHead, preset, updateLook, dragView, viewFragment, attachView } from './free-look.js';
 import {avenueStart} from './avenues.js';
 import {Discovery} from './discovery.js';
 import {storefronts} from './fronts.js';
@@ -54,13 +56,14 @@ import { PHONE, IPAD, IPHONE, LIGHT_START, RECOVERING, THRIFT, falls, fell, mark
 
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, guess = (navigator.language || 'en').slice(0, 2);
-const set = store.get('casa.settings', { lang: W[guess] ? guess : 'en', cam: 'third', vehicle: 'bicycle', quality: 'auto', sound: true, subtitles: false, flow: true, rain: false, game: false, clearView: false, hour: 16, radio: 0, look: false, haptics: calm ? 'off' : 'full' }), save = store.get('casa.ride', { reached: [] });
+const set = store.get('casa.settings', { lang: W[guess] ? guess : 'en', cam: 'third', vehicle: 'bicycle', quality: 'auto', sound: true, subtitles: false, flow: true, rain: false, game: false, clearView: false, hour: 16, radio: 0, look: true, haptics: calm ? 'off' : 'full' }), save = store.get('casa.ride', { reached: [] });
 const rides=['bicycle','motorbike','skateboard','carrossa'];
 if(!rides.includes(set.vehicle))set.vehicle='bicycle';
 if (!W[set.lang]) set.lang = 'en';
 const reached = new Set(save.reached), canvas = document.getElementById('view'), audio = new Audio(); audio.on = set.sound; audio.station = set.radio;
 let mode = 'title', open = false, route = null, target = null, auto = false, play = null, stops = null, G = null, hour = set.hour, present = [], onStreet = 0;
-const keep = () => { store.set('casa.settings', { ...set, hour }); store.set('casa.ride', { reached: [...reached], cats: save.cats, recent: save.recent, wear: save.wear, rideWear:save.rideWear, joys: save.joys, told: save.told, ...(G && mode !== 'title' ? { x: G.bike.x, z: G.bike.z, yaw: G.bike.yaw } : { x: save.x, z: save.z, yaw: save.yaw }) }); };
+let preferredCamera=null;
+const keep = () => { store.set('casa.settings', { ...set, hour, cam:preferredCamera ?? set.cam }); store.set('casa.ride', { reached: [...reached], cats: save.cats, recent: save.recent, wear: save.wear, rideWear:save.rideWear, joys: save.joys, told: save.told, ...(G && mode !== 'title' ? { x: G.bike.x, z: G.bike.z, yaw: G.bike.yaw } : { x: save.x, z: save.z, yaw: save.yaw }) }); };
 
 const scenery = { frames:0, overruns:0, peakMs:0, peakBatches:0 };
 const stats = new FrameStats(), coastTiming = new CoastTiming();
@@ -104,6 +107,7 @@ const act = {
     const { score, results } = cup();
     ui.cup(selected, score, results, c => { selected = c; });
   },
+  lookAt(dir) { preset(gaze, dir, calm); if (calm) snap = true; },
   startRun(id) {
     if (!set.game) return;
     if (id) selected = courses.find(c => c.id === id) || courses[0];
@@ -113,7 +117,7 @@ const act = {
     stops.boost = 0;
     const b = G.bike;
     Object.assign(b, { tired: false, holdBrake: false, slide: 0, bump: 0, h: 0, vh: 0, brake: 0 });
-    gaze.yaw = gaze.up = 0;
+    preset(gaze,'center',true);
     lost = 0;
     for (const q of [...G.life.cars, ...G.life.mopeds]) {
       if (Math.hypot(q.X - b.x, q.Z - b.z) < 32) q.off = true;
@@ -137,7 +141,7 @@ const act = {
     sampleRide(0,false);
     down.clear();
     ui.release?.();
-    gaze.id = null;
+    gaze.id = gaze.tap = null;
     gaze.hold = 0;
     feedback.stop();
   },
@@ -159,6 +163,14 @@ const act = {
       aim(p);
     } else { putBike(s.x, s.z, s.yaw); framePlace(p); G.discovery.visit(o.slug); snap = true; if (!o.id && o.fr) ui.toast(placeName(p)); } keep();
   },
+  viewLink() {
+    const b=G.bike, [lat,lon]=toGeo(b.x,b.z);
+    const url=new URL(location.pathname,location.origin);
+    const place=new URLSearchParams(location.search).get('place');
+    if(G.city.atlas && place)url.searchParams.set('place',place);
+    url.hash=viewFragment(lat,lon,b.yaw,gaze,set.cam);
+    return url.href;
+  },
   link(o) { if(o.slug)return `${location.origin}${location.pathname}?place=${o.slug}`; const [a, b] = toGeo(o.x, o.z); return `${location.href.split('#')[0]}#@${a.toFixed(5)},${b.toFixed(5)}`; },
   share(o, done) { const u = act.link(o); if (navigator.share && matchMedia('(pointer:coarse)').matches) navigator.share({ url: u, title: placeName(o) || T().city }).then(() => 0, e => { if (e.name !== 'AbortError') copy(); }); else copy(); function copy() { (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => done(true), () => done(false)); } }, close() { ui.close(); open = false; if (mode === 'title') return; canvas.focus(); keep(); },
   exportPerf() {
@@ -176,6 +188,7 @@ const act = {
     else audio.bell();
     rung = .4; }, stop() { if (G && !G.bike.impact?.fall && !open && !run && mode !== 'title') { if (!stops.at) auto = false; stops.go(); } }, lang(l) { ui.lang(l); slowTick = 0; if (G) keep(); },
   set(k, v) {
+    if(k==='cam')preferredCamera=null;
     if (k === 'rain' && run) return;
     if(k==='vehicle') {
       if(run || !rides.includes(v))return;
@@ -407,6 +420,14 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
 // Briefly frame the marquee or balcony on a deliberate map jump. A look
 // gesture overrides it immediately, and moving off returns eyes to the road.
 function framePlace(p) {
+  if (p.lookYaw !== undefined) {
+    if(p.camera) {
+      preferredCamera ??= set.cam;
+      set.cam=p.camera;
+    }
+    turnHead(gaze,p.lookYaw,p.lookUp ?? .25);
+    return;
+  }
   if (!p.elevation || set.game || calm) return;
   gaze.up = p.elevation * (set.cam === 'first' ? .81 : 1);
   gaze.hold = 1.6;
@@ -423,8 +444,8 @@ function changeVehicle(b,kind) {
   equip(b,kind);
 }
 function putBike(x, z, yaw = 0) {
-  gaze.yaw = gaze.up = gaze.hold = 0;
-  gaze.arrival = false;
+  if(preferredCamera){set.cam=preferredCamera;preferredCamera=null;}
+  preset(gaze,'center',true);
   const b = G.bike;
   if (play) { play.encounters.reset(); play.conversations?.reset(); play.bubbles.length = 0; ui.bubbles([]); }
   rung = 0;
@@ -435,14 +456,16 @@ const toStart = () => putBike(-1082, -1212, Math.atan2(-104, 228));
 const down = new Set();
 addEventListener('keydown', e => {
   if (broken || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (open) act.close(); else if (mode !== 'title' && G) act.menu(); return; } if (open || mode === 'title' || !G) return; if (/^(Arrow|Space)/.test(e.code)) { if (e.code === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); } down.add(e.code); down.add('k:' + e.key.toLowerCase()); if (e.repeat) return;
-  const k = e.key.toLowerCase(); if (e.code === 'Space') act.bell(); else if (k === 'e') act.stop(); else if (k === 'm') act.map(); else if (k === 'f' || e.key === '/') { e.preventDefault(); act.find(true); } else if (k === 'c') act.set('cam', set.cam === 'first' ? 'third' : 'first'); else if (k === 'p') act.photo(); else if (k === 'g' && route && !run) auto = !auto; else if (k === 'r') act.set('radio', (set.radio + 1) % STATIONS.length);
+  const k = e.key.toLowerCase(); if (e.code === 'Space') act.bell(); else if (k === 'e') act.stop(); else if (k === 'm') act.map(); else if (k === 'f' || e.key === '/') { e.preventDefault(); act.find(true); } else if (k === 'c') act.set('cam', set.cam === 'first' ? 'third' : 'first'); else if (k === 'v') act.lookAt('center'); else if (k === 'b') act.lookAt('rear'); else if (k === 'p') act.photo(); else if (k === 'g' && route && !run) auto = !auto; else if (k === 'r') act.set('radio', (set.radio + 1) % STATIONS.length);
 });
 addEventListener('keyup', e => { down.delete(e.code); down.delete('k:' + e.key.toLowerCase()); }); addEventListener('blur', () => { act.release(); if (!broken && run && !open) act.menu(); });
 const gaze = { yaw: 0, up: 0, id: null, x: 0, y: 0, hold: 0 };
-// the mouse looks around; a finger on the picture does so only if the rider asked for it in the menu, and never by a mere tap
-canvas.addEventListener('pointerdown', e => { if (mode === 'title') return; if (e.pointerType === 'touch') { ui.fingers(); if (!set.look) return; } if (gaze.id === null) { Object.assign(gaze, { id: e.pointerId, x: e.clientX, y: e.clientY, far: e.pointerType !== 'touch' }); canvas.setPointerCapture(e.pointerId); } });
-canvas.addEventListener('pointermove', e => { if (gaze.id !== e.pointerId) return; if (!gaze.far) { if (Math.hypot(e.clientX - gaze.x, e.clientY - gaze.y) < 14) return; gaze.far = true; gaze.x = e.clientX; gaze.y = e.clientY; } const k = 2.6 / Math.min(innerWidth, 1000); gaze.yaw = Math.max(-2.3, Math.min(2.3, gaze.yaw - (e.clientX - gaze.x) * k)); gaze.up = Math.max(-.45, Math.min(1.05, gaze.up + (e.clientY - gaze.y) * k)); gaze.x = e.clientX; gaze.y = e.clientY; gaze.hold = 1.6; });
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (gaze.id === e.pointerId) gaze.id = null; });
+dragView(canvas, gaze, type => {
+  if (mode === 'title' || open || broken) return false;
+  if (type !== 'touch') return true;
+  ui.fingers();
+  return set.look || document.getElementById('b360')?.getAttribute('aria-expanded') === 'true';
+}, () => act.lookAt('center'));
 /** With thumbs on glass, a bicycle that already points down the street keeps to its line by itself. */
 let rails = null, railsAt = 0;
 function along() { const b = G.bike; if (b.v < 1.5) return 0; if (--railsAt < 0) { railsAt = 6; const s = G.city.nearestStreet(b.x, b.z, e => e.kind <= 5, 30); rails = s && s.d < s.edge.w / 2 + 1 ? s.edge.path.at(s.s) : null; } if (!rails) return 0; const fx = Math.sin(b.yaw), fz = -Math.cos(b.yaw), c = fx * rails.dx + fz * rails.dz, d = (fx * rails.dz - fz * rails.dx) * Math.sign(c); return Math.abs(c) < .9 ? 0 : Math.max(-.22, Math.min(.22, d * 1.1)); }
@@ -451,10 +474,22 @@ function connectedPad() {
   const pads = navigator.getGamepads?.();
   if (pads) for (const p of pads) if (p?.connected) return p;
 }
-function input() {
+let padCenter = false, waitForNeutral = false;
+function input(dt) {
   const has = (...k) => k.some(q => down.has(q)); let go = +has('ArrowUp', 'KeyW', 'k:w', 'k:z') - +has('ArrowDown', 'KeyS', 'k:s'), turn = +has('ArrowRight', 'KeyD', 'k:d') - +has('ArrowLeft', 'KeyA', 'k:a', 'k:q'), sprint = has('ShiftLeft', 'ShiftRight');
   { const h = ui.held; if (h.go || h.fast) go = 1; if (h.brake) go = -h.brake; if (h.fast) sprint = true; if (h.steering) turn = h.turn; else if (ui.touch && !turn && go > 0) turn = along(); }
-  const p = connectedPad(); feedback.pad = p?.vibrationActuator; if (p) { const a = p.axes[0] || 0, r = p.buttons[7]?.value || 0, l = p.buttons[6]?.value || 0; if (Math.abs(a) > .12) turn = a; if (r > .05) go = r; if (l > .05) go = -l; sprint ||= !!p.buttons[0]?.pressed; const gx = p.axes[2] || 0, gy = p.axes[3] || 0; if (Math.hypot(gx, gy) > .15) { gaze.yaw += (gx * 2 - gaze.yaw) * .12; gaze.up += (-gy * .9 - gaze.up) * .12; gaze.hold = .5; } const b = !!p.buttons[2]?.pressed, m = !!p.buttons[9]?.pressed; const x = !!p.buttons[3]?.pressed; if (x && !padStop) act.stop(); padStop = x; if (b && !padBell) act.bell(); if (m && !padMenu) open ? act.close() : act.menu(); padBell = b; padMenu = m; }
+  const pan = +has('KeyL') - +has('KeyJ'), tilt = +has('KeyI') - +has('KeyK');
+  if (pan || tilt) turnHead(gaze, pan * dt * 2.6, tilt * dt * 1.65);
+  const p = connectedPad(); feedback.pad = p?.vibrationActuator; if (p) { const a = p.axes[0] || 0, r = p.buttons[7]?.value || 0, l = p.buttons[6]?.value || 0; if (Math.abs(a) > .12) turn = a; if (r > .05) go = r; if (l > .05) go = -l; sprint ||= !!p.buttons[0]?.pressed; const gx = p.axes[2] || 0, gy = p.axes[3] || 0; const magnitude = Math.hypot(gx, gy);
+    if (magnitude <= .16) waitForNeutral = false;
+    if (!waitForNeutral && magnitude > .16) {
+      const rate = Math.min(1, (magnitude - .16) / .84) * dt / magnitude;
+      turnHead(gaze, gx * rate * 3.2, -gy * rate * 2);
+    }
+    const center = !!p.buttons[11]?.pressed;
+    if (center && !padCenter) { act.lookAt('center'); waitForNeutral = true; }
+    padCenter = center;
+    const b = !!p.buttons[2]?.pressed, m = !!p.buttons[9]?.pressed; const x = !!p.buttons[3]?.pressed; if (x && !padStop) act.stop(); padStop = x; if (b && !padBell) act.bell(); if (m && !padMenu) open ? act.close() : act.menu(); padBell = b; padMenu = m; }
   return { go, turn, sprint };
 }
 
@@ -560,7 +595,8 @@ function camera(dt, now) {
       b.pose(0);
     }
   }
-  if (gaze.id === null) { if (gaze.hold > 0) gaze.hold -= dt * (Math.abs(b.v) > 1 ? 1 : .25); else { const k = Math.exp(-dt * 3); gaze.yaw *= k; gaze.up *= k; } } { const z = calm ? 0 : (b.sprinting ? 6 : moto ? Math.min(7,b.v*.38) : 0) - b.brake * 1.6; if (Math.abs(z - zoom) > .02) zoom += (z - zoom) * (1 - Math.exp(-dt * 3)); lens(zoom); } b.group.visible = true; if (stops.seated) { b.first = false; stops.view(cam, look, gaze); snap = true; return; } const first = set.cam === 'first' && !b.impact?.fall; b.first = first; const rest = Math.abs(b.v) < .4 && mode !== 'tour' ? Math.min(1, idle += dt * .5) : (idle = 0), shake = calm ? 0 : Math.min(1, Math.abs(b.v) / 9), bob = Math.sin(b.crank * 2) * .008 * shake * (b.effort || 0) + Math.sin(b.dist * 5.1) * .003 * shake;
+  updateLook(gaze, dt, b.v);
+  { const z = calm ? 0 : (b.sprinting ? 6 : moto ? Math.min(7,b.v*.38) : 0) - b.brake * 1.6; if (Math.abs(z - zoom) > .02) zoom += (z - zoom) * (1 - Math.exp(-dt * 3)); lens(zoom); } b.group.visible = true; if (stops.seated) { b.first = false; stops.view(cam, look, gaze); snap = true; return; } const first = set.cam === 'first' && !b.impact?.fall; b.first = first; const rest = Math.abs(b.v) < .4 && mode !== 'tour' ? Math.min(1, idle += dt * .5) : (idle = 0), shake = calm ? 0 : Math.min(1, Math.abs(b.v) / 9), bob = Math.sin(b.crank * 2) * .008 * shake * (b.effort || 0) + Math.sin(b.dist * 5.1) * .003 * shake;
   if (first) { let d = b.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw = snap ? b.yaw : camYaw + d * (1 - Math.exp(-dt * 14)); const s = Math.sin(camYaw), c = Math.cos(camYaw), port = cam.aspect < 1 ? .16 : 0;
     const dive = calm ? 0 : b.dive || 0;
     const sway = calm ? 0 : Math.sin(b.crank) * (b.effort || 0) * (b.sprinting ? .034 : .017);
@@ -569,12 +605,12 @@ function camera(dt, now) {
     const rise=cart?1.77:board?1.68:moto?1.49:1.6;
     const bounce=calm?0:cart?.022*shake*Math.sin(gait*4*Math.PI):board?b.kickWeight*.035*Math.sin(b.kick*6.28):0;
     cam.position.set(b.x - s * (distance - dive * .075) + c * sway,
-      rise + bounce + bob + b.h * 1.4 - dive * .052, b.z + c * (distance + (b.model?0:.02) - dive * .075) + s * sway); const t = b.steer * .5, g = camYaw + t + gaze.yaw; up += ((rest > .6 ? .10 : 0) - up) * (1 - Math.exp(-dt * 1.6)); const e = (cart?-.207:board?-.24:-.178) + up + gaze.up - (calm ? 0 : .024 * dive + .037 * b.bump - .24 * (b.pitch || 0)), ce = Math.cos(e) * 10; look.set(cam.position.x + Math.sin(g) * ce, cam.position.y + Math.sin(e) * 10, cam.position.z - Math.cos(g) * ce); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(-b.lean * (calm ? .1 : .42)); }
+      rise + bounce + bob + b.h * 1.4 - dive * .052, b.z + c * (distance + (b.model?0:.02) - dive * .075) + s * sway); const t = b.steer * .5, g = camYaw + t + gaze.yaw; up += ((rest > .6 ? .10 : 0) - up) * (1 - Math.exp(-dt * 1.6)); const e = Math.max(-1.47,Math.min(1.47,(cart?-.207:board?-.24:-.178) + up + gaze.up - (calm ? 0 : .024 * dive + .037 * b.bump - .24 * (b.pitch || 0)))), ce = Math.cos(e) * 10; look.set(cam.position.x + Math.sin(g) * ce, cam.position.y + Math.sin(e) * 10, cam.position.z - Math.cos(g) * ce); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(-b.lean * (calm ? .1 : .42)); }
   else { // over the right shoulder. The camera has weight: it swings out in bends, falls back when the rider pulls away and leans a little with the bike
     let d = b.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); swing += (d * 10 - swing * 5.2) * Math.min(dt, .05); camYaw = snap ? b.yaw : camYaw + swing * Math.min(dt, .05); if (snap) { swing = 0; pull = b.v; } pull += (b.v - pull) * (1 - Math.exp(-dt * 1.7));
     const a = camYaw + gaze.yaw, s = Math.sin(a), c = Math.cos(a), tall = cam.aspect < 1, side = tall ? .25 : .62; let r = 0; const R = Math.max(2.9, Math.min(4.9, (tall ? 4.1 : 4.45) + (b.v - pull) * .22 + Math.abs(b.v) * .05)) + (tall ? .5 : 0) + (cart?1.82:board?.36:0); while (r < R && G.city.clearance(b.x - s * (r + .5) + c * side, b.z + c * (r + .5) + s * side, .35) > .28) r += .3; r = Math.min(r, R);
-    cp.set(b.x - s * r + c * side, (cart?2.36:1.78) + (R - r) * .30 + gaze.up * -1.2 + bob * .5 + b.h * .35 + (calm ? 0 : .075 * b.bump), b.z + c * r + s * side); if (snap) eye.copy(cp); else eye.lerp(cp, 1 - Math.exp(-dt * (gaze.id === null ? 11 : 18)));
-    cl.set(b.x + s * 5 + c * side * .55, 1.0 + gaze.up * 5, b.z - c * 5 + s * side * .55); if (snap) look.copy(cl); else look.lerp(cl, 1 - Math.exp(-dt * 13)); cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); if (!calm) cam.rotateZ(-b.lean * .16);
+    cp.set(b.x - s * r + c * side, (cart?2.36:1.78) + (R - r) * .30 + Math.max(-1.08,gaze.up * -1.2) + bob * .5 + b.h * .35 + (calm ? 0 : .075 * b.bump), b.z + c * r + s * side); if (snap || gaze.free || gaze.target) eye.copy(cp); else eye.lerp(cp, 1 - Math.exp(-dt * (gaze.id === null ? 11 : 18)));
+    cl.set(b.x + s * 5 + c * side * .55, 1.0 + gaze.up * 5, b.z - c * 5 + s * side * .55); if (snap || gaze.free || gaze.target) look.copy(cl); else look.lerp(cl, 1 - Math.exp(-dt * 13)); cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); if (!calm) cam.rotateZ(-b.lean * .16);
   }
   // Local offsets are re-applied to the clean view each frame, never
   // added to the camera springs. Keep the horizon steady on reduced motion.
@@ -629,7 +665,7 @@ function step(dt, now, catchUp = false) {
     if (menu && !padMenu) act.close();
     padMenu = menu;
   }
-  if (live) { if (!auto) { pushing=null; held=jam=0; } let i = input();
+  if (live) { if (!auto) { pushing=null; held=jam=0; } let i = input(dt);
     if (open) return;
     if (run && !run.started && i.go <= 0) i.go = 0;
     stops.look(dt, mode === 'ride' && !auto && !run); if (stops.at) { stops.update(dt, i); i = { go: 0, turn: 0 }; b.v = 0; } else { stops.update(dt, i); if (auto) { if (i.go || i.turn) { if (mode !== 'tour') auto = false; else if (i.go < 0) i = { go: -1, turn: 0 }; else i = steerSelf(b, dt); } else i = steerSelf(b, dt); } } b.first=set.cam==='first' && !stops.seated;
@@ -662,7 +698,7 @@ function step(dt, now, catchUp = false) {
       if (d < coast) { coast = d; shore = p; }
     }); b.exposure = exposure(G.city,b.x,b.z,coast); if (!ui.clear) ui.tick(Math.abs(b.v) * 3.6, name); const c = document.getElementById('mini'); if (c && !open && !ui.clear) G.maps.mini(c, b, route, target, reached, !set.game || run ? null : play.cat || play.tip, run?.ghost()); } }
   G.ground.focus(b.x,b.z);
-  if(mode!=='title')G.fronts.focus(b.x,b.z);
+  if(mode!=='title'){G.fronts.focus(b.x,b.z);G.relief.focus(b.x,b.z);}
   camera(dt, now); if (!open && mode !== 'title' && level > 0 && !THRIFT) G.probe.update(b.x, b.z, sky.hour); if (mode !== 'title') b.lamp.intensity = (b.vehicle==='skateboard'||b.vehicle==='carrossa') ? 0 : Math.max(b.wet ? .4 : 0,sky.night.value) * 60; const f = mode === 'title' ? { x: cam.position.x, z: cam.position.z } : b; { const y = gazeAt(); const L = G.scatters, begin = performance.now();
     beamBlockers(b,life.cast);
     // A single deadline covers façade construction, culling and instance uploads.
@@ -840,8 +876,14 @@ async function boot() {
   const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
   const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
   const studyId=new URLSearchParams(location.search).get('place');
-  const atlas=/^atlas-[ce]\d{1,3}$/.test(studyId)?await import('./atlas.js'):null;
-  const study=atlas?await atlas.district(studyId):null;
+  const record=viewRecord(studyId);
+  const sector=record?.[6]?'atlas-'+record[6]:studyId;
+  const atlas=record || /^atlas-[ce]\d{1,3}$/.test(sector)?await import('./atlas.js'):null;
+  const study=record && !record[6] ? {parts:[]} : atlas?await atlas.district(sector):null;
+  if (record && study) {
+    const [,,fr,x,z,bearing]=record;
+    Object.assign(study,{fr,x,z,bearing,slug:studyId,front:record[8]});
+  }
   const ways = grab('data/walks.json').then(r => r.json()).then(data=>study?.parts.length?data:new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
   const wait = async f => {
     phase=f>=.99?'first-frame':f>=.97?'shaders':f>=.95?'riders':
@@ -880,7 +922,7 @@ async function boot() {
   const [me, ...cast] = await folk, bike = new Bike(scene, city); bike.rider = new Rider(me, bike, await cloth);
   await rest(); detail.hours(hour); const life = new Life(scene, city, sky.time, sky.night, marks, cast, detail.cafes, props.guards, props.carts, undefined, props.benches); life.hour = hour; await rest();
   const road = new RoadDetails(scene, city);
-  city.roofs = null; city.roofLimit=128; G = { ground, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city,bike), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
+  city.roofs = null; city.roofLimit=128; G = { ground, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, relief:detail.relief, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city,bike), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
   if(PHONE) for(const [name,rows] of Object.entries(life.fleet)) {
     if(name!=='bus') carShadow(rows[0],rows[2].geometry);
   }
@@ -963,7 +1005,10 @@ async function boot() {
     if (h || id) {
       G.find = new Finder(city);
       // A wide angle on the two towers, independent of the Gardens race gate.
-      if(h)shared=G.find.point(h[1]);
+      if(h){
+        shared=G.find.point(h[1]);
+        attachView(shared,location.hash,city);
+      }
       else if(id==='5km')shared={coast:true};
       else if(id==='maarif')shared={...PLACES.find(p=>p.id==='twins'),
         arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
