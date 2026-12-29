@@ -14,7 +14,7 @@ import {detailsOnRide,clue} from '../src/photo-details.js';
 
 const read=k=>file(new URL('../'+k,import.meta.url));
 const json=k=>JSON.parse(read(k+'.json')),f=k=>read('data/network/'+k+'.bin'),load=k=>json('data/network/'+k);
-const index=new Map(locations(json('facades/reseau')).map(p=>[p.id,p]));
+const index=new Map(locations(json('data/reseau')).map(p=>[p.id,p]));
 const book=load('starts'),raw=json('data/city'),all=[[0,0,35000]];
 linkDistrict(raw,{parts:book.keys.map(load),shore:load('shore'),profiles:load('profiles'),
  estates:load('west'),verges:load('verges'),trackwork:trackwork(load('trackwork'),all),path:all});

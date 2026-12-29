@@ -7,7 +7,7 @@ import {linkDistrict} from '../src/atlas.js';
 import {Directions} from '../src/directions.js';
 
 const json=p=>JSON.parse(file(p+'.json','utf8')),cache=new Map();
-const trips=json('facades/traversees'),ids=new Set();
+const trips=json('data/traversees'),ids=new Set();
 function read(k){
   if(!cache.has(k))cache.set(k,json('data/network/'+k));
   return cache.get(k);

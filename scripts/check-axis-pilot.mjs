@@ -21,7 +21,7 @@ linkDistrict(raw,{parts:catalog.keys.map(tile),shore:tile('shore'),profiles:tile
 const city=new City(raw);
 parkingPlan(city);
 const parked=parkedCars(city,[1,2,3,4,5]);
-const routes=read('facades/reseau').roads.filter(r=>r.route);
+const routes=read('data/reseau').roads.filter(r=>r.route);
 assert.ok(routes.length>=374 && parked.length>=615);
 const hz=20,dt=1/hz;
 const stats={arrived:0,parked:parked.length,plannedMetres:0,riddenMetres:0,maxOffset:0};

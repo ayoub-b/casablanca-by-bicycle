@@ -19,31 +19,41 @@ const fronts=survey(city),slugs=new Set(),names=new Set(),offsets=[];
 planElevations(city);
 assert.equal(fronts.size,864);
 assert.equal([...fronts.values()].filter(s=>s.upper).length,459);
-// Keep photo attribution and share links in sync without shipping the
-// gallery, reference images or URLs in the game bundle.
-const gallery=readFileSync(new URL('../facades/visite.html',import.meta.url),'utf8');
-const models=JSON.parse(gallery.match(/^const data=(.+);$/m)[1]);
-assert.equal(models.length,fronts.size);
-assert.equal(new Set(models.map(row=>row[2])).size,fronts.size);
-const sources=JSON.parse(readFileSync(new URL('../facades/sources.json',import.meta.url)));
-assert.deepEqual(Object.keys(references),Object.keys(sources));
-for(const [district,area,id,name,slug,level,note,url,day,dusk,street,image,upper] of models){
-  const shop=fronts.get(id);
-  assert.equal(!!upper,!!shop.upper,shop.name);
-  assert.deepEqual(districts[shop.district],[area,district]);
-  assert.equal(shop.name,name);
-  assert.equal(shop.slug,slug);
-  assert.equal(level,sources[id]?.level??'none',name);
-  assert.equal(note,sources[id]?.note??'',name);
-  assert.equal(image,sources[id]?.image??'',name);
-  assert.equal(url,sources[id]?.url??'',name);
+// Validate the game independently of the offline photographic archive.
+assert.equal(Object.keys(references).length,135);
+for(const [id,ref] of Object.entries(references)){
+  const shop=fronts.get(Number(id));
+  assert.ok(shop,id);
+  assert.ok(['front','partial','historic','building','brand'].includes(shop.design.level),id);
+  assert.ok(ref,id);
 }
-for(const [id,source] of Object.entries(sources)){
-  assert.ok(fronts.has(Number(id)),id);
-  assert.ok(['front','partial','historic','building','brand'].includes(source.level),id);
-  assert.equal(fronts.get(Number(id)).design.level,source.level,id);
-  assert.equal(new URL(source.url).protocol,'https:',id);
-  assert.ok(source.note.trim(),id);
+const archive=process.env.CASA_PRIVATE_ARCHIVE;
+if(archive){
+  const {join}=await import('node:path');
+  const gallery=readFileSync(join(archive,'visite.html'),'utf8');
+  const models=JSON.parse(gallery.match(/^const data=(.+);$/m)[1]);
+  assert.equal(models.length,fronts.size);
+  assert.equal(new Set(models.map(row=>row[2])).size,fronts.size);
+  const sources=JSON.parse(readFileSync(join(archive,'sources.json')));
+  assert.deepEqual(Object.keys(references),Object.keys(sources));
+  for(const [district,area,id,name,slug,level,note,url,day,dusk,street,image,upper] of models){
+    const shop=fronts.get(id);
+    assert.equal(!!upper,!!shop.upper,shop.name);
+    assert.deepEqual(districts[shop.district],[area,district]);
+    assert.equal(shop.name,name);
+    assert.equal(shop.slug,slug);
+    assert.equal(level,sources[id]?.level??'none',name);
+    assert.equal(note,sources[id]?.note??'',name);
+    assert.equal(image,sources[id]?.image??'',name);
+    assert.equal(url,sources[id]?.url??'',name);
+  }
+  for(const [id,source] of Object.entries(sources)){
+    assert.ok(fronts.has(Number(id)),id);
+    assert.ok(['front','partial','historic','building','brand'].includes(source.level),id);
+    assert.equal(fronts.get(Number(id)).design.level,source.level,id);
+    assert.equal(new URL(source.url).protocol,'https:',id);
+    assert.ok(source.note.trim(),id);
+  }
 }
 assert.equal(districts.length,35);
 for(const [i,[slug]] of districts.entries()){

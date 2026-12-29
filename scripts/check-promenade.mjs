@@ -16,7 +16,7 @@ trackStops(city,[],[],[],()=>{});
 // The game has already queried and indexed roofs before it opens the menu.
 city.roof(0,0);city.roofLimit=128;
 const graph=routingTable(readFileSync(new URL('../data/network/routing.bin',import.meta.url)),catalog);
-const paths=json('facades/traversees').map(({id})=>{
+const paths=json('data/traversees').map(({id})=>{
   // The simplified lines on the public plan can differ from the actual ride.
   const slug='traversee-'+id,line=read(slug).line;
   let x=0,z=0;
@@ -26,7 +26,7 @@ for(const id of ['wl-1fe','1n7-1o9']){
   const plan=graph.lookup(...id.split('-').map(x=>parseInt(x,36)));
   paths.push({slug:'traversee-'+id,path:new Path(plan.points)});
 }
-const points=locations(json('facades/reseau'));
+const points=locations(json('data/reseau'));
 let series=0,photos=0,creative=0,longest=0,firsts=0,worst=0,repeatedAngles=0;
 for(const {path,slug} of paths){
   const refs=onRide(points,path);

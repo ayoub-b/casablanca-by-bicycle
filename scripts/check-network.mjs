@@ -10,7 +10,7 @@ function read(k){
   if(!cache.has(k))cache.set(k,json('data/network/'+k));
   return cache.get(k);
 }
-const {roads,districts}=json('facades/reseau'),catalog=read('starts');
+const {roads,districts}=json('data/reseau'),catalog=read('starts');
 assert.equal(districts.length,16);
 assert.deepEqual(catalog.names,roads.map(r=>r.name));
 assert.equal(new Set(catalog.keys).size,catalog.keys.length);

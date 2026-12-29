@@ -30,7 +30,7 @@ const get=key=>{
   if(!cache.has(key))cache.set(key,read('data/network/'+key));
   return cache.get(key);
 };
-const routes=read('facades/traversees');
+const routes=read('data/traversees');
 for(const {id,metres} of routes){
   const {track}=await crossing('traversee-'+id,get);
   assert.ok(Math.abs(track.length-metres)<1,id);

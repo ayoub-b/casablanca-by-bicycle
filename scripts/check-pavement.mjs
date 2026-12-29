@@ -28,8 +28,8 @@ for(const x of [boundary-9,boundary,boundary+9])for(const eps of [-1e-8,-1e-12,0
 }
 const read=key=>JSON.parse(file('data/network/'+key+'.json'));
 const graph=routingTable(file('data/network/routing.bin'),read('starts'));
-const routes=JSON.parse(file('facades/reseau.json')).roads.filter(r=>r.route).map(({route:[a,b]})=>a+'-'+b);
-const rides=JSON.parse(file('facades/traversees.json')).map(t=>t.id);
+const routes=JSON.parse(file('data/reseau.json')).roads.filter(r=>r.route).map(({route:[a,b]})=>a+'-'+b);
+const rides=JSON.parse(file('data/traversees.json')).map(t=>t.id);
 const cases=['1ji-1ih','1ih-1ji','1n7-1o9','1o9-1n7','1ji-1jk','2gp-2gq','2fz-2g0','zr-zp'];
 const points=['ww-wz-ww','1dd-hk-1gu','z4-1jc-z4','aq-yu-56','148-1yi-171','q7-pf-q7'];
 const via=file('data/network/via.bin'),budget=via.buffer.slice(via.byteOffset,via.byteOffset+via.byteLength);

@@ -18,7 +18,7 @@ const G=routingTable(file('data/network/routing.bin'),read('starts'));
 const pair=(a,b)=>G.lookup(parseInt(a,36),parseInt(b,36));
 const via=(a,v,b)=>planVia(a,v,b,pair,budget);
 const full=process.argv.includes('--all');
-const plan=json('facades/reseau'),photos=locations(plan);
+const plan=json('data/reseau'),photos=locations(plan);
 let routes=0,steps=0,views=0,peak=0,peakBudget=0;
 for(const id of ['ww-wz-ww','1dd-hk-1gu','z4-1jc-z4','aq-yu-56','148-1yi-171','q7-pf-q7']){
   const [a,v,b]=id.split('-');

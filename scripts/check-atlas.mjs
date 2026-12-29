@@ -6,7 +6,7 @@ import {Walks} from '../src/walks.js';
 import {district,linkDistrict,studyStart,localWalks} from '../src/atlas.js';
 import {survey} from '../src/address-book.js';
 const source=file('data/city.json','utf8'),read=k=>JSON.parse(file('data/atlas/'+k+'.json','utf8'));
-const stops=read('stops'),routes=JSON.parse(file('facades/atlas.json','utf8'));
+const stops=read('stops'),routes=JSON.parse(file('data/atlas.json','utf8'));
 const list=routes.flatMap(r=>r[4].map(o=>o[0]));
 assert.equal(routes.length,154);
 assert.equal(list.length,181);

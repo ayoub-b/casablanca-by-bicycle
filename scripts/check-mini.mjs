@@ -12,7 +12,7 @@ const g={
   lineTo(x,z){commands.push([...this.last,x,z]);this.last=[x,z]},
   stroke(){},drawImage(...args){this.draw=args}
 };
-const data=JSON.parse(fs.readFileSync('facades/traversees.json','utf8'));
+const data=JSON.parse(fs.readFileSync('data/traversees.json','utf8'));
 let full=0,local=0;
 for(const {points:pts} of data){
   const path={pts};

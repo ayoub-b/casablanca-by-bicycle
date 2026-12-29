@@ -16,7 +16,7 @@ export function locations(data){
 function references(){
   if(catalog)return catalog;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
-  return catalog=fetch(new URL('../facades/reseau.json',import.meta.url),{signal:controller.signal})
+  return catalog=fetch(new URL('../data/reseau.json',import.meta.url),{signal:controller.signal})
     .then(r=>r.ok?r.json():Promise.reject()).then(locations).catch(()=>{catalog=null;return []})
     .finally(()=>clearTimeout(timer));
 }
@@ -75,9 +75,9 @@ export function hint(points,seen,view,path){
 }
 
 const words={
-  fr:['Carnet de vues','Garder cette vue','Ma balade','Repère retrouvé','Ralentis à moins de 9 km/h','Regarde à gauche','Regarde à droite','Plus loin sur le parcours','À vol d’oiseau','Photo Carte.ma','Revoir','Copier','Retirer','Confirmer le retrait','Vue enregistrée sur cet appareil','Lien copié','Stockage indisponible','Déjà dans le carnet','Repères photo indisponibles','Lien enregistré sans miniature','Vue libre','Les miniatures restent sur cet appareil. Le lien rouvre la vue au même endroit et sous le même angle. La circulation peut changer.'],
-  en:['View journal','Save this view','My ride','Viewpoint matched','Slow down below 9 km/h','Look left','Look right','Further on your ride','Straight-line distance','Carte.ma photo','Revisit','Copy','Remove','Confirm removal','View saved on this device','Link copied','Storage unavailable','Already saved','Photo locations unavailable','Link saved without thumbnail','Free view','Thumbnails stay on this device. Links restore the position and angle. Street activity changes over time.'],
-  ar:['دفتر المشاهد','احفظ هذا المنظر','جولتي','وجدت موقع الصورة','خفّف السرعة إلى أقل من 9 كم/س','انظر يسارًا','انظر يمينًا','على مسارك','على خط مستقيم','صورة Carte.ma','مشاهدة','نسخ','حذف','تأكيد الحذف','حُفظ المنظر على هذا الجهاز','نُسخ الرابط','التخزين غير متاح','محفوظ من قبل','مواقع الصور غير متاحة','حُفظ الرابط دون صورة مصغرة','منظر حر','تبقى الصور المصغرة على جهازك. يعيد الرابط موقعك وزاوية النظر بينما تتغير حركة الشارع.']
+  fr:['Carnet de vues','Garder cette vue','Ma balade','Repère retrouvé','Ralentis à moins de 9 km/h','Regarde à gauche','Regarde à droite','Plus loin sur le parcours','À vol d’oiseau','Revoir','Copier','Retirer','Confirmer le retrait','Vue enregistrée sur cet appareil','Lien copié','Stockage indisponible','Déjà dans le carnet','Repères photo indisponibles','Lien enregistré sans miniature','Vue libre','Les miniatures restent sur cet appareil. Le lien rouvre la vue au même endroit et sous le même angle. La circulation peut changer.'],
+  en:['View journal','Save this view','My ride','Viewpoint matched','Slow down below 9 km/h','Look left','Look right','Further on your ride','Straight-line distance','Revisit','Copy','Remove','Confirm removal','View saved on this device','Link copied','Storage unavailable','Already saved','Photo locations unavailable','Link saved without thumbnail','Free view','Thumbnails stay on this device. Links restore the position and angle. Street activity changes over time.'],
+  ar:['دفتر المشاهد','احفظ هذا المنظر','جولتي','وجدت موقع الصورة','خفّف السرعة إلى أقل من 9 كم/س','انظر يسارًا','انظر يمينًا','على مسارك','على خط مستقيم','مشاهدة','نسخ','حذف','تأكيد الحذف','حُفظ المنظر على هذا الجهاز','نُسخ الرابط','التخزين غير متاح','محفوظ من قبل','مواقع الصور غير متاحة','حُفظ الرابط دون صورة مصغرة','منظر حر','تبقى الصور المصغرة على جهازك. يعيد الرابط موقعك وزاوية النظر بينما تتغير حركة الشارع.']
 };
 
 const viewPattern=/^(?:\?place=[a-zA-Z0-9._-]+(?:&at=\d{1,6})?)?#@-?\d+\.\d+,-?\d+\.\d+\/(?:-?\d\.\d{4},){2}-?\d\.\d{4}\/[13]$/;
@@ -110,10 +110,6 @@ function action(parent,label,click){
   const b=el('button',parent,label);b.type='button';b.className='alt';b.onclick=click;
   b.style.cssText='max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;font:600 14px/1.35 Alexandria,sans-serif;padding:7px 10px';
   return b;
-}
-function plan(parent,id,text){
-  const link=action(parent,text,()=>window.open('facades/reseau.html#'+id,'_blank','noopener'));
-  link.style.cssText+=';background:transparent;color:var(--blue);text-decoration:underline;text-underline-offset:3px;padding-inline:2px;font-size:13px';
 }
 function distance(d,lang){
   const ar=lang==='ar';
@@ -183,18 +179,17 @@ export function mountBook(menu,language,getView,capture,head){
   info.style.cssText='display:grid;gap:3px;flex:1 0 144px;max-width:100%';
   const title=el('b',info);title.dir='auto';title.style.cssText='line-height:1.4;text-align:match-parent';
   const tip=el('span',info);tip.style.cssText='font-size:13px;line-height:1.5';
-  const buttons=el('div',reference);
   const walk=el('div',sheet);
   walk.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0';
   const w={
-    fr:['Promenade photo','Suivre ces cadrages','Ne plus afficher les repères','Proposer la suite','À retrouver','En mémoire','À revoir en repassant','Cadrage personnel','Reprendre la traversée ici','Série conservée dans Mes vues','Arrête-toi près de l’appareil. Oriente le regard vers l’arc doré avec la vue 360°. Touche le déclencheur vert sur la mini-carte ou appuie sur X.','Reprendre la série','Cadrage retrouvé','depuis le départ','Mes vues','Référence sur le plan'],
-    en:['Photo ride','Follow these shots','Hide photo markers','Explore further','To find','Saved','On a return visit','Personal shot','Resume the crossing here','Series saved in My views','Stop near the camera. Use 360° to aim at the gold arc on the mini-map. Tap the green shutter on the mini-map or press X.','Resume series','Shot matched','from the start','My views','Reference on map'],
-    ar:['جولة بالصور','تتبّع هذه اللقطات','إخفاء مواقع الصور','اكتشف المزيد','ابحث عنها','محفوظة','في الجولة القادمة','لقطة شخصية','تابع عبور المدينة من هنا','تم حفظ السلسلة في مشاهدي','توقّف قرب الكاميرا. وجّه نظرك إلى القوس الذهبي على الخريطة عبر وضع 360°. اضغط زر الالتقاط الأخضر على الخريطة أو اضغط X.','تابع السلسلة','تم ضبط اللقطة','من البداية','مشاهدي','المرجع على الخريطة']
+    fr:['Promenade photo','Suivre ces cadrages','Ne plus afficher les repères','Proposer la suite','À retrouver','En mémoire','À revoir en repassant','Cadrage personnel','Reprendre la traversée ici','Série conservée dans Mes vues','Arrête-toi près de l’appareil. Oriente le regard vers l’arc doré avec la vue 360°. Touche le déclencheur vert sur la mini-carte ou appuie sur X.','Reprendre la série','Cadrage retrouvé','depuis le départ','Mes vues'],
+    en:['Photo ride','Follow these shots','Hide photo markers','Explore further','To find','Saved','On a return visit','Personal shot','Resume the crossing here','Series saved in My views','Stop near the camera. Use 360° to aim at the gold arc on the mini-map. Tap the green shutter on the mini-map or press X.','Resume series','Shot matched','from the start','My views'],
+    ar:['جولة بالصور','تتبّع هذه اللقطات','إخفاء مواقع الصور','اكتشف المزيد','ابحث عنها','محفوظة','في الجولة القادمة','لقطة شخصية','تابع عبور المدينة من هنا','تم حفظ السلسلة في مشاهدي','توقّف قرب الكاميرا. وجّه نظرك إلى القوس الذهبي على الخريطة عبر وضع 360°. اضغط زر الالتقاط الأخضر على الخريطة أو اضغط X.','تابع السلسلة','تم ضبط اللقطة','من البداية','مشاهدي']
   }[language];
   const status=el('span',sheet);status.setAttribute('role','status');
   status.style.cssText='color:#105852;font-size:14px;line-height:1.5';
   const cards=el('div',sheet);cards.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:14px';
-  const help=el('small',sheet,t[21]);help.style.cssText='color:var(--soft);line-height:1.55;margin-top:12px';
+  const help=el('small',sheet,t[20]);help.style.cssText='color:var(--soft);line-height:1.55;margin-top:12px';
   // A hash-only change does not run the game's startup parser. Re-enter
   // in this same tab instead of creating a second WebGL context on mobile.
   const open=url=>{
@@ -215,9 +210,9 @@ export function mountBook(menu,language,getView,capture,head){
     ar:['جارٍ تحميل المواقع…','انظر نحو الأفق','ابتعد عن الجدار أو عُد إلى المسار لحفظ منظر قابل للمشاركة.','حدد الرابط لنسخه يدويًا.']
   }[language];
   const facade={
-    fr:['Détails d’architecture','Vues de rue','Comparer avec l’album'],
-    en:['Architectural details','Street views','Compare with album'],
-    ar:['تفاصيل معمارية','مشاهد الشوارع','قارن مع الألبوم']
+    fr:['Détails d’architecture','Vues de rue'],
+    en:['Architectural details','Street views'],
+    ar:['تفاصيل معمارية','مشاهد الشوارع']
   }[language];
   let points=[],loaded=false,serial=0,index=new Map(),expanded=false,details=false,showAll=false;
   // Paused here. Toggling the preview, paging saved shots and copying links
@@ -293,7 +288,7 @@ export function mountBook(menu,language,getView,capture,head){
             expand.setAttribute('data-all','');expand.setAttribute('aria-expanded',String(showAll));
           }
           const begin=stops=>{
-            if(!stops.length){status.textContent=t[18];return}
+            if(!stops.length){status.textContent=t[17];return}
             showAll=false;startWalk(path,stops,rows,slug);
             if(head)attachShutter(path,slug,head,getView,capture);
             refresh();summary.focus({preventScroll:true});
@@ -314,17 +309,17 @@ export function mountBook(menu,language,getView,capture,head){
             }
             action(walk,w[2],()=>{path.journal.shutter?.hide();delete path.journal;expanded=false;refresh();summary.focus({preventScroll:true})});
           }
-        }else el('small',walk,t[18]);
+        }else el('small',walk,t[17]);
       }
     }
     count.textContent=String(rows.length);
     title.textContent=roadName||view.street||t[2];
-    tip.textContent=view.valid===false?messages[2]:!loaded?messages[0]:!road?(points.length?t[20]:t[18]):
+    tip.textContent=view.valid===false?messages[2]:!loaded?messages[0]:!road?(points.length?t[19]:t[17]):
       suggestion.along||suggestion.direct?t[suggestion.along?7:8]+' · '+distance(suggestion.d,language):
       suggestion.ready?(road.id?t[3]:w[12])+' ✓':Math.abs(suggestion.turn)>25?
         t[suggestion.turn<0?5:6]+' · '+Math.abs(suggestion.turn)+'°':suggestion.tilted?messages[1]:t[4];
     if(road)tip.textContent+=' · '+referenceLabel(road,language)+(!road.id?' · '+(clue(road.detail,language)||subjectName(road,language)||w[7]):'');
-    saveSlot.replaceChildren();buttons.replaceChildren();cards.replaceChildren();
+    saveSlot.replaceChildren();cards.replaceChildren();
     cards.style.marginTop=rows.length?'14px':'0';
     sheet.setAttribute('aria-busy',String(!loaded));
     const duplicate=rows.some(r=>r.url===fragment&&(r.id||r.walk||!suggestion?.ready));
@@ -333,16 +328,15 @@ export function mountBook(menu,language,getView,capture,head){
     else if(duplicate&&road&&view.valid!==false)title.textContent=pageNames[5]+' · '+title.textContent;
     saveSlot.style.order=distant||duplicate?'-1':'1';
     reference.hidden=duplicate&&!road&&view.valid!==false&&loaded&&points.length>0;
-    const save=action(saveSlot,duplicate?'✓  '+t[17]:t[1],()=>{
+    const save=action(saveSlot,duplicate?'✓  '+t[16]:t[1],()=>{
       const result=record(view,fragment,slug,suggestion?.ready?road:null,capture,language);
-      if(!result){status.textContent=t[16];return}
-      page=0;refresh();status.textContent=t[result.entry.image?14:19];summary.focus({preventScroll:true});
+      if(!result){status.textContent=t[15];return}
+      page=0;refresh();status.textContent=t[result.entry.image?13:18];summary.focus({preventScroll:true});
     });
     save.className='go';save.disabled=!loaded||view.valid===false||duplicate||!viewPattern.test(fragment);
     save.style.cssText+=duplicate?
       ';background:transparent;color:#136450;opacity:1;cursor:default;padding:0;min-height:24px;text-align:start;font-size:14px':
       ';width:100%;background:#10655c;color:#fff;font-size:15px';
-    if(road?.id)plan(buttons,road.id,t[9]);
     const pages=Math.ceil(rows.length/pageSize);
     page=Math.max(0,Math.min(pages-1,page));
     if(rows.length)el('b',cards,w[14]).style.color='#105852';
@@ -375,8 +369,8 @@ export function mountBook(menu,language,getView,capture,head){
       const actions=el('div',body);
       actions.style.cssText=portrait?'display:grid;grid-template-columns:minmax(0,1fr);gap:7px':'display:flex;flex-wrap:wrap;gap:8px';
       const link=new URL(location.pathname+entry.url,location.origin).href;
-      const revisit=action(actions,t[10],()=>{
-        if(revisit.textContent===t[10]){revisit.textContent=pageNames[2];return}
+      const revisit=action(actions,t[9],()=>{
+        if(revisit.textContent===t[9]){revisit.textContent=pageNames[2];return}
         open(link);
       });
       revisit.style.cssText+=';color:white;background:var(--blue);flex:1';
@@ -396,27 +390,23 @@ export function mountBook(menu,language,getView,capture,head){
         field.setAttribute('aria-label',messages[3]);field.dir='ltr';
         field.focus();field.select();status.textContent='';
       }
-      const copy=action(actions,t[11],async()=>{
+      const copy=action(actions,t[10],async()=>{
         try{
           await navigator.clipboard.writeText(link);
-          if(card.isConnected)copy.textContent=status.textContent=t[15];
+          if(card.isConnected)copy.textContent=status.textContent=t[14];
         }catch{if(card.isConnected)manual()}
       });
       const foot=el('div',card);
       foot.style.cssText='display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:0 10px;border-top:1px solid #e4eaf3;padding-top:4px';
-      if(source)plan(foot,source.id,w[15]);
       const topic=subjectName(entry,language);
       if(topic)el('small',body,topic).style.color='#10655c';
       const feature=clue(entry.detail,language);
-      if(feature){
-        el('small',body,feature).style.color='#10655c';
-        action(foot,facade[2],()=>window.open('facades/quartiers.html#'+entry.detail,'_blank','noopener'));
-      }
-      const remove=action(foot,t[12],()=>{
-        if(remove.textContent===t[12]){remove.textContent=t[13];remove.style.color='var(--red)';return}
+      if(feature)el('small',body,feature).style.color='#10655c';
+      const remove=action(foot,t[11],()=>{
+        if(remove.textContent===t[11]){remove.textContent=t[12];remove.style.color='var(--red)';return}
         if(writeEntries(readEntries().filter(r=>r.url!==entry.url))){
           refresh();summary.focus({preventScroll:true});
-        }else status.textContent=t[16];
+        }else status.textContent=t[15];
       });
       remove.style.cssText+=';margin-inline-start:auto;padding-inline:3px;background:transparent;color:var(--soft);font-size:13px';
     }

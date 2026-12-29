@@ -1,6 +1,6 @@
 # Casablanca à vélo · Les grands axes
 
-[Ouvrir le plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html) · [Zerktouni](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#wl) · [Driss El Harti](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1fe) · [Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1o9) · [Route d’Azemmour](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1n7)
+[Ouvrir le plan](https://ayoub-b.github.io/casablanca-by-bicycle/plan/) · [Zerktouni](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#wl) · [Driss El Harti](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#1fe) · [Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#1o9) · [Route d’Azemmour](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#1n7)
 
 ## Traverser la ville
 
@@ -14,13 +14,13 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 ## Choisir ses deux extrémités
 
-[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 314 octets) ne se charge que pour les itinéraires personnalisés.
+[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 314 octets) ne se charge que pour les itinéraires personnalisés.
 
 Sur 3 313 points, 3 219 rejoignent la même composante dans les deux sens. Les 94 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
 Le fichier `routing.bin` encode 56 639 nœuds et 77 147 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
-Les deux raccordements de la RN9 et de la RP3009 reprennent les nœuds OSM listés dans `src/outer-junctions.js`. Les rues sont chargées avec les secteurs limitrophes. Sur la RP3009, le [tronçon de 700 m](../../facades/reseau.html#traversee-1ji-1jk) remplace l’aperçu de 295 m. Pour traverser la ville, essayer [la RP3009 vers la RN9](../../facades/reseau.html#traversee-1ji-1ih) ou [le retour](../../facades/reseau.html#traversee-1ih-1ji). Les sens uniques expliquent les distances différentes.
+Les deux raccordements de la RN9 et de la RP3009 reprennent les nœuds OSM listés dans `src/outer-junctions.js`. Les rues sont chargées avec les secteurs limitrophes. Sur la RP3009, le [tronçon de 700 m](../../plan/#traversee-1ji-1jk) remplace l’aperçu de 295 m. Pour traverser la ville, essayer [la RP3009 vers la RN9](../../plan/#traversee-1ji-1ih) ou [le retour](../../plan/#traversee-1ih-1ji). Les sens uniques expliquent les distances différentes.
 
 La construction des trottoirs regroupe les recherches de chaussées par intervalle de quatre mètres. Le contrôle `node scripts/check-pavement.mjs --all` compare le graphe piéton obtenu à celui de la méthode initiale, y compris les franchissements. Il prend plusieurs minutes.
 
@@ -32,17 +32,17 @@ Le contrôle `node scripts/check-roundabouts.mjs` examine les cycles, leurs racc
 
 ## Suivre une rue
 
-Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-27p-27q) 2,20 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
+Sur le [plan des grands axes](../../plan/#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../plan/#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../plan/#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../plan/#traversee-27p-27q) 2,20 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
 
 **427 sections** totalisent 581,719 km dans le jeu, tronçons communs compris. 89 font moins de 500 m. Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
 
-Parmi ces sections, 11 suivent des voies sans nom dans leur quartier, soit 9,356 km. Chaque sélection se limite à une suite vérifiée de tronçons OSM identifiés dans le script. Les repères de début et de fin sont indiqués avec leur distance à vol d’oiseau arrondie à 5 m. Le parcours suit la chaussée et ne fait aucun détour par ces lieux. Voir [Hay Mohammadi](../../facades/reseau.html#traversee-223-222), [Aïn Chock](../../facades/reseau.html#traversee-206-201) ou [Sidi Moumen](../../facades/reseau.html#traversee-24e-24d).
+Parmi ces sections, 11 suivent des voies sans nom dans leur quartier, soit 9,356 km. Chaque sélection se limite à une suite vérifiée de tronçons OSM identifiés dans le script. Les repères de début et de fin sont indiqués avec leur distance à vol d’oiseau arrondie à 5 m. Le parcours suit la chaussée et ne fait aucun détour par ces lieux. Voir [Hay Mohammadi](../../plan/#traversee-223-222), [Aïn Chock](../../plan/#traversee-206-201) ou [Sidi Moumen](../../plan/#traversee-24e-24d).
 
 Le script `node scripts/check-axis-rides.mjs` examine les deux sens dans le graphe orienté. Il conserve les trajets d’au moins 240 m sans demi-tour brutal, avec un départ et une arrivée à moins de 20 m de leurs repères. Il échantillonne chaque segment tous les 5 m au maximum. L’écart d’orientation des tangentes doit rester sous 37° modulo 180°. Au moins 92 % du tracé doit suivre la rue à moins de 18 m, dont au moins 78 % à moins de 7 m. Aucun écart continu ne doit dépasser 80 m. Les noms voisins sont indicatifs et viennent du plan, dans un rayon de 55 m.
 
 Après un changement du graphe, régénérer les suggestions avec `node scripts/check-axis-rides.mjs --write`. Seuls deux identifiants et une distance s’ajoutent aux fiches concernées. Le navigateur charge le graphe à la demande. Les liens de reprise conservent le trajet aussi dans le centre, où le jeu peut se passer des tuiles supplémentaires.
 
-Le catalogue conserve les 2 772 identifiants de départ d’origine. Les 541 nouvelles extrémités, dont celles de [Ghandi](../../facades/reseau.html#traversee-29z-2a0) et de [Strasbourg](../../facades/reseau.html#traversee-2eq-2er), sont sélectionnables sur le plan. Le champ `corridorCount` limite la construction des couloirs de décor aux repères d’origine pour préserver la quantité de données chargée en balade libre.
+Le catalogue conserve les 2 772 identifiants de départ d’origine. Les 541 nouvelles extrémités, dont celles de [Ghandi](../../plan/#traversee-29z-2a0) et de [Strasbourg](../../plan/#traversee-2eq-2er), sont sélectionnables sur le plan. Le champ `corridorCount` limite la construction des couloirs de décor aux repères d’origine pour préserver la quantité de données chargée en balade libre.
 
 ## Ce que couvre le plan
 
@@ -68,7 +68,7 @@ Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orie
 
 Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 42 fiches comprennent environ 8,2 km de tunnels écartés et 4,2 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
 
-Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 1 046 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même départ à 14 h. Les versions récentes placent le vélo plus à droite si la voie est libre.
+Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Les images et les comparaisons sont exclues du site. Le carnet utilise les positions et les orientations.
 
 ## Raccords de voirie
 
@@ -108,7 +108,6 @@ Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), l
 
 ## Le long des axes
 
-[Comparer vingt-huit rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
 
 Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets retenus. Les 1 033 tronçons de mur et de clôture totalisent 47,06 km, après interruption aux accès, chaussées et constructions. Les 206 positions d’arbres sont déduites d’alignements cartographiés. Les 131 zones de végétation, 125 terrains de sport, 76 parkings et 142 surfaces de terre incluent des secteurs déjà représentés en vert dans les données de base. Les objets portant un identifiant négatif sont des détails interprétés d’après une prise Carte.ma. Le terrain sec et les 112 arbustes de Zefzaf se réfèrent à la vue 3002968. Sur 2 772 départs, 2 351 chargent au moins un de ces éléments dans le secteur, qui peut dépasser le champ de vision du joueur.
 
@@ -162,7 +161,7 @@ Le fichier `src/shopping-rows.js` situe 79 façades supplémentaires sur les por
 
 ## Cinq séquences de rue
 
-Les [comparaisons en jeu](../../facades/comparaisons.html#15y) gardent la même heure et le même départ. Les vues Carte.ma sont des archives de 2014. Les panneaux, les couleurs, les hauteurs et le mobilier restent des estimations. Les 31 volumes retravaillés dans cette passe comprennent 26 bâtiments déjà présents et cinq ajouts. Les numéros Microsoft désignent les lignes du fichier 033112303 de Global ML Building Footprints, comptées à partir de zéro.
+Les comparaisons en jeu gardent la même heure et le même départ. Les vues Carte.ma sont des archives de 2014. Les panneaux, les couleurs, les hauteurs et le mobilier restent des estimations. Les 31 volumes retravaillés dans cette passe comprennent 26 bâtiments déjà présents et cinq ajouts. Les numéros Microsoft désignent les lignes du fichier 033112303 de Global ML Building Footprints, comptées à partir de zéro.
 
 - **Youssef Ibn Tachafine** — Vues 3001784 à 3001788 et voies OSM 420308830 et 420308903. Cinq volumes, brise-soleil, grand portail en arc, bandeau rouge et jeunes palmiers.
 - **Oued Daoura** — Vues 2001757 à 2001761, voies OSM 596611778 et 596611780 et partie avant du contour Microsoft 189401. Douze volumes dont un alignement de garages. Les plantations s’interrompent avant que la chaussée ne se resserre.
@@ -201,13 +200,13 @@ Deux volumes complètent les lots existants sur les parcours ij et uk. Les murs 
 
 En balade, ouvre **360°** et touche **Regarder** ou appuie sur **N**. Le jeu vise une enseigne ou un bâtiment proche, s’il est visible depuis le vélo. La commande ne braque pas le guidon. Tourner soi-même la caméra interrompt le suivi. Utilise **O** ou **Carnet** pour retrouver et partager ces points de vue.
 
-Depuis le [plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-ww-wz-ww), choisis un départ, une étape et une arrivée. L’arrivée peut être le départ. Essaie la [boucle Zerktouni et Mohammed V](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-ww-wz-ww). Le trajet passe par un point du réseau à proximité de l’étape. Une destination dont l’accès imposerait un demi-tour peut nécessiter un autre point. Le jeu vérifie aussi la taille estimée des quartiers à charger avant de proposer le départ. Les enregistrements conservent la branche de la boucle, même sur une rue empruntée deux fois.
+Depuis le [plan](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#traversee-ww-wz-ww), choisis un départ, une étape et une arrivée. L’arrivée peut être le départ. Essaie la [boucle Zerktouni et Mohammed V](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-ww-wz-ww). Le trajet passe par un point du réseau à proximité de l’étape. Une destination dont l’accès imposerait un demi-tour peut nécessiter un autre point. Le jeu vérifie aussi la taille estimée des quartiers à charger avant de proposer le départ. Les enregistrements conservent la branche de la boucle, même sur une rue empruntée deux fois.
 
 Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node scripts/check-via-budget.mjs`, `node scripts/check-ride-book.mjs` et `node scripts/check-ride-sights.mjs`. La table de coût de 66 848 octets est chargée à la demande. Les 427 propositions du plan, le choix libre de deux points et les anciennes adresses restent disponibles.
 
 ## Façades, jardins et chaussées
 
-L’[album de 100 façades](https://ayoub-b.github.io/casablanca-by-bicycle/facades/relief.html#771) associe chaque élévation à une position et à un axe de visée dans le jeu. Les deux captures sont des rendus du jeu. Le lien vers Carte.ma ouvre séparément la référence de 2014. Les commerces ont pu changer, les enseignes datent de la prise de vue et la hauteur des étages hors champ reste estimée. Les 25 nouvelles études couvrent environ 585 m de façades. Sur le boulevard Oued Oum Rabia, la vue 693 utilise l’aile d’entrée d’après l’emprise Microsoft 161251 contiguë au bâtiment 142690. La vue 546 retrouve la chaussée OSM 174297761.
+Les 100 élévations sont associées à une position et à un axe de visée dans le jeu. Les comparaisons sont conservées hors ligne.
 
 Le fichier [plaster.csv](plaster.csv) recense 236 autres teintes. Le relevé hors ligne croise 1 451 vues d’archives (912 puis 539) et les contours du jeu. Une segmentation des murs avec SegFormer B0 et une projection depuis la caméra d’archive isolent les parties hautes. Les couleurs très saturées, les reflets bleus et les zones surexposées sont écartés. Le contrôle visuel porte sur les candidats conservés. Une couleur sRGB estime la teinte de l’enduit et ne permet pas de déduire le matériau actuel. Les identifiants de vue se terminent par f, l et r pour les vues de face, de gauche et de droite. Les identifiants OSM désignent des chemins OpenStreetMap et MS3 la ligne à partir de zéro du fichier Microsoft 033112303. Le recouvrement est le rapport entre intersection et union des emprises. Certains contours du jeu proviennent déjà de la même source.
 
@@ -325,7 +324,7 @@ calculs de déplacement et les prévisions. `check-axis-pilot` et
 
 Le plan propose seize boucles qui reviennent à leur point de départ.
 On peut les rouvrir par leur lien, par exemple
-`facades/reseau.html#traversee-e3-1mc-e3` pour le Maârif.
+`plan/#traversee-e3-1mc-e3` pour le Maârif.
 Leur longueur cumulée de 133,761 km inclut les tronçons partagés.
 Les seize sélections sont arrivées sans choc dans le même essai de
 circulation à 20 Hz. Les autres paires de points du réseau restent accessibles.
@@ -407,7 +406,6 @@ la géométrie des carrefours. Les contrôles de distances ne mesurent pas les F
 
 ### Photographie et orientation
 
-[Album des quartiers](https://ayoub-b.github.io/casablanca-by-bicycle/facades/quartiers.html).
 Les trente images locales sont des captures du jeu. Les vues de référence de
 Carte.ma, datées de 2014, sont consultées en ligne. Le plan propose quatre
 directions à 1 075 départs. Le cadrage par défaut utilise la face avant ou

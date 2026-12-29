@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {routingTable} from '../src/itinerary.js';
 
-const file='facades/reseau.json';
+const file='data/reseau.json';
 const plan=JSON.parse(fs.readFileSync(file));
 const graph=routingTable(fs.readFileSync('data/network/routing.bin'),
   JSON.parse(fs.readFileSync('data/network/starts.json')));

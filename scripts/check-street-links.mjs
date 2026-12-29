@@ -12,7 +12,7 @@ function read(k){
   if(!cache.has(k))cache.set(k,json('data/network/'+k));
   return cache.get(k);
 }
-const db=read('starts'),plan=json('facades/reseau'),raw=json('data/city');
+const db=read('starts'),plan=json('data/reseau'),raw=json('data/city');
 const parts=db.keys.map(read);
 const tags=new Map();
 for(const [roads] of parts)for(const r of roads){

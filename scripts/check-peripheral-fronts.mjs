@@ -89,7 +89,7 @@ for (const b of sites) {
   assert.ok(m>0); A+=g; B+=p;all+=m;console.log(b.outerStudy[1],b.originalEave,b.h,m.toFixed(1),g,p)
 }
 assert.equal(c.districtSights.length,30);
-const plan=JSON.parse(fs.readFileSync('facades/reseau.json','utf8'));
+const plan=JSON.parse(fs.readFileSync('data/reseau.json','utf8'));
 const starts=new Map(plan.roads.flatMap(r=>r.starts.filter(s=>s[4]).map(s=>[s[4],s])));
 let seen=0;
 for(const p of c.districtSights){

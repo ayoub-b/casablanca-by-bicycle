@@ -1,6 +1,6 @@
 # Casablanca · Secteurs de l’atlas
 
-[Parcourir les rues](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atlas.html) · [Voir les 20 premières comparaisons](https://ayoub-b.github.io/casablanca-by-bicycle/facades/axes.html)
+[Plan des trajets](https://ayoub-b.github.io/casablanca-by-bicycle/plan/)
 
 ## Périmètre
 

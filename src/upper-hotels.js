@@ -1,6 +1,6 @@
 import {returns,standard} from './hotel-returns.js';
 // The map determines the wall, datum and roofline. Widths below are projected
-// onto that real frontage. The register in facades/sources.json distinguishes
+// onto that real frontage. The private source register distinguishes
 // full elevations from references that show only the entrance or a corner.
 // For those partial views the unseen floors continue the visible module.
 export const hotelIds=[

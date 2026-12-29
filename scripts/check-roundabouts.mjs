@@ -89,14 +89,14 @@ function inspect(name,p){
     last=v;
   }
 }
-for(const t of json('facades/traversees')){
+for(const t of json('data/traversees')){
   const {line}=json('data/network/traversee-'+t.id),p=[];
   let x=0,z=0;
   for(let j=0;j<line.length;j+=2)p.push((x+=line[j])/10,(z+=line[j+1])/10);
   inspect(t.id,p);counts.trips++;
 }
 const graph=routingTable(file('data/network/routing.bin'),json('data/network/starts'));
-for(const road of json('facades/reseau').roads)if(road.route){
+for(const road of json('data/reseau').roads)if(road.route){
   const [a,b,d]=road.route,t=graph.lookup(parseInt(a,36),parseInt(b,36));
   assert.equal(t.metres,d);
   inspect(road.name,t.points);counts.suggestions++;

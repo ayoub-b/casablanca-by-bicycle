@@ -2,29 +2,27 @@
 
 **Play it: https://ayoub-b.github.io/casablanca-by-bicycle/**
 
-[Cross Casablanca from Route d’Azemmour to Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-atlantique). Start a free ride and follow the route, or press G to let the bike steer. The plan features 16 continuous rides. [Build a custom route](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9) between any two distinct connected stops, then share the link.
+[Cross Casablanca from Route d’Azemmour to Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-atlantique). Start a free ride and follow the route, or press G to let the bike steer. The plan features 16 continuous rides. [Build a custom route](https://ayoub-b.github.io/casablanca-by-bicycle/plan/#traversee-1n7-1o9) between any two distinct connected stops, then share the link.
 
-[Compare seven streets before and after the changes](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Each pair is captured from the same start at 2 pm in the game.
+[Explore major roads across Casablanca’s 16 districts](https://ayoub-b.github.io/casablanca-by-bicycle/plan/). Search in Arabic or French, and choose among 3,313 ride starts. [Coverage, data credits and limitations](data/network/README.md).
 
-[Explore major roads across Casablanca’s 16 districts](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html). Search in Arabic or French, filter for archival street views and choose among 2,772 ride starts. [Coverage, data credits and limitations](data/network/README.md).
-
-[Explore 154 Carte.ma route entries, including the optional OSM sectors](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atlas.html). See [data credits and limits](data/atlas/README.md).
-
-[Compare 20 major avenues with Carte.ma and start a ride on any of them](https://ayoub-b.github.io/casablanca-by-bicycle/facades/axes.html). The street photos and comparison sheets load only in the separate gallery.
+[Atlas data credits and limitations](data/atlas/README.md).
 
 A bicycle ride through the real streets of central Casablanca, in the browser. No build step and no server code: the city is made from open map data when the page loads.
 
+Keep photo references, comparison tools and before/after captures outside this public checkout. Run `node scripts/check-public-site.mjs` before deployment. Set `CASA_PRIVATE_ARCHIVE` to the external reference directory for the optional source checks in `scripts/check-addresses.mjs`.
+
 **Run it:** `python3 -m http.server` in this folder, then open http://localhost:8000. Any static host works, including GitHub Pages.
 
-[Ride through Centre-Ville](https://ayoub-b.github.io/casablanca-by-bicycle/?place=centre-ville) · [Browse 864 addresses across 35 areas](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html) · [View the contact sheets on GitHub](facades/parcours/README.md)
+[Ride through Centre-Ville](https://ayoub-b.github.io/casablanca-by-bicycle/?place=centre-ville)
 
-The ride includes 864 named entrances across 35 sectors, including adjacent streets. Of these, 459 have custom upper floors. The [3D viewer](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#45-model) uses the current game geometry. Drag to turn a building, switch between day and night, or zoom into an entrance. The older contact sheets are archives. The viewer is loaded separately from the game.
+The ride includes 864 named entrances across 35 sectors, including adjacent streets. Of these, 459 have custom upper floors.
 
-The [reference register](facades/sources.json) identifies 49 clear storefront views, 55 partial views, two building views, two archives and 27 brand references. The other 729 have no verified photo. A reference can cover only one part of a building. The other details and unseen elevations are interpretations. The street index matches the nearest usable bay to a mapped point within 30 m. It does not establish a cadastral match or prove that a business remains open.
+The private reference register identifies 49 clear storefront views, 55 partial views, two building views, two archives and 27 brand references. The other 729 have no verified photo. A reference can cover only one part of a building. The other details and unseen elevations are interpretations. The street index matches the nearest usable bay to a mapped point within 30 m. It does not establish a cadastral match or prove that a business remains open.
 
 ### Three stops by bike
 
-In the [main ride](https://ayoub-b.github.io/casablanca-by-bicycle/?place=centre-ville), start riding and open the map with M. Pick mixed stops, highlights, cafés or hotels. A bicycle beside a distance means the guide has calculated a route. The three-stop button shows the approximate total. Press G to follow the route automatically. Open the map to check remaining stops or end the route. Discovery progress stays in this browser under `casa.discoveries`. The [hotel comparison](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#41-lobby) shows daytime and nighttime views from the same camera.
+In the [main ride](https://ayoub-b.github.io/casablanca-by-bicycle/?place=centre-ville), start riding and open the map with M. Pick mixed stops, highlights, cafés or hotels. A bicycle beside a distance means the guide has calculated a route. The three-stop button shows the approximate total. Press G to follow the route automatically. Open the map to check remaining stops or end the route. Discovery progress stays in this browser under `casa.discoveries`.
 
 This repository includes the geometry and discovery checks. Run `node scripts/check-addresses.mjs`, `node scripts/check-facade-details.mjs`, `node scripts/check-scatter-uploads.mjs`, `node scripts/check-discovery.mjs` and `node scripts/check.mjs screenshots addresses districts` from this checkout. To compare worker canvases, run `node scripts/check-window-worker.mjs /path/to/previous-checkout`.
 
@@ -47,8 +45,6 @@ This repository includes the geometry and discovery checks. Run `node scripts/ch
 | Escape | menu |
 
 ## Share a ride at street level
-
-[Browse the 30 street views](https://ayoub-b.github.io/casablanca-by-bicycle/facades/relief.html) across 20 axes. Pick a view, then choose Ride. The bike points along the street while the camera faces the selected building. The gallery holds paired game captures. It links out to the archival Carte.ma imagery. The game loads neither the gallery nor those photographs.
 
 Drag on the picture to look around without steering. The view stays put until you change it. Double-click or double-tap to recenter. On a controller, move the right stick and press it to reset. The 360° menu also works with touch dragging switched off.
 
@@ -226,9 +222,7 @@ These 240 ground-floor frontages sit on 226 buildings. The names come from the g
 
 Search for an individual name in the game and use Share to copy its link. The first entry in each group in `src/addresses.js` uses the neighbourhood slug. Other entries use `?place=adresse-` followed by the place index.
 
-This archive covers the first [240 models](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atelier.html#87). Compare each one with its predecessor in the [gallery](facades/README.md) or inspect the [ten street views](facades/rue/README.md). The [source register](facades/sources.json) records what each published image shows. It distinguishes 33 clear storefront views, 34 partial views, one archive, one building view and 21 brand references. The other 150 entries have no verified exterior. These ground floors are live. The game loads only the local design parameters and never requests photographs from third parties.
-
-The [16 individual studies](facades/selection/README.md) include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
+The 16 individual studies include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
 
 With Playwright installed, run `node scripts/render-facades.mjs screenshots 87 186 108` to recreate the three café studies. Omit the point IDs to check all 240 in sequence. The script isolates one model at a time, uses the street renderer’s materials, checks for retained textures and geometry, and frames tall projecting signs from further away. Use a street view to judge scale, neighbouring buildings and daylight.
 
@@ -328,7 +322,7 @@ Traffic contact uses the swept outlines of both vehicles. A scrape preserves mot
 
 A severe, direct collision throws the rider clear of a bicycle, motorbike or skateboard. Normal impact speed sets the threshold (7.25, 9.1 and 5.5 m/s respectively). Gravity controls the fall, then the rider slides, pushes up and remounts. Traffic brakes for the landing area. The camera briefly pulls out of first person and drive resumes after 2.86 seconds. The carrossa driver remains seated. Use `node scripts/check-tumble.mjs screenshots` for the three pose sheets, or set `MOVIE=1` for a 24 fps bicycle sequence.
 
-Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. The [16 individual studies](facades/selection/README.md) include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
+Run `node scripts/check-impact.mjs` to check vehicle contacts and `node scripts/check-brace.mjs` to check the moving rig at 20, 30, 60 and 120 simulation steps per second. The 16 individual studies include a new local reference for Amoud Belvédère and a partial night view for Iloli. Their dedicated geometry and canvas painters reuse the shop’s existing mesh and texture. The atlas regions reserved for signs and interiors remain compatible with the general model. The drawings of the halls, reflected buildings and planting interpret what can be seen through the entrances. They do not reconstruct the buildings above the shop or the rooms beyond the windows.
 
 With Playwright installed, run `mkdir -p screenshots` and `node scripts/check.mjs screenshots impacts` to stage fifteen taxi contacts across the four modes. This also reports CPU step time in a touch viewport. Physical phone frame rate and vibration still need device testing.
 
@@ -442,13 +436,9 @@ RIDE_ROOT=/path/to/old node scripts/check-light.mjs /tmp/old market rialto ocean
 POSES=/tmp/old SAMPLES=3 CHECK=1 node scripts/check-light.mjs /tmp/current market rialto ocean bread wet night
 ```
 
-[Compare six matched street views](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html) or [review the original lighting comparison](https://ayoub-b.github.io/casablanca-by-bicycle/compare.html?series=light).
-
 Californie Mall has four shopping routes. People wait for gaps at two marked crossings, slow to collect bags under the canopy and separate at the waiting area or trolley returns. Run `FORECOURT=1` with the camera check to test the routes every 5 cm against the installed props. The south test also simulates eight minutes of merging at 24, 60 and 120 Hz. These are simulation time steps, independent of GPU performance.
 
 `PROFILE=1` adds per-mesh camera counters to each JSON file. The top-level totals include other render work on that sample. The phone preset uses simpler distant parked cars, palm fronds and trunks while retaining the near models. Mobile emulation cannot measure sustained frame rate or thermal limits on a handset.
-
-The gallery loads its lossless screenshots independently from the game.
 
 In the outer districts, projecting Arabic and French signs use the trade and hours of their shop. Woven throws hang over solid balcony rails, leaving balconies with laundry free. Run `node scripts/check-visibility.mjs` to check the mobile visibility pass across 900 camera positions, including ultrawide angles and shadow updates. Run `node scripts/check-optics.mjs` to check that the attendant and trolley move independently in temporal reprojection.
 
