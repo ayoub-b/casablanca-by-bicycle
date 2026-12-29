@@ -51,13 +51,48 @@ export class Maps {
   }
   paint(g, s) { for (const _ of this.steps(g, s)); }
   *steps(g, s) { const [x0, z0, x1, z1] = this.city.bounds; g.fillStyle = '#f0ebdf'; g.fillRect(x0, z0, x1 - x0, z1 - z0); for (const [c, p] of this.areas) { g.fillStyle = c; g.fill(p, 'evenodd'); yield; } if (s > .2) for (const p of this.houses) { g.fillStyle = '#d9cfbb'; g.fill(p, 'evenodd'); yield; } g.lineCap = g.lineJoin = 'round'; for (let i = 0; i < 7; i++) { const [p, w] = this.roads[i]; if (s < .3 && i < 3) continue; g.strokeStyle = i < 2 ? '#e8dfcb' : '#fff'; g.lineWidth = Math.max(w, (i > 4 ? 2.4 : i > 3 ? 1.6 : .9) / s); g.stroke(p); yield; } g.strokeStyle = '#c4211d'; g.lineWidth = Math.max(2.4, 1.6 / s); g.stroke(this.tram); }
-  route(g, r, s) { if (!r) return; g.beginPath(); for (let i = 0; i < r.pts.length; i += 2) i ? g.lineTo(r.pts[i], r.pts[i + 1]) : g.moveTo(r.pts[0], r.pts[1]); g.strokeStyle = '#1b62b8'; g.lineWidth = 5 / s; g.stroke(); }
+  route(g,r,s,b,radius) {
+    if(!r)return;
+    const pts=r.pts;
+    g.beginPath();
+    if(!b||pts.length<128){
+      g.moveTo(pts[0],pts[1]);
+      for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
+    }else{
+      // Keep every segment touching the rotated mini-map, even when both
+      // ends lie outside it. A disjoint run must start a new subpath.
+      const west=b.x-radius,east=b.x+radius,north=b.z-radius,south=b.z+radius;
+      let drawing=false;
+      for(let i=2;i<pts.length;i+=2){
+        const x=pts[i-2],z=pts[i-1],u=pts[i],v=pts[i+1];
+        if((x<west&&u<west)||(x>east&&u>east)||(z<north&&v<north)||(z>south&&v>south)){
+          drawing=false;continue;
+        }
+        if(!drawing)g.moveTo(x,z);
+        g.lineTo(u,v);drawing=true;
+      }
+    }
+    g.strokeStyle='#1b62b8';g.lineWidth=5/s;g.stroke();
+  }
+  localSheet(g,b,radius){
+    // Use integral source pixels and the same world transform as the
+    // full paper map. Leave a guard band for bilinear filtering.
+    const {sheet,s,x0,z0}=this;
+    const u=(b.x-x0)*s,v=(b.z-z0)*s,r=radius*s+3;
+    const x=Math.max(0,Math.floor(u-r)),z=Math.max(0,Math.floor(v-r));
+    const w=Math.min(sheet.width,Math.ceil(u+r))-x,h=Math.min(sheet.height,Math.ceil(v+r))-z;
+    if(w>0&&h>0)g.drawImage(sheet,x,z,w,h,x0+x/s,z0+z/s,w/s,h/s);
+  }
   arrow(g, x, z, yaw, s) { g.save(); g.translate(x, z); g.rotate(yaw); g.scale(1 / s, 1 / s); g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#c4211d'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore(); }
   size(c) { const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth * d | 0, h = c.clientHeight * d | 0; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
   mini(c, b, route, target, reached, cat, ghost) {
     if (!this.sheet) return;
     if(PHONE)this.follow(b);
-    const d = this.size(c), g = c.getContext('2d'), s = .52 * d * c.clientWidth / 148; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height * .62); g.rotate(-b.yaw); g.scale(s, s); g.translate(-b.x, -b.z); g.drawImage(this.sheet, this.x0, this.z0, this.sheet.width / this.s, this.sheet.height / this.s); this.route(g, route, s / d); const R = c.width / s;
+    const d = this.size(c), g = c.getContext('2d'), s = .52 * d * c.clientWidth / 148; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height * .62); g.rotate(-b.yaw); g.scale(s, s); g.translate(-b.x, -b.z);
+    if(!(s>0))return;
+    const R=c.width/s, radius=Math.hypot(c.width*.5,c.height*.62)/s+8*d/s;
+    this.localSheet(g,b,radius);
+    this.route(g,route,s/d,b,radius);
     for (const p of PLACES) if (Math.hypot(p.x - b.x, p.z - b.z) < R) { g.beginPath(); g.arc(p.x, p.z, 6 * d / s, 0, 7); g.fillStyle = reached.has(p.id) ? '#0f4c97' : '#fff'; g.fill(); g.strokeStyle = '#0f4c97'; g.lineWidth = 2.5 * d / s; g.stroke(); } if (target) { g.beginPath(); g.arc(target.x, target.z, 7 * d / s, 0, 7); g.fillStyle = '#c4211d'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * d / s; g.stroke(); } if (cat) { const u = d / s; g.save(); g.translate(cat.x, cat.z); g.rotate(b.yaw); g.scale(u, u); g.fillStyle = '#d97a1e'; g.beginPath(); g.arc(0, 1, 5.5, 0, 7); g.moveTo(-5.4, 0); g.lineTo(-4.6, -8); g.lineTo(-.6, -4); g.moveTo(5.4, 0); g.lineTo(4.6, -8); g.lineTo(.6, -4); g.fill(); g.restore(); }
     if (ghost) {
       g.beginPath();

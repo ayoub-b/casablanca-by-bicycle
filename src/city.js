@@ -61,9 +61,30 @@ export class Path {
     const p = this.pts, i = lo * 2, l = this.cum[lo + 1] - this.cum[lo] || 1, t = (s - this.cum[lo]) / l;
     out.dx = (p[i + 2] - p[i]) / l; out.dz = (p[i + 3] - p[i + 1]) / l; out.x = p[i] + (p[i + 2] - p[i]) * t; out.z = p[i + 1] + (p[i + 3] - p[i + 1]) * t; return out;
   }
+  // Every 16th vertex gives an upper bound on the nearest distance. The
+  // other vertices and all intervening points are within the block's arc
+  // length of its first vertex. Skip only blocks that cannot improve the
+  // result, in original order so crossings and shared endpoints keep ties.
+  nearestLongSegment(x,z) {
+    const p=this.pts, cum=this.cum, n=cum.length-1, stride=16;
+    let limit=Infinity, best=Infinity, index=-1;
+    for(let i=0;i<n;i+=stride)
+      limit=Math.min(limit,Math.abs(x-p[2*i])+Math.abs(z-p[2*i+1]));
+    for(let i=0;i<n;i+=stride){
+      const end=Math.min(i+stride,n);
+      const reach=Math.min(limit,best)+(cum[end]-cum[i])+.001; // 1 mm slack for rounding
+      if(Math.abs(x-p[2*i])>reach || Math.abs(z-p[2*i+1])>reach)continue;
+      for(let j=i;j<end;j++){
+        const d=apart(x,z,p[2*j],p[2*j+1],p[2*j+2],p[2*j+3]);
+        if(d<best){best=d;index=j;}
+      }
+    }
+    return index;
+  }
   project(x, z, from = 0, to = Infinity) {
     let bd = Infinity, bi = -1; const p = this.pts, cum = this.cum;
-    for (let i = 0; i < cum.length - 1; i++) { if (cum[i + 1] < from || cum[i] > to) continue; const d = apart(x, z, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]); if (d < bd) { bd = d; bi = i; } }
+    if(cum.length>=256 && from===0 && to===Infinity)bi=this.nearestLongSegment(x,z);
+    else for (let i = 0; i < cum.length - 1; i++) { if (cum[i + 1] < from || cum[i] > to) continue; const d = apart(x, z, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]); if (d < bd) { bd = d; bi = i; } }
     if (bi < 0) return { d: Infinity, s: 0 }; const c = closest(x, z, p[bi * 2], p[bi * 2 + 1], p[bi * 2 + 2], p[bi * 2 + 3]); c.s = cum[bi] + c.t * (cum[bi + 1] - cum[bi]); return c;
   }
 }
