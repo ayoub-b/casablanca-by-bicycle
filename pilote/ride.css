@@ -1,7 +1,0 @@
-#pilotControls{position:fixed;top:max(9px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:101;display:flex;align-items:center;gap:12px;padding:5px 9px;background:#102e36ed;border:1px solid #ffffff50;border-radius:8px;color:white;font:600 13px system-ui;white-space:nowrap;box-shadow:0 3px 20px #0002}
-#pilotControls a,#pilotControls button{font:inherit;color:white;text-decoration:none;background:none;border:0;cursor:pointer;padding:7px 4px;line-height:1.2}
-#pilotControls button:last-child{font-size:20px;min-width:28px;padding:2px}
-#pilotControls input{width:clamp(60px,19vw,225px);accent-color:#f5ae53;cursor:pointer;touch-action:none}
-#pilotControls output{color:#ffd69c;min-width:100px;font-variant-numeric:tabular-nums}
-#pilotControls.mini>*:not(:last-child){display:none}
-@media(max-width:520px){#pilotControls{font-size:11px;gap:5px}#pilotControls output{min-width:81px}}
