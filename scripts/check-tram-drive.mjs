@@ -3,12 +3,11 @@
 // not guarantee a safe crossing in mixed traffic.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compileFunction} from 'node:vm';
+import {assistedDriver} from './assisted-driver.mjs';
 import {City} from '../src/city.js';
 import {crossing} from '../src/crossing.js';
 import {linkDistrict} from '../src/atlas.js';
-import {clearApproach,pushBike} from '../src/pass-gap.js';
-import {tramScan,tramAhead} from '../src/tram-safety.js';
+import {tramScan} from '../src/tram-safety.js';
 
 globalThis.matchMedia=()=>({matches:false});
 globalThis.fetch=async url=>new Response(readFileSync(new URL(url)));
@@ -22,13 +21,6 @@ const raw=load('city');
 linkDistrict(raw,study);
 const city=new City(raw);
 
-// Isolate the browser entry point's controller from DOM and render setup.
-// Compile once from local source, with fresh closure state on each pass.
-const source=read('src/main.js');
-const start=source.indexOf('let laneAt ='),end=source.indexOf('// Briefly frame',start);
-assert.ok(start>0 && end>start && source.slice(start,end).includes('function steerSelf'));
-const controller=compileFunction('let rung=0;\n'+source.slice(start,end)+'\nreturn steerSelf;',
-  ['route','G','target','act','clearApproach','pushBike','tramAhead','tramScan']);
 // Anchor by location even when an upstream routing change shifts mileage.
 const marker=track.project(996.08,-191.03),origin=track.at(marker.s-24);
 assert.ok(marker.d<2,'Atlantic ride crosses the FAR test location');
@@ -41,9 +33,8 @@ function pass(rail,offset,speed,hz,other=null,scan=tramScan){
   if(other!==null)trams.push(tram(rails.find(r=>r!==rail),other,9));
   const mesh={count:0,setColorAt(){},instanceMatrix:{array:new Float32Array(16*16)}};
   const life={fine:1,tram:999,mEnd:[mesh,mesh],mMid:[mesh,mesh],news:[],cars:[],mopeds:[],
-    people:[],departures:[],trams,ahead:Life.prototype.ahead};
-  const steer=controller(track,{city,life},{crossing:true,path:track},{bell(){}},
-    clearApproach,pushBike,tramAhead,scan);
+    people:[],departures:[],trams,aheadList:Life.prototype.aheadList,ahead:Life.prototype.ahead};
+  const steer=assistedDriver(track,city,life,scan);
   const a=origin;
   const bike=Object.assign(Object.create(Bike.prototype),{
     city,vehicle:'bicycle',x:a.x-2.4*a.dz,z:a.z+2.4*a.dx,yaw:Math.atan2(a.dx,-a.dz),pose(){},

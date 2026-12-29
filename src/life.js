@@ -13,6 +13,7 @@ import { hail, fareSpeed, board, cancelFare, cabPanel } from './petit-taxi.js';
 import { converse, giveWay, passShopper, jointAt } from './body-language.js';
 import { contact } from './foley.js';
 import { obstructed } from './soundscape.js';
+import { turnPoint } from './road-turn.js';
 import { signalSpeed, bendSpeed, crossingSpeed, pullAway, passSpeed, mergeOffset, scooterConflict } from './traffic.js';
 // Everything that moves on its own: traffic, trams, people, pigeons, gulls and the fountain.
 import * as THREE from '../vendor/three.module.js';
@@ -576,10 +577,16 @@ export class Life {
       if(o.car && this.mopeds.some(c=>c!==o && c.delivery && !c.off && Math.hypot(c.X-s.x,c.Z-s.z)<8)) continue;
       if (o.car && this.cars.some(c => c !== o && !c.off && c.X !== undefined && Math.hypot(c.X - s.x, c.Z - s.z) < 9.5)) continue; o.edge = e; o.dir = e.one || this.r() < .5 ? 1 : -1; o.s = o.dir > 0 ? s.s : e.len - s.s; o.off = false; o.X = undefined;
       o.dodge = o.dg = o.ghost = o.wait = o.stuck = o.long = o.hc = o.impactBrake = o.tooted = o.braking = 0;
-      o.plan = null; o.reaction = 0; o.py = undefined; return true; } return false;
+      o.plan = null; o.reaction = 0; o.unwind=0; o.py = undefined; return true; } return false;
   }
   approach(o, ok, free) {
     const e = o.edge, distance = e.len - o.s;
+    // Keep the first metres out of a cul-de-sac at manoeuvring speed
+    // while the chassis turns and the new lane comes into alignment.
+    if(o.unwind>0) {
+      if(o.s>=o.unwind)o.unwind=0;
+      else free=Math.min(free,1.65+.65*o.s);
+    }
     if (distance > 42) return free;
     if (!o.plan) {
       const n = o.dir > 0 ? e.b : e.a;
@@ -593,7 +600,24 @@ export class Life {
         const rank = this.r() + cosine * .7 + (q.mood === VILLA ? -.5 : q.mood === AVENUE ? .25 : 0) + (q.mood === e.mood ? .1 : 0);
         if (rank > best) { best = rank; o.plan = { edge: q, dir, cosine }; }
       }
+      // Avoid turning an articulated-length vehicle round on a short
+      // approach when the only legal exit is a divided 7 m carriageway.
+      // Keep ordinary route preferences and the spawn map unchanged.
+      if(!o.plan && o.model==='bus'){
+        for(const q of this.city.adj[n]){
+          if(q===e||!main(q)||q.kind>2||!q.one||q.a!==n||q.w<7||q.mood===VILLA)continue;
+          const g=q.path.at(1,P2);
+          const cosine=(g.dx*end.dx+g.dz*end.dz)*o.dir;
+          if(cosine>-.7 && (!o.plan||cosine>o.plan.cosine))o.plan={edge:q,dir:1,cosine};
+        }
+      }
       o.plan ||= { edge: e, dir: -o.dir, cosine: -1, exit: !!e.one };
+    }
+    // There is no through road. Use the same physical brake and
+    // acceleration limits as for any other junction, on both sides.
+    if(o.plan.edge===o.edge && !o.plan.exit && o.plan.cosine<-.9) {
+      const room=Math.max(0,distance-o.half);
+      free=Math.min(free,Math.sqrt(1.65**2+(this.wet?3.4:4.5)*room));
     }
     return bendSpeed(distance, o.plan.cosine, free, this.wet, o.model === 'bus');
   }
@@ -601,13 +625,54 @@ export class Life {
     const plan = o.plan;
     o.plan = null;
     if (plan.exit) { o.off = true; return; }
+    o.unwind=plan.edge===o.edge&&plan.cosine<-.9?Math.min(plan.edge.len*.9,2*o.half+1.5):0;
     o.edge = plan.edge;
     o.dir = plan.dir;
     o.s = 0;
   }
-  step(o, dt, v, off) { const e = o.edge, p = e.path.at(o.dir > 0 ? o.s : e.len - o.s, P); if (o.car && o.X !== undefined) { const lag = Math.hypot(p.x - p.dz * o.dir * off - o.X, p.z + p.dx * o.dir * off - o.Z); o.s += v * dt * Math.max(0, Math.min(1, 1.5 - lag / 5)); } else o.s += v * dt; o.dx = p.dx * o.dir; o.dz = p.dz * o.dir; const x = p.x - o.dz * off, z = p.z + o.dx * off; if (o.X === undefined) { o.X = x; o.Z = z; o.yaw = Math.atan2(o.dx, -o.dz); } const k = 1 - Math.exp(-dt * 5 * (o.car ? Math.min(1, v / 1.6) : 1)), X0 = o.X, Z0 = o.Z; { let ex = (x - o.X) * k, ez = (z - o.Z) * k; if (o.car) { const m = Math.hypot(ex, ez), M = (v * 1.35 + .05) * dt; if (m > M) { ex *= M / m; ez *= M / m; } } o.X += ex; o.Z += ez; } if (o.car && dt > .001) { o.mx = (o.X - X0) / dt; o.mz = (o.Z - Z0) / dt; } let d = Math.atan2(o.dx, -o.dz) - o.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.yaw += d * (1 - Math.exp(-dt * 4)); }
+  step(o, dt, v, off) {
+    const e=o.edge,p=e.path.at(o.dir>0?o.s:e.len-o.s,P);
+    // The connector already includes both lane offsets.
+    const turning=o.car && turnPoint(this.city,o,off,p,dt);
+    if(turning)off=0;
+    o.dx=p.dx*o.dir;
+    o.dz=p.dz*o.dir;
+    const x=p.x-o.dz*off,z=p.z+o.dx*off;
+    if(o.car && o.X!==undefined){
+      // For a lag below 2.5 m the multiplier clamps to one. Use the
+      // original distance formula near either threshold and above.
+      const lx=x-o.X,lz=z-o.Z;
+      if(lx*lx+lz*lz<6.24)o.s+=v*dt;
+      else o.s+=v*dt*Math.max(0,Math.min(1,1.5-Math.hypot(lx,lz)/5));
+    }else o.s+=v*dt;
+    if(o.X===undefined){o.X=x;o.Z=z;o.yaw=Math.atan2(o.dx,-o.dz);}
+    const roll=o.car?Math.min(1,v/1.6):1;
+    const k=1-Math.exp(-dt*5*roll),X0=o.X,Z0=o.Z;
+    let ex=(x-o.X)*k,ez=(z-o.Z)*k;
+    if(o.car){
+      const M=(v*1.35+.05)*dt;
+      if(M<=0 || ex*ex+ez*ez>=.999*M*M){
+        const m=Math.hypot(ex,ez);
+        if(m>M){ex*=M/m;ez*=M/m;}
+      }
+    }
+    o.X+=ex;o.Z+=ez;
+    if(o.car && dt>.001){
+      o.mx=(o.X-X0)/dt;
+      o.mz=(o.Z-Z0)/dt;
+    }
+    let d=Math.atan2(o.dx,-o.dz)-o.yaw;
+    d=Math.atan2(Math.sin(d),Math.cos(d));
+    // Keep a waiting driver's wheels and body still until departure.
+    const correction=d*(1-Math.exp(-dt*4*(turning?roll:1)));
+    if(o.car && o.half>3 && !o.unwind && Math.abs(d)<2.1) {
+      const rate=dt*Math.max(0,v)/6.6;
+      o.yaw+=Math.max(-rate,Math.min(rate,correction));
+    } else o.yaw+=correction;
+  }
   /** Speed c may keep behind the cars ahead of it. */
   behind(c, want) { const l = this.cars, x = c.X, z = c.Z, R = 14 + c.v * (this.wet ? 2.2 : 1.6); for (let i = 0; i < l.length; i++) { const o = l[i]; if (o === c || o.off || o.X === undefined) continue; const X = o.X - x, Z = o.Z - z; if (X > R || X < -R || Z > R || Z < -R) continue;
+    want=laneQueue(c,o,want,this.wet);
     const alignment = o.dx*c.dx+o.dz*c.dz;
     if (Math.abs(alignment)<.83) {
       want = crossingSpeed(c,o,want,this.wet);
@@ -638,7 +703,7 @@ export class Life {
         c.checkFare=.22;
         hail(this,c,p);
       }
-      want=passSpeed(c,p,want);
+      want=yieldAtSeam(c,p,passSpeed(c,p,want),this.wet);
       if(c.fare)want=fareSpeed(this,c,p,dt,want);
       want = c.impactBrake>0 ? 0 : pullAway(c,want,dt);
       // Limit acceleration on pull-away and hold the brake lights through short stops.
@@ -680,7 +745,9 @@ export class Life {
         let want = this.wet ? 7.8 : 9.5, side = 0; if (c.X !== undefined) { const X = p.x - c.X, Z = p.z - c.Z, l = X * c.dx + Z * c.dz, s = X * -c.dz + Z * c.dx; if (l > -1.5 && l < 22 && Math.abs(s) < 1.65) side = s > .3 ? -1.7 : s < -.3 ? 1.2 : -1.7; const vx = Math.sin(p.yaw) * p.v - c.dx * c.v, vz = -Math.cos(p.yaw) * p.v - c.dz * c.v; for (let t = 0; t < 1.9 && l > -1; t += .15) if (Math.hypot(X + vx * t, Z + vz * t) < 1.35) { want = 0; if (c.v > want) c.v = Math.max(want, c.v - 6 * dt); break; } want = this.yields(c, this.slip(c, want)); }
         if(c.X!==undefined) want=followDelivery(c,this.mopeds,want,this.wet);
         if(scooterConflict(p,c))want=0;
+        want=scooterFollowing(c,p,want,this.wet);
         want = this.approach(c, main, want);
+        if(scooterSweep(c,p))want=0;
         want = c.impactBrake>0 ? 0 : signalSpeed(c, this.time.value, want, this.wet);
         c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(3.4 * dt, want - c.v)); c.dg = (c.dg || 0) + (side - (c.dg || 0)) * Math.min(1, dt * 2); this.step(c, dt, c.v, Math.max(1, c.edge.w * (c.edge.one ? .32 : .5) - 1) + c.dg); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.mopeds--; return; } }
       }
@@ -1027,10 +1094,26 @@ export class Life {
     H.crowdPan = side / Math.max(1, k); H.calm = this.calm || 0; H.crowd += (Math.min(1, k / 9) - H.crowd) * .1; return H;
   }
   /** Seconds until someone riding straight on at speed v would touch a car, a moped or a person; 9 if nobody is in the way. */
-  ahead(p, yaw, v) {
+  // Every candidate in one steering decision starts from the same
+  // position and uses the same actors. Keep their original order.
+  aheadList(p) {
+    const near=this.nearAhead ??= {cars:[],mopeds:[],people:[]};
+    for(const key of ['cars','mopeds','people']){
+      const limit=key==='people'?17:42,list=near[key];
+      let n=0;
+      for(const c of this[key]) {
+        if(!c.off && c.X!==undefined && Math.abs(c.X-p.x)<limit && Math.abs(c.Z-p.z)<limit)list[n++]=c;
+      }
+      list.length=n;
+    }
+    return near;
+  }
+  ahead(p, yaw, v, near=this.aheadList(p)) {
     const fx = Math.sin(yaw), fz = -Math.cos(yaw); let T = 9; const see = (X, Z, vx, vz, r, h, cx, cz) => { const x = X - p.x, z = Z - p.z; if (x * fx + z * fz < -2.5) return; for (let t = .2; t < Math.min(T, 3.2); t += .2) { const a = x + (vx - fx * v) * t, b = z + (vz - fz * v) * t; if (Math.abs(a * cx + b * cz) < h && Math.abs(b * cx - a * cz) < r) { T = t; return; } } };
-    for (const l of [this.cars, this.mopeds]) for (const c of l) if (!c.off && c.X !== undefined && Math.abs(c.X - p.x) < 42 && Math.abs(c.Z - p.z) < 42) see(c.X, c.Z, c.dx * c.v, c.dz * c.v, l === this.cars ? 1.6 : 1, c.half + 1.1, c.dx, c.dz);
-    for (const q of this.people) if (!q.off && q.X !== undefined && Math.abs(q.X - p.x) < 17 && Math.abs(q.Z - p.z) < 17) see(q.X, q.Z, (q.dx || 0) * q.pace, (q.dz || 0) * q.pace, .85, .85, fx, fz); return T;
+    for(const c of near.cars)see(c.X,c.Z,c.dx*c.v,c.dz*c.v,1.6,c.half+1.1,c.dx,c.dz);
+    for(const c of near.mopeds)see(c.X,c.Z,c.dx*c.v,c.dz*c.v,1,c.half+1.1,c.dx,c.dz);
+    for(const q of near.people)see(q.X,q.Z,(q.dx||0)*q.pace,(q.dz||0)*q.pace,.85,.85,fx,fz);
+    return T;
   }
   /** Is there a vehicle within arm's reach? */
   crowded(p) { return [this.cars, this.mopeds].some(l => l.some(c => !c.off && c.X !== undefined && Math.abs((p.x - c.X) * c.dx + (p.z - c.Z) * c.dz) < c.half + .9 && Math.abs((p.x - c.X) * -c.dz + (p.z - c.Z) * c.dx) < 1.6)); }
@@ -1039,3 +1122,82 @@ export class Life {
 const WOMEN = [1, 2, 4, 6]; // places in the cast
 const P = {}, P2 = {}, P3 = {};
 const BUS = new THREE.Color('#8f1216'), LEAD = new THREE.Color(0, 0, 0), REAR = new THREE.Color(1, 0, 0), ONEM = new THREE.Matrix4(), ONE = ONEM.elements;
+
+function scooterFollowing(c,p,free,wet){
+ if(p.vehicle!=='bicycle'||p.v<2.1||c.X===undefined)return free;
+ const x=p.x-c.X,z=p.z-c.Z,f=x*c.dx+z*c.dz;
+ if(f<0||f>16)return free;
+ const side=Math.abs(z*c.dx-x*c.dz),dot=c.dx*Math.sin(p.yaw)-c.dz*Math.cos(p.yaw);
+ if(side>1.8||dot<.72)return free;
+ const target=p.v*dot+(f-(wet?4:3.2))*.8;
+ return Math.min(free,Math.max(0,target));
+}
+
+// With no feasible curve, the lane can move to the far side of the
+// junction in one map step. A slow cyclist in the swept area must not
+// disappear from the driver's consideration during that manoeuvre.
+const seamA={},seamB={};
+function yieldAtSeam(c,p,free,wet){
+ const plan=c.plan;
+ if(p.vehicle!=='bicycle'||p.v>1.8||c.turn||!plan||plan.exit||plan.cosine>.72||c.X===undefined)return free;
+ const d=c.edge.len-c.s;
+ if(d>18||Math.abs(c.X-p.x)>25||Math.abs(c.Z-p.z)>25)return free;
+ const a=c.edge.path.at(c.dir===1?c.edge.len:0,seamA);
+ const b=plan.edge.path.at(plan.dir===1?0:plan.edge.len,seamB);
+ const u=((c.edge.one?0:Math.min(c.edge.w*.22,3.2))+(c.dg||0))*c.dir;
+ const v=((plan.edge.one?0:Math.min(plan.edge.w*.22,3.2))+(c.dg||0))*plan.dir;
+ const x=a.x-a.dz*u-p.x,z=a.z+a.dx*u-p.z;
+ const dx=b.x-b.dz*v-p.x-x,dz=b.z+b.dx*v-p.z-z;
+ const t=Math.max(0,Math.min(1,-(x*dx+z*dz)/(dx*dx+dz*dz||1)));
+ const reach=c.half+1.13;
+ if((x+t*dx)**2+(z+t*dz)**2>reach*reach)return free;
+ const room=Math.max(0,d-(c.half>3?c.half+.25:.75));
+ return Math.min(free,Math.sqrt((wet?5:7)*room),room*1.35);
+}
+// A sharp bend puts the next vehicle outside a straight sightline,
+// although both are still following the very same lane. Compare progress
+// on that lane and on its planned continuation before entering the bend.
+function laneQueue(c,o,free,wet){
+  if(!c.edge || !o.edge || Math.abs((o.dg||0)-(c.dg||0))>2.15)return free;
+  let gap=Infinity;
+  if(c.edge===o.edge && c.dir===o.dir)gap=o.s-c.s;
+  else if(c.plan?.edge===o.edge && c.plan.dir===o.dir && c.edge!==o.edge)
+    gap=c.edge.len-c.s+o.s;
+  else if(c.plan && o.plan && c.edge!==o.edge && c.plan.edge===o.plan.edge &&
+      c.plan.dir===o.plan.dir && !c.plan.exit && !o.plan.exit && o.v>1) {
+    const d=c.edge.len-c.s,t=o.edge.len-o.s;
+    if(d>t || d===t && c.id>o.id){
+      const room=Math.max(0,d-c.half-1.6);
+      if(t<o.v*2 && room/Math.max(1,c.v)<(t+o.half+2)/o.v+.7)
+        return Math.min(free,Math.sqrt((wet?5:7)*room),room*1.1);
+    }
+  }
+  if(gap<=0 || gap>30)return free;
+  const room=Math.max(0,gap-o.half-c.half-(wet?2.1:1.55));
+  return Math.min(free,Math.sqrt(o.v*o.v+(wet?5:7)*room),o.v+room*.92);
+}
+
+// A sharp turn with no valid connecting arc can move the mapped lane
+// across the incoming rider. Yield before entering the junction when
+// the two paths would overlap during that lateral movement.
+const scooterExit={};
+function scooterSweep(c,p){
+ const next=c.plan;
+ if(!next || next.exit || c.turn || c.X===undefined || p.vehicle!=='bicycle' ||
+    c.v<.1 && p.v<.1 || next.cosine>.65 || next.edge===c.edge)return false;
+ const d=c.edge.len-c.s;
+ if(d>Math.max(3,1.05*c.v) || Math.abs(c.X-p.x)>18 || Math.abs(c.Z-p.z)>18)return false;
+ const e=next.edge,exit=e.path.at(next.dir===1?0:e.len,scooterExit);
+ const lane=(Math.max(1,e.w*(e.one?.32:.5)-1)+(c.dg||0))*next.dir;
+ const X=c.X+c.dx*d,Z=c.Z+c.dz*d;
+ const dx=exit.x-exit.dz*lane-X,dz=exit.z+exit.dx*lane-Z;
+ const span=Math.hypot(dx,dz);
+ if(span<2.4)return false;
+ const v=Math.max(2,c.v),t=d/v;
+ const vx=p.v*Math.sin(p.yaw),vz=-p.v*Math.cos(p.yaw);
+ const x=X-p.x-vx*t,z=Z-p.z-vz*t;
+ const rate=v*1.35/span;
+ const a=dx*rate-vx,b=dz*rate-vz;
+ const u=Math.max(0,Math.min(1/rate,-(a*x+b*z)/(a*a+b*b||1)));
+ return (x+u*a)**2+(z+u*b)**2<2.15**2;
+}

@@ -1,0 +1,33 @@
+import {readFileSync} from 'node:fs';
+import {strict as assert} from 'node:assert';
+import {compileFunction} from 'node:vm';
+const text=readFileSync(new URL('../src/life.js',import.meta.url),'utf8');
+const start=text.indexOf('const scooterExit=');
+assert.notEqual(start,-1);
+const sweep=compileFunction(text.slice(start)+'\nreturn scooterSweep;')();
+let checked=0;
+function caseOf(label,expected,{scooter={},bike={},plan={},to={}}={}){
+ const p={vehicle:'bicycle',x:-2,z:2,v:3,yaw:Math.PI/2,...bike};
+ const edge={w:10.3,one:1,len:10,path:{at(s,out){return Object.assign(out,{x:2.296,z:5,dx:0,dz:1})}},...to};
+ const c={edge:{len:20},s:19,v:4,dx:1,dz:0,X:-1,Z:0,plan:{edge,dir:1,cosine:0,...plan},...scooter};
+ const before=JSON.stringify([c,p]);
+ assert.equal(sweep(c,p),expected,label);
+ assert.equal(JSON.stringify([c,p]),before,label+' mutates actors');
+ checked++;
+}
+caseOf('intersecting',true);
+caseOf('parallel plan',false,{plan:{cosine:1}});
+caseOf('early approach',false,{scooter:{s:10}});
+caseOf('car',false,{bike:{vehicle:'car'}});
+caseOf('missing coordinates',false,{scooter:{X:undefined}});
+caseOf('exit',false,{plan:{exit:true}});
+caseOf('already turning',false,{scooter:{turn:{}}});
+caseOf('no plan',false,{scooter:{plan:null}});
+caseOf('far from user',false,{bike:{x:50}});
+caseOf('clear path',false,{bike:{z:12}});
+caseOf('both yielding',false,{scooter:{v:0},bike:{v:0}});
+caseOf('rider past junction',false,{bike:{x:2.6}});
+caseOf('oncoming rider',true,{bike:{x:2.5,yaw:-Math.PI/2}});
+caseOf('small displacement',false,{to:{path:{at(s,out){return Object.assign(out,{x:2.296,z:2,dx:0,dz:1})}}}});
+caseOf('reverse direction',true,{plan:{dir:-1},to:{path:{at(s,out){assert.equal(s,10);return Object.assign(out,{x:2.296,z:5,dx:0,dz:-1})}}}});
+console.log(checked,'scooter entry checks passed.');

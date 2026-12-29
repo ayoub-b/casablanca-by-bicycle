@@ -297,3 +297,26 @@ Les 38 clichés Carte.ma associés au premier groupe servent à interpréter 602
 |3|3003650r|sr|OSM 483773517|13,5 → 13,5|Trame de 116 m cadencée par trois travées de peinture rouge. Quatre niveaux au total selon OSM.|
 
 Les contrôles se lancent avec `node scripts/check-peripheral-fronts.mjs`, `node scripts/check-centre-hall.mjs` et `node scripts/check-view-focus.mjs`. L’option `--all` de `node scripts/check-city-transfer.mjs` vérifie que les trajets réseau restent identiques quand la ville libère les données encodées déjà décodées par le chargeur.
+
+### Priorités et distances à vélo
+
+Le pilote tient compte du gabarit et de l’orientation des véhicules, des files,
+des dépassements et des scooters qui s’engagent dans un virage. Les essais
+rejouent notamment des insertions, la pluie et les passages du tramway des FAR.
+La liste des acteurs proches est partagée entre les trajectoires évaluées
+pendant une même décision et recalculée à la décision suivante.
+
+Sur le réseau de la version bd84543b0e avec ces changements, un essai à 20 Hz
+sur 427 parcours et deux longues traversées, avec 14 véhicules dont un bus,
+4 scooters et la graine 17, arrive 429 fois au bout sur 636,958 km simulés.
+Le compteur de chocs et de chutes reste à zéro. On relève 186 pas de simulation
+avec une correction de contact de plus de 2 mm. Plusieurs pas peuvent appartenir
+à la même manœuvre. Ce banc spécifique exclut les piétons et les trams mobiles.
+Il ne mesure ni les images par seconde sur téléphone ni toutes les densités.
+
+Pour reproduire les contrôles ciblés depuis la racine, lancer
+`node scripts/check-turns.mjs`, puis les scripts `check-junctions`,
+`check-pinch`, `check-seam`, `check-taper` et `check-tram-drive` dans le même
+dossier avec Node. Les contrôles `check-motion` et `check-ahead` vérifient les
+calculs de déplacement et les prévisions. `check-axis-pilot` et
+`check-parked-rides` isolent le guidage sans acteurs mobiles.
