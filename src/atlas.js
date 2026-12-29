@@ -1,3 +1,4 @@
+import {roadCharacter} from './road-character.js';
 import {dressRoutes} from './network-scenes.js';
 // Optional OSM strips are loaded only for a ride chosen from the atlas.
 // Keep the originally indexed nodes, edges, buildings and shop IDs stable.
@@ -68,6 +69,7 @@ export function linkDistrict(data,study){
       for(const t of trees)if(nearby(t))data.trees.push(t);
       for(const ring of fields)data.ground.dirt.push([ring]);
     }
+    roadCharacter(data,study);
   }
 }
 

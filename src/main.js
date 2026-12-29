@@ -76,7 +76,7 @@ function sampleRide(now, live) {
   const scene = live && Math.abs(G.bike.v)>1.5 ? set.rain ? 'rain' : G.sky.night.value>.5 ? 'night' : 'day' : null;
   if (scene !== lastScene && lastScene) sceneStats[lastScene].last = null;
   if (scene) sceneStats[scene].sample(now,true);
-  coastTiming.sample(now,!!scene && !!target?.path);
+  coastTiming.sample(now,!!scene && !!target?.path && !target.crossing);
   lastScene = scene;
 }
 function resetTiming() {
@@ -145,7 +145,7 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
@@ -268,6 +268,15 @@ function setRoute(r) { route = r; lost = 0; directions = r && (run || target?.pa
   ui.coastCue(null);
   if (!G) return; guide.visible = !!r; if (r) { guide.geometry.dispose(); const f = new Flat(9e9); f.ribbon(r.pts, .75); guide.geometry = f.geos()[0][0]; } }
 const open2 = (x, z, X, Z) => { const l = Math.hypot(X - x, Z - z); for (let s = 0; s <= l; s += 1) if (G.city.clearance(x + (X - x) * s / l, z + (Z - z) * s / l, 1.2) < 1) return false; return l > 0; };
+function startCrossing(study) {
+  const {track:path,to,fr,ar}=study;
+  const start=path.at(0),end=path.at(path.length);
+  target={path,x:end.x,z:end.z,fr:to,en:to,ar:to,crossing:true};
+  putBike(start.x,start.z,Math.atan2(start.dx,-start.dz));
+  setRoute(path);
+  const km=(path.length/1000).toLocaleString(set.lang,{maximumFractionDigits:1});
+  ui.toast(set.lang==='ar'?ar:fr,to+' · '+km+' km');
+}
 function startCoast() {
   const ride=coastRide(G.city);
   if(!ride) { ui.toast(T().noWay); return; }
@@ -377,7 +386,7 @@ function arrive(dt) {
   const cue = q && directions?.update(b, q, dt);
   if(q && target.path && slowTick<=0) {
     const pos=route===target.path?q:target.path.project(b.x,b.z);
-    coastTiming.locate(pos.s,pos.d);
+    if(!target.crossing)coastTiming.locate(pos.s,pos.d);
     const next=directions.stops.find(p=>p.s>q.s+6);
     ui.coastCue(cue,next && placeName(next.place),next?.s-q.s);
   }
@@ -878,7 +887,8 @@ async function boot() {
   const studyId=new URLSearchParams(location.search).get('place');
   const record=viewRecord(studyId);
   const sector=record?.[6]?'atlas-'+record[6]:studyId;
-  const network=/^route-[0-9a-z]{1,3}$/.test(sector);
+  const across=/^traversee-[a-z]{2,18}$/.test(sector);
+  const network=across||/^route-[0-9a-z]{1,3}$/.test(sector);
   // Drain the city stream while the network corridor loads. Waiting for all
   // tiles before reading the response can exhaust grab's body timeout.
   let cancelled=false;
@@ -896,7 +906,8 @@ async function boot() {
   };
   const readDistrict=async()=>{
     const atlas=network || record || /^atlas-[ce]\d{1,3}$/.test(sector)?await import('./atlas.js'):null;
-    const study=network ? await (await import('./network.js')).networkStart(sector) :
+    const study=across ? await (await import('./crossing.js')).crossing(sector) :
+      network ? await (await import('./network.js')).networkStart(sector) :
       record && !record[6] ? {parts:[]} : atlas?await atlas.district(sector):null;
     if (record && study) {
       const [,,fr,x,z,bearing]=record;
@@ -1034,6 +1045,7 @@ async function boot() {
         shared=G.find.point(h[1]);
         attachView(shared,location.hash,city);
       }
+      else if(study?.track)shared={trip:study};
       else if(id==='5km')shared={coast:true};
       else if(id==='maarif')shared={...PLACES.find(p=>p.id==='twins'),
         arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
