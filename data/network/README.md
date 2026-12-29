@@ -18,7 +18,7 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 Sur 2 772 points, 2 675 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
-Le fichier `routing.bin` encode 56 618 nœuds et 77 121 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+Le fichier `routing.bin` encode 56 619 nœuds et 77 124 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
 ## Sens de circulation sur les giratoires
 
@@ -55,7 +55,7 @@ Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orie
 | Indicateur | Longueur | Mesure |
 |---|---:|---|
 | Réseau de référence | 1 164,0 km | Ensemble des tronçons retenus |
-| Voie proche dans le jeu | 1 151,7 km | 98,9 % des tracés, tous secteurs assemblés |
+| Voie proche dans le jeu | 1 151,9 km | 99,0 % des tracés, tous secteurs assemblés |
 | Position photo compatible | 430,9 km | 37,0 % des tracés, dans les deux sens |
 
 Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 42 fiches comprennent environ 8,2 km de tunnels écartés et 4,2 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
@@ -64,13 +64,17 @@ Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à r
 
 ## Raccords de voirie
 
-Le jeu ajoute 40 raccords sur 26 axes, notamment les avenues Pasteur et Mehdi Ben Barka et les boulevards Émile Zola et Abdellatif Ben Kaddour. Les lignes reprennent les sommets de 38 voies OSM. Leur identifiant est le septième champ de chaque segment rétabli. Les largeurs sont estimées ou resserrées pour garder une marge au pied des façades.
+Le jeu ajoute 46 raccords sur 30 voies, notamment les avenues Pasteur et Mehdi Ben Barka et les boulevards Émile Zola et Abdellatif Ben Kaddour. Les lignes reprennent les sommets de 44 voies OSM. Leur identifiant est le septième champ de chaque segment rétabli. Les largeurs sont estimées ou resserrées pour garder une marge au pied des façades.
 
-Les raccords mesurent 5 203 m, dont environ 4 335 m auparavant sans correspondance. Ils sont chargés à proximité de 1 042 départs. Le test `node scripts/check-street-links.mjs` vérifie les jonctions aux deux bouts, la place disponible tous les 50 cm, le chargement effectif et trois nouvelles paires aller-retour vers Zerktouni. La carte ne compte toujours pas le tronçon piéton de Mohammed V comme une route carrossable.
+Les raccords mesurent 5 639 m. Ils sont chargés à proximité de 1 138 départs. Le test `node scripts/check-street-links.mjs` vérifie les jonctions aux deux bouts, la place disponible tous les 50 cm, le chargement effectif et trois nouvelles paires aller-retour vers Zerktouni. La carte ne compte toujours pas le tronçon piéton de Mohammed V comme une route carrossable.
+
+Les trois raccords des boulevards Yafa et de la Croix et de la rue Youssoufia reprennent 214,4 m de tracé, dont 189,1 m auparavant sans correspondance. Les deux parties de la jonction côté La Croix sont chargées ensemble. Deux segments de la rue Jalal Addine Assayouti suivent également le sens explicite de la voie OSM 1597979793.
+
+Sur les 433 intervalles sans correspondance, environ 8,17 km sont des tunnels et 3,97 km restent en surface. Ceux-ci comprennent des chaussées étroites visibles sous le seuil de largeur de 3,60 m, une promenade piétonne et des ouvrages de franchissement ferroviaire. La proximité géométrique de 99,0 % ne mesure ni la continuité d’une balade ni la fidélité des façades.
 
 ## Données et limites du rendu
 
-Les 57 mailles de 2 400 m contiennent 55 374 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
+Les 57 mailles de 2 400 m contiennent 55 377 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
 
 Au-delà de la carte de base, les rues sont retenues à proximité des axes, généralement dans les 300 m. Les bâtiments OSM sont sélectionnés jusqu’à 205 m et les emprises Microsoft jusqu’à 158 m après exclusion des conflits avec les rues, les parcs et les constructions existantes. La géométrie, les hauteurs absentes, les matériaux et les commerces restent des approximations. Le relief des échangeurs n’est pas reproduit.
 
