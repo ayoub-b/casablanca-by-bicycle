@@ -82,6 +82,31 @@ export const records = [
   [799,"002124r","Hassan II",-259.83,1172.0,22,"",2,[-256.3,1179.5,-251.7,1168.4],5,3,"flats","#ece1cf","#27436c","","Façade en retrait au-dessus du petit local fermé.","pvs","111"],
   [774,"002286r","Goulmima",-1706.34,-604.05,255,"",2,[-1703.1,-615.4,-1715.9,-611],5,4,"loggia","#d3c2a4","#494943","","Loggias claires et boutique à devanture sombre entre les palmiers.","kvvp","1111"],
   [717,"1003777r","Roosevelt",-2266.93,759.08,283,"",6,[-2255.9,747.1,-2281.2,739],5,6,"glass","#e5e2dc","#3d5365","","Verrière verticale de l’angle, panneaux clairs et niveaux commerciaux en retrait.","qqvvvq","000000"],
+  [771,"1003049r","Tiznit",-935.98,-1134.76,244,"",2,[-930.9,-1155.5,-948.2,-1147],2,3,"arches","#f4e7cf","#a78657","","Académie des arts traditionnels, arcs brisés, zellige, baie haute.","qvq","000"],
+  [784,"1000583r","Houmane El Fetouaki",625.61,173.29,103,"",2,[619.5,177.7,633.9,181.9],3,5,"flats","#ebdec9","#543b38","","Baies hautes à lisses noires, frise du marchand de vaisselle.","vkkkv","00000"],
+  [785,"1000593r","Strasbourg",734.4,224.25,134,"",4,[728.1,229.3,738.2,237.5],0,4,"plain","#d7c7b5","#3288aa","","Corniche à modillons, travées à stores rayés et bleus.","aaaa","0000"],
+  [693,"2000965r","Oued Oum Rabii",-4981.81,3867.04,70,"",14,[-4984.5,3880.2,-4971.6,3875.9],4,5,"arches","#f4eee3","#ac6a4e","","Deux arcs dans un socle brique et balcon arrondi en rive.","qqqvv","00001"],
+  [708,"2000693l","Oued Oum Rabii",-4428.33,3323.81,7,"",54,[-4451.5,3300.3,-4453.5,3333.1],5,7,"flats","#eee8dd","#ae614d","","Extrémités brique, noyau blanc et balcons en escalier.","pvvqqqp","0100010"],
+  [567,"2000763l","Afghanistan",-4914.44,2457.11,241,"",16,[-4929.5,2475.9,-4903.2,2463.8],3,6,"flats","#ece4dc","#804137","","Deux immeubles mitoyens, baies grillagées et pâtisserie.","avvvsp","001000"],
+  [563,"2000655l","Complexe administratif",-4569.2,3859.26,352,"",24,[-4596.9,3840.4,-4590,3875.3],5,8,"flats","#e7d1aa","#a66253","","Cages vitrées étroites, hauts trumeaux, soubassement rouge.","qqvqqvqq","00000000"],
+  [615,"001499r","Panoramique",1957.5,4401.1,240,"",2,[1962.6,4390.7,1944.6,4400.6],4,5,"flats","#e1c7b8","#75463e","","Trois rythmes de volets derrière des encadrements en saillie.","avsav","00000"],
+  [521,"3004411r","2 Mars",1478.45,4637.7,335,"",2,[1489.4,4639.7,1482.4,4628.1],4,4,"loggia","#eee6d7","#a99785","","Deux piles de balcons à allèges pleines au-dessus des garages.","ssss","1001"],
+  [572,"3004423l","Panoramique",1330.1,4641.69,253,"",2,[1329.2,4670.6,1360.7,4660.2],1,7,"plain","#e9d1aa","#bc765c","","Front bas d’ateliers et terrasse, volumes enduits ocre et rouge.","assvppq","0000000"],
+  [546,"2000966l","Oued Oum Rabii",-4949.16,3855.75,71,"",4,[-4948.3,3832.5,-4967.9,3839.2],4,6,"flats","#e2b9a2","#9a5c4d","","Piédroits saumon, cadres clairs, climatiseurs et magasins.","avvvss","000011"],
+  [1001,"000656r","Anoual",-766.52,2824.88,93,"",16,[-776.8,2837.7,-744.1,2839.9],1,7,"arches","#f8f4e9","#805239","","Portes cloutées sous auvents verts et rangée de parasols de marché.","pqqpqqp","0000000"],
+  [1002,"000655r","Anoual",-788.16,2823.68,96,"",10,[-800.7,2835.1,-782.3,2836.3],1,4,"flats","#f7f4e8","#166354","","Pharmacie Al Oum, croissants blancs et joue verte ajourée.","ssvs","0000"],
+  [1003,"1002279r","Yassmine",-2311.33,1070.92,119,"",0,[-2323.9,1077.1,-2307.4,1086.2],2,4,"glass","#9e6554","#c69861","","Stone House, pans de pierre et miroir sous treille métallique.","vvvv","0000"],
+  [1004,"2001091r","Ghandi",-2535.94,2599.46,131,"",0,[-2550.8,2600,-2535,2613.5],5,5,"flats","#eedfc9","#883d40","","Entrée cintrée, deux séries de balcons rouges et vitrines.","avvpp","11000"],
+  [1005,"2001090r","Yacoub El Mansour",-2555.17,2582.73,120,"",30,[-2566.2,2587.1,-2550.8,2600],5,4,"ribbon","#baa699","#855d4b","","Façade en biais des bureaux et bandeaux vitrés cobalt.","vvvp","0000"],
+  [1006,"3004319l","Fès",639.92,5627.88,78,"",2,[655.1,5604.1,627.2,5612.8],2,5,"ribbon","#f0ece4","#9d3834","","Casquette courbe et trois pans de verre sur un fond blanc et rouge.","pvvvq","00000"],
+  [1007,"1002304r","Yassmine",-1979.87,1322.59,129,"",6,[-1992.6,1325,-1981.3,1334.4],3,4,"ribbon","#d7b7a5","#b3182e","","Bandeau rouge de Miami Auto, ateliers et piles de béton rose.","vvvv","0000"],
+  [1008,"1003110l","Corniche",-2246.07,-990.33,282,"",4,[-2280,-981.4,-2238.1,-972.1],6,8,"flats","#efeae0","#757c81","","Balcons blancs, petites joues grises et devanture Piaggio.","vssvpvvv","00100010"],
+  [1009,"1002192l","Abdelatif Ben Kaddour",-2340.6,486.5,251,"e84",18,[-2346.8,499.3,-2318.6,489],5,6,"deco","#f2eee4","#82634c","","Balcons en arc, entrée centrale et retour strié sur socle brun.","kkvvkk","001100"],
+  [1010,"000541r","Stendhal",-1353.46,2234.54,194,"",24,[-1359.2,2225,-1365.4,2248],5,5,"flats","#d9bf9f","#314969","","Librairie, volet bleu, petits profilés en fer sous les fenêtres.","vvvvp","00000"],
+  [1011,"000094l","Mohamed El Meknessi",-1864.44,-592.44,262,"",0,[-1867.9,-570.4,-1843.3,-573.4],3,6,"flats","#db927d","#874238","","Maisons saumon et rose à bandeaux rouges et boutique sous l’angle.","vvspvs","000000"],
+  [1012,"1002748l","Moulay Ismaïl",274.7,799.13,98,"",42,[283.5,784.7,263.7,783],5,4,"deco","#f2ede4","#594940","","Façade blanche, pilastres jumelés et grand arc commercial doré.","avsp","0000"],
+  [1013,"2001069r","Yacoub El Mansour",-2639.16,2601.52,59,"",30,[-2640.1,2612.2,-2627.5,2603.9],4,5,"flats","#b08c74","#473324","","Rideaux chocolat sous marquise grise et enseigne Soldesign.","sssss","00000"],
+  [1014,"1003076r","Moulay Youssef",-1257.38,-1117.43,350,"",0,[-1242.6,-1098.3,-1247.3,-1125.6],7,6,"flats","#d0bdab","#934444","","Jalousies gris perle et rideaux rouges et bleus sous imposte.","sspvss","010010"],
 ];
 
 export function viewRecord(slug) {
@@ -169,12 +194,37 @@ const origins = [
   [-256.3,1179.5,799],
   [-1703.1,-615.4,774],
   [-2237.4,742.2,717],
+  [-930.9,-1155.5,771],
+  [633.9,181.9,784],
+  [734.5,242.1,785],
+  [-4960.7,3915.1,693],
+  [-4465,3332.4,708],
+  [-4931.6,2481.8,567],
+  [-4600.5,3880.3,563],
+  [1962.6,4390.7,615],
+  [1489.4,4639.7,521],
+  [1329.2,4670.6,572],
+  [-4951.9,3822,546],
+  [-781.5,2841.8,1001],
+  [-784.2,2866.1,1002],
+  [-2307.4,1086.2,1003],
+  [-2535,2613.5,1004],
+  [-2562.9,2614.3,1005],
+  [655.1,5604.1,1006],
+  [-2008.2,1352,1007],
+  [-2282.2,-971.1,1008],
+  [-2313.4,502.8,1009],
+  [-1375.7,2218.7,1010],
+  [-1843.3,-573.4,1011],
+  [259.9,778.2,1012],
+  [-2626.1,2606.1,1013],
+  [-1247.3,-1125.6,1014],
 ];
 const corners = new Map(origins.map(([x,z,id])=>[key(x,z),viewRecord('vue-'+id)]));
 export function identifyFront(b) {
-  if (b.skip || b.bare || b.color || (b.style !== 1 && b.style !== 2)) return;
+  if (b.skip || b.bare || b.color || (b.style !== 1 && b.style !== 2 && b.style !== 3)) return;
   const r = b.rings[0], row = corners.get(key(r[0],r[1]));
-  if (!row) return;
+  if (!row || (b.style === 3 && row[0] !== 563 && row[0] !== 708)) return;
   const i=row[7], j=i||r.length, [x,z,X,Z]=row[8];
   const matches = (a,b,u,v) => Math.abs(r[i]-a)<.06 && Math.abs(r[i+1]-b)<.06 &&
     Math.abs(r[j-2]-u)<.06 && Math.abs(r[j-1]-v)<.06;

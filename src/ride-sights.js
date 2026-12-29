@@ -42,18 +42,30 @@ export function openSight(city,b,p){
 }
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export function labelOf(p,lang){
+  if(p.elevation){
+    const row=p.elevation.row;
+    if(row[14])return row[14];
+    return (lang==='ar'?'واجهة · ':lang==='en'?'Facade · ':'Façade · ')+row[2];
+  }
   if(p.point?.fr)return p.point[lang]||p.point.fr;
   return (lang==='ar'&&localNames[p.key]?.[1])||p.shop.name;
 }
 export function visible(city,b,p,active){
-  if(p.shop&&!active.has(p.shop))return false;
+  if(p.shop&&!active.has(p.shop)||p.elevation&&!p.elevation.mesh)return false;
   const dx=b.x-p.x,dz=b.z-p.z,dd=dx*dx+dz*dz;
   if(dd>p.radius*p.radius||dd<9)return false;
   // Do not frame the reverse of a wall or an unreadable edge-on sign.
-  if(p.shop&&dx*p.dz-dz*p.dx<.32*Math.sqrt(dd))return false;
+  if((p.shop||p.elevation)&&dx*p.dz-dz*p.dx<.32*Math.sqrt(dd))return false;
   return openSight(city,b,p);
 }
-export function nearbySight(city,b,active,yaw,previous){
+// Include only elevations whose detailed mesh has actually been loaded.
+export function elevationTarget(e){
+  const u=e.X-e.x,v=e.Z-e.z,length=Math.hypot(u,v);
+  const dx=u/length,dz=v/length;
+  return {key:'wall-'+e.row[0],x:e.cx+dz*.37,z:e.cz-dx*.37,dx,dz,elevation:e,
+    radius:Math.min(83,38+length),height:e.row[14]?3.35:Math.max(2.2,Math.min(8.5,e.h*.39))};
+}
+export function nearbySight(city,b,active,yaw,previous,elevations){
   const candidates=[],moving=Math.abs(b.v)>.7;
   function add(p,bonus){
     const dx=p.x-b.x,dz=p.z-b.z,dd=dx*dx+dz*dz;
@@ -64,6 +76,9 @@ export function nearbySight(city,b,active,yaw,previous){
     candidates.push({p,score});
   }
   for(const p of landmarks)add(p,24);
+  if(elevations)for(const e of elevations){
+    if(e.mesh)add(elevationTarget(e),e.row[14]?12:4);
+  }
   // Only 5–12 active, textured shops, even on a trip across Casablanca.
   for(const shop of active.keys()){
     let {x,z,dx,dz,point:key}=shop;

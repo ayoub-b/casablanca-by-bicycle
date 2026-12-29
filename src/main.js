@@ -110,7 +110,7 @@ function refreshSight(){
   if(!sightTools||!canBrowse())return;
   const {bike:b,city,fronts}=G;
   if(gaze.glance&&!sightTools.visible(city,b,gaze.glance.sight,fronts.active))act.lookAt('center');
-  sight=gaze.glance?.sight||sightTools.nearbySight(city,b,fronts.active,gazeAt(),sight);
+  sight=gaze.glance?.sight||sightTools.nearbySight(city,b,fronts.active,gazeAt(),sight,G.relief.fronts);
   if(looking)ui.sight(sight?sightTools.labelOf(sight,set.lang):'',sight?Math.hypot(sight.x-b.x,sight.z-b.z):0,!!gaze.glance);
 }
 function readySight(done){

@@ -1,3 +1,4 @@
+import {streetView} from './street-view.js';
 import {oppositeProfile} from './opposite.js';
 import {streetRelief} from './street-relief.js';
 import {observedWall} from './observed-blocks.js';
@@ -146,31 +147,9 @@ void facade(inout vec3 c){
       float id=fract((floor(uv.x/pitch)+1.)*.38197+sd*37.);
       float blind=smoothstep(H-.35-id*.88-wv,H-.34-id*.88+wv,uv.y)*step(.57,id);
       pane=mix(pane,vec3(.24,.22,.19),blind*detail);
-      // The seed and counter slots carry a 5-column roof profile for glazing.
-      // Keep projected glazing stable as the camera moves between panes.
-      int nearBits=int(vI.y*256.+.5),farBits=int(business+1.5);
-      float depth=float((nearBits>>12)+((farBits>>8)<<3));
-      float tangent=dot(vP,T);
-      float centre=floor((tangent-u+.5*L)/16.+.5);
-      vec2 opposite=vec2(tangent,vP.y)+rd.xy*(depth/max(rd.z,.17));
-      float block=floor(opposite.x/16.+.5);
-      int column=int(clamp(block-centre+2.,0.,4.));
-      float roof=2.*float((((nearBits&4095)|((farBits&255)<<12))>>(4*column))&15);
-      float unit=fract(block*.618034);
       float blur=min(.28,max(fu,fv)*1.3/max(rd.z,.17));
-      float sky=smoothstep(roof-.24,roof+.24,opposite.y);
-      // Narrow apartment bays alternate with wide office strips. Under
-      // the first floor the reflection falls into the shade of shopfronts.
-      vec2 gridUV=abs(fract(vec2((opposite.x+8.)*(4.+floor(unit*3.))*.0625,
-                                (roof-opposite.y)*.3125))-.5);
-      float opening=max(gridUV.x*mix(.68,1.3,unit),gridUV.y);
-      float windows=1.-smoothstep(.19-blur,.26+blur,opening);
-      float course=1.-smoothstep(.04,.1+blur,abs(.46-gridUV.y));
-      vec3 across=mix(vec3(.25,.234,.205),vec3(.195,.143,.109),unit);
-      across=mix(across,vec3(.045,.073,.093),windows)*(1.-.24*course);
-      across=mix(vec3(.077,.081,.079),across,smoothstep(2.8,3.8,opposite.y));
-      across=mix(across,mix(vec3(.48,.57,.63),vec3(.32,.49,.69),smoothstep(.0,.48,rd.y)),sky);
-      across=mix(vec3(.097,.088,.074),across,smoothstep(-.4,.15,opposite.y));
+      vec3 info=vec3(vI.y*256.,business+1.,floor((dot(vP,T)-u+.5*L)/16.+.5));
+      vec3 across=streetView(vec2(dot(vP,T),vP.y),rd,blur,info);
       float grazing=1.-rd.z;
       float strength=(.25+.49*grazing*grazing)*(1.-.83*uNight);
       pane=mix(pane,across,detail*strength);
@@ -569,7 +548,8 @@ void facade(inout vec3 c){
 export async function buildBuildings(scene, city, sky, told = () => 0) {
   survey(city);
   planElevations(city);
-  const relief=streetRelief(scene,sky);
+  const profile=oppositeProfile((x,z)=>city.roof(x,z));
+  const relief=streetRelief(scene,sky,profile);
   // Keep the original draw order and selection, then suppress generated
   // ornaments belonging to a measured front only at the rendering boundary.
   const hiddenRows=new WeakSet(), shown=row=>!hiddenRows.has(row);
@@ -579,7 +559,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, more);
     s.vertexShader = 'attribute vec2 aF;attribute vec4 aI;varying vec2 vF;flat varying vec4 vI;varying vec3 vP,vWn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF*.01;vI=aI*vec4(.01,.00390625,1.,.01);\n#ifdef USE_BATCHING\nvP=(modelMatrix*batchingMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\nvWn=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + streetView + FRAG)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfacade(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(facRough,.04,1.);')
       .replace('#include <normal_fragment_maps>', '{vec3 N=normalize(vWn),T=abs(N.y)>.5?vec3(1.,0.,0.):vec3(-N.z,0.,N.x),B=abs(N.y)>.5?vec3(0.,0.,-1.):vec3(0.,1.,0.);normal=normalize((viewMatrix*vec4(T*facN.x+B*facN.y+N*facN.z,0.)).xyz);}')
@@ -595,7 +575,6 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const put = (t, x, y, z, nx, ny, nz, c, fu, fv, H, seed, st, L) => { const n = t.vert(x, y, z, nx, ny, nz, c), F = t.more[0].a, I = t.more[1].a; F[n * 2] = Math.min(32767, fu * 100 + .5); F[n * 2 + 1] = fv * 100 + .5; I[n * 4] = H * 100 + .5; I[n * 4 + 1] = seed * 256 + .5; I[n * 4 + 2] = Math.round(st); I[n * 4 + 3] = Math.min(32767, L * 100 + .5); };
   /** A flat piece of moulding or balcony: twelve numbers for its corners, three for where it faces. */
   const flat4 = (t, p, n, y, seed, c) => { if (!fine) return; t = fine; t.room(4, 6); const o = Math.floor((p[0] + p[2]) / 4) * 4; for (let k = 0; k < 12; k += 3) put(t, p[k], p[k + 1], p[k + 2], n[0], n[1], n[2], c, p[k] + p[k + 2] - o, 3 + p[k + 1] * .2, y + 9, seed, 6, 1); t.quad(); };
-  const profile=oppositeProfile((x,z)=>city.roof(x,z));
   const wall = (t, x1, z1, x2, z2, y0, y1, H, seed, st, c, u = 0, L = 0) => {
     if (fine) return; const l = Math.hypot(x2 - x1, z2 - z1); if (l < .05) return; const nx = (z2 - z1) / l, nz = -(x2 - x1) / l; t.room(4, 6);
     // For glazing only, send the opening height and local coordinate.
@@ -621,7 +600,9 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const area = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
   const finishes=new WeakMap();
   const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5)) t.homes.push(b); if(!fine){
-      const finish=streetFinish(city,b);
+      let finish=streetFinish(city,b);
+      if(b.plaster&&!finish?.street&&!b.front&&!b.officeForm&&!b.color&&!b.upperWalls&&!b.storefronts)
+        finish={...finish,paint:b.plaster};
       if(finish) finishes.set(b,finish);
     }
     const finish=finishes.get(b),form=finish?.form||0,office=form>=1&&form<=3;

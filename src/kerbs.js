@@ -1,9 +1,12 @@
 // Kerbstones that really stand up, wherever a pavement meets the road and nothing crosses it; red and white near the junctions. A street gets its stones when the rider first comes near.
 import * as THREE from '../vendor/three.module.js';
+import {observedKerb} from './kerb-paint.js';
 import { Grid } from './city.js';
 import { Shape, paint, place, Scatter } from './kit.js';
 const RED = new THREE.Color('#a8261c'), PALE = new THREE.Color('#d9d4c8'), STONE = new THREE.Color('#b3ada2'), REACH = 75, CAP = 1400;
 
+// The unmodified instance stream already carries one colour per stone pair.
+const inks=[STONE,PALE,RED,new THREE.Color('#3f7798'),new THREE.Color('#26764a'),new THREE.Color('#d7a327')];
 function stone() { // two of them, a metre each; the road is on the left
   const g = new Shape(), w = .18, h = .10, q = new THREE.PlaneGeometry(1, 1);
   g.add(q, { scale: [2, h, 1], at: [-w / 2, h / 2, 0], rot: [0, -Math.PI / 2, 0], tint: 1, color: '#b8b4ac' }).add(q, { scale: [w * .84, 2, 1], at: [.01, h, 0], rot: [-Math.PI / 2, 0, 0], tint: 1 }).add(q, { scale: [.03, 2, 1], at: [-w / 2 + .005, h - .006, 0], rot: [-Math.PI / 2, -.7, 0], tint: 1 })
@@ -21,11 +24,17 @@ export class Kerbs {
   lay(e) {
     const c = this.city, out = [], rows = [[], []], n = Math.floor(e.len / 2), l = e.len / n, red = e.kind <= 3 && (e.len * 7 + e.name) % 1 < .45, free = (x, z) => c.open(x, z, x, z, -.06);
     const X=Math.round(e.pts[0]*10),Z=Math.round(e.pts[1]*10);
+    const mark=observedKerb(e);
     const median=(X===58346&&Z===13493)||(X===57003&&Z===13702)||(X===56652&&Z===13883);
     for (let i = 0; i < n; i++) {
       const s = (i + .5) * l, p = e.path.at(s), px = p.x, pz = p.z, dx = p.dx, dz = p.dz, end = Math.min(s, e.len - s); for (const k of [-1, 1]) {
         if(e.bays?.some(b=>k===b.sign&&Math.abs(s-b.s)<4.1))continue;
-        const o = (e.w / 2 + .09) * k, x = px - dz * o, z = pz + dx * o, a = l * .5; let walk = false; this.zebra.near(x, z, 3, q => { walk ||= Math.hypot(q[0] - x, q[1] - z) < 2.3; }); if (walk) continue; if (!free(x, z) || !free(x - dx * a, z - dz * a) || !free(x + dx * a, z + dz * a) || c.railed(x, z, 2.1) || c.clearance(x, z, .15) < .15) continue; rows[k > 0 ? 1 : 0].push(i, x, z, Math.atan2(dx * k, -dz * k), l / 2 * 1.01, (median&&k<0||red&&end<19) ? 1 + i % 2 : 0); }
+        const o = (e.w / 2 + .09) * k, x = px - dz * o, z = pz + dx * o, a = l * .5; let walk = false; this.zebra.near(x, z, 3, q => { walk ||= Math.hypot(q[0] - x, q[1] - z) < 2.3; }); if (walk) continue; if (!free(x, z) || !free(x - dx * a, z - dz * a) || !free(x + dx * a, z + dz * a) || c.railed(x, z, 2.1) || c.clearance(x, z, .15) < .15) continue;
+        const side=k>0?1:0,finish=mark?.[side];
+        const tint=finish==null ? ((median&&k<0||red&&end<19) ? 1+i%2 : 0)
+          : finish===0||finish===5||i%2 ? finish : 1;
+        rows[side].push(i,x,z,Math.atan2(dx*k,-dz*k),l/2*1.01,tint);
+      }
     }
     for (const l of rows) for (let i = 0; i < l.length;) { let j = i + 6; while (j < l.length && l[j] === l[j - 6] + 1) j += 6; if (j - i >= 18 || e.len < 8) for (; i < j; i += 6) out.push(...l.slice(i + 1, i + 6)); i = j; } // no odd stones on their own in the road
     return Float32Array.from(out);
@@ -41,7 +50,7 @@ export class Kerbs {
         if(this.done.size>=512)this.done.delete(this.done.keys().next().value);
         this.done.set(e, d = this.lay(e));
       }
-      for (let i = 0; i < d.length && n < CAP; i += 5) { const X = d[i] - x, Z = d[i + 1] - z, q = X * X + Z * Z; if (q > R * R || yaw !== null && q > 36 && X * sx + Z * sz < Math.sqrt(q) * Math.cos(Math.min(3, half + .35))) continue; place(M, n, d[i], 0, d[i + 1], d[i + 2], 1, 1, d[i + 3]); const c = d[i + 4] ? d[i + 4] > 1 ? RED : PALE : STONE; C[n * 3] = c.r; C[n * 3 + 1] = c.g; C[n * 3 + 2] = c.b; n++; }
+      for (let i = 0; i < d.length && n < CAP; i += 5) { const X = d[i] - x, Z = d[i + 1] - z, q = X * X + Z * Z; if (q > R * R || yaw !== null && q > 36 && X * sx + Z * sz < Math.sqrt(q) * Math.cos(Math.min(3, half + .35))) continue; place(M, n, d[i], 0, d[i + 1], d[i + 2], 1, 1, d[i + 3]); const c = inks[d[i + 4]]; C[n * 3] = c.r; C[n * 3 + 1] = c.g; C[n * 3 + 2] = c.b; n++; }
     });
     m.count = n; m.visible = n > 0; for (const [a, k] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } return true;
   }

@@ -1,3 +1,4 @@
+import {observedKerb} from './kerb-paint.js';
 import {surveyedPaving,apronLine,apronStone} from './street-plaza.js';
 import {cobbled,paintLanes} from './lane-paint.js';
 import {paintParking} from './parking.js';
@@ -85,10 +86,10 @@ const LOOK = {
   kerb: ['plaster', 3, `
     float patina=gn(w*.8);
     vec3 stone=vec3(.62,.59,.54);
-    if(vS.x< -1024.){
+    if(vS.y< -.5){
       float color=step(.5,fract(.5*vS.x));
-      vec3 stripe=vS.x< -14336.?vec3(.09,.32,.49):vS.x< -10240.?vec3(.68,.46,.115):vec3(.68,.115,.071);
-      float strength=vS.x< -6144.&&vS.x> -10240.?.42:.76;
+      vec3 stripe=vS.y< -4.5?vec3(.68,.46,.115):vS.y< -3.5?vec3(.057,.305,.15):vS.y< -2.5?vec3(.09,.32,.49):vec3(.68,.115,.071);
+      float strength=vS.y> -1.5?.42:.76;
       stone=mix(stone,mix(vec3(.86,.84,.75),stripe,color),strength*smoothstep(.21,.56,patina));
     }
     c*=stone*(.85+.30*patina)*(1.-.35*smoothstep(.95,.98,fract(vS.x)));
@@ -164,7 +165,7 @@ export function buildGround(scene, city, time, dark, wet) {
   // On extended rides the real coastline continues both east and west
   // beyond the original rectangular sea caps.
   if(!city.atlas?.network){
-  const [bx0, bz0, bx1] = city.bounds; let shore = -1110; for (const p of city.ground.sea) for (let i = 0; i < p[0].length; i += 2) if (p[0][i] < bx0 + 2) shore = Math.max(shore, p[0][i + 1]); sea.poly([[-9500, -9000, 7000, -9000, 7000, bz0 + 1, -9500, bz0 + 1]]); sea.poly([[-9500, bz0, bx0 + 1, bz0, bx0 + 1, shore, -9500, shore + 900]]); sea.poly([[bx1 - 1, bz0, 7000, bz0, 7000, -2000, bx1 - 1, -2000]]);
+  const [west, bz0, bx1] = city.bounds, bx0=city.coastWest??west; let shore = -1110; for (const p of city.ground.sea) for (let i = 0; i < p[0].length; i += 2) if (p[0][i] < bx0 + 2) shore = Math.max(shore, p[0][i + 1]); sea.poly([[-9500, -9000, 7000, -9000, 7000, bz0 + 1, -9500, bz0 + 1]]); sea.poly([[-9500, bz0, bx0 + 1, bz0, bx0 + 1, shore, -9500, shore + 900]]); sea.poly([[bx1 - 1, bz0, 7000, bz0, 7000, -2000, bx1 - 1, -2000]]);
   }
   put(sea, seaMat(time));
   const area = (k, color, det) => { const f = new Flat(); for (const p of city.ground[k] || []) f.poly(p); put(f, groundMat(color, det)); };
@@ -173,13 +174,21 @@ export function buildGround(scene, city, time, dark, wet) {
   for (const k of ['side', 'kerb', 'foot', 'ped', 'lane', 'road', 'line', 'zebra', 'rail', 'bed', 'edge', 'slot', 'lawn']) L[k] = new Flat(['side','lane','road','line','zebra'].includes(k)?128:260);
   const deg = city.adj.map(l => l.filter(e => e.kind <= 4).length);
   const rad = new Float32Array(city.adj.length), sid = new Float32Array(city.adj.length), kin = new Uint8Array(city.adj.length).fill(9);
-  // Reserve bands of the existing longitudinal coordinate for marking
-  // treatments. Nothing is added to the per-vertex stream or material count.
-  const kerbs={market:-4096,garden:-8192,mixed:-12288};
+  // Only 18 cm on each margin of this strip remain visible outside the
+  // asphalt. A finish at either vertex stays in its band at the inner edge.
+  const kerbs={market:2,garden:1,mixed:5};
   for (const e of city.edges) {
-    const finish=e.axis?.id==='anfa'?-16384:kerbs[e.axis?.family]||0;
     const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : cobbled(city,e) ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
-    if (e.side > .3) { L.side.ribbon(e.pts, e.w / 2 + e.side); L.kerb.ribbon(e.pts, e.w / 2 + .18, e.w / 2 + .18,finish); }
+    if (e.side > .3) {
+      L.side.ribbon(e.pts, e.w / 2 + e.side);
+      const mark=observedKerb(e),finish=e.axis?.id==='anfa'?3:kerbs[e.axis?.family]||0;
+      const w=e.w/2+.18,left=mark?.[0]??finish,right=mark?.[1]??finish;
+      // Match the near-field two-metre stones. The solid yellow median
+      // uses a constant phase, with the opposite side left natural.
+      const solid=mark?.[0]===5;
+      const pitch=solid?0:mark?Math.floor(e.len/2)/e.len:1;
+      L.kerb.ribbon(e.pts,w,w,solid?1.5:0,-left,-right,pitch);
+    }
     for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : lay === 'lane' ? 4 : 0); }
     paintLanes(L,e,deg);
   }

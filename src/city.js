@@ -1,3 +1,6 @@
+import {restoreDistrictLinks} from './edge-links.js';
+import {closeOumRabia} from './oum-rabia.js';
+import {oumTerrace} from './oum-terrace.js';
 import {applyCircles} from './roundabouts.js';
 import {indexAvenues} from './avenues.js';
 import {axisHeight} from './axis-height.js';
@@ -99,6 +102,8 @@ export class City {
   constructor(d) {
     this.southStart=d.southStart||{}; this.bounds = d.bounds; this.areas = d.areas || [d.bounds]; this.names = d.names.map(([fr, ar]) => [fr, (ar || '').replace(/[A-Za-zÀ-ÿ'’.-]+/g, '').trim()]); this.nodes = decode(d.nodes);
     this.edges = d.edges.map(([a, b, kind, w, side, one, name, pts], id) => { const path = new Path(decode(pts)); return { id, a, b, kind, w: w / 10, side: side / 10, one, name, path, pts: path.pts, len: path.length }; });
+    closeOumRabia(this,Path);
+    restoreDistrictLinks(this,Path);
     applyCircles(this.edges);
     this.adj = Array.from({ length: this.nodes.length / 2 }, () => []);
     for (const e of this.edges) { this.adj[e.a].push(e); this.adj[e.b].push(e); }
@@ -179,6 +184,7 @@ export class City {
         for (let i = 0; i < n; i++) { const x = q[i * 2], z = q[i * 2 + 1], p = (i + n - 1) % n, o = (i + 1) % n, l1 = Math.hypot(x - q[p * 2], z - q[p * 2 + 1]), l2 = Math.hypot(q[o * 2] - x, q[o * 2 + 1] - z); if (l1 < 9 || l2 < 9) continue; const ax = (x - q[p * 2]) / l1, az = (z - q[p * 2 + 1]) / l1, cx = (q[o * 2] - x) / l2, cz = (q[o * 2 + 1] - z) / l2, turn = Math.atan2(ax * cz - az * cx, ax * cx + az * cz) * way; if (turn < 1.1 || turn > 2 || !crossing(x, z)) continue;
           const r = 4.4, t = r * Math.tan(turn / 2), X = x - ax * t - az * r * way, Z = z - az * t + ax * r * way, N = 7, pts = []; for (let k = 0; k <= N; k++) { const g = turn * k / N * way, vx = az * way, vz = -ax * way; pts.push(X + (vx * Math.cos(g) - vz * Math.sin(g)) * r, Z + (vx * Math.sin(g) + vz * Math.cos(g)) * r); }
           b.rings[0] = Float32Array.from([...q.slice(0, i * 2), ...pts, ...q.slice(i * 2 + 2)]); b.round = { i, n: N, x: X, z: Z, r, len: r * turn }; break; } } }
+    oumTerrace(this.buildings);
     this.lines = new Grid(20); for (const t of this.trams) if (t.length > 500) for (let i = 2; i < t.pts.length; i += 2) { const q = [t.pts[i - 2], t.pts[i - 1], t.pts[i], t.pts[i + 1]]; this.lines.addSegment(...q, q); }
     // streets that share the rails: no cars there
     { for (const e of this.edges) if (e.kind > 1 && e.kind < 5 && e.len > 8) { let n = 0; for (const k of [.2, .5, .8]) { const p = e.path.at(e.len * k); n += this.railed(p.x, p.z, 3.5); } e.rail = n > 1; } }

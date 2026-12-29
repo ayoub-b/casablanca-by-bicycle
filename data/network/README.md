@@ -198,3 +198,63 @@ En balade, ouvre **360°** et touche **Regarder** ou appuie sur **N**. Le jeu vi
 Depuis le [plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-ww-wz-ww), choisis un départ, une étape et une arrivée. L’arrivée peut être le départ. Essaie la [boucle Zerktouni et Mohammed V](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-ww-wz-ww). Le trajet passe par un point du réseau à proximité de l’étape. Une destination dont l’accès imposerait un demi-tour peut nécessiter un autre point. Le jeu vérifie aussi la taille estimée des quartiers à charger avant de proposer le départ. Les enregistrements conservent la branche de la boucle, même sur une rue empruntée deux fois.
 
 Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node scripts/check-via-budget.mjs`, `node scripts/check-ride-book.mjs` et `node scripts/check-ride-sights.mjs`. La table de coût de 66 848 octets est chargée à la demande. Les 416 propositions du plan, le choix libre de deux points et les anciennes adresses restent disponibles.
+
+## Façades, jardins et chaussées
+
+L’[album de 100 façades](https://ayoub-b.github.io/casablanca-by-bicycle/facades/relief.html#771) associe chaque élévation à une position et à un axe de visée dans le jeu. Les deux captures sont des rendus du jeu. Le lien vers Carte.ma ouvre séparément la référence de 2014. Les commerces ont pu changer, les enseignes datent de la prise de vue et la hauteur des étages hors champ reste estimée. Les 25 nouvelles études couvrent environ 585 m de façades. Sur le boulevard Oued Oum Rabia, la vue 693 utilise l’aile d’entrée d’après l’emprise Microsoft 161251 contiguë au bâtiment 142690. La vue 546 retrouve la chaussée OSM 174297761.
+
+Le fichier [plaster.csv](plaster.csv) recense 175 autres teintes. Le relevé hors ligne croise 912 vues d’archives et les contours du jeu. Une segmentation des murs avec SegFormer B0 et une projection depuis la caméra d’archive isolent les parties hautes. Les couleurs très saturées, les reflets bleus et les zones surexposées sont écartés. Le contrôle visuel porte sur les candidats conservés. Une couleur sRGB estime la teinte de l’enduit et ne permet pas de déduire le matériau actuel. Les identifiants de vue se terminent par f, l et r pour les vues de face, de gauche et de droite. Les identifiants OSM désignent des chemins OpenStreetMap et MS3 la ligne à partir de zéro du fichier Microsoft 033112303. Le recouvrement est le rapport entre intersection et union des emprises. Certains contours du jeu proviennent déjà de la même source.
+
+Le contrôle par coin, style et graine empêche de recolorer un voisin quand les quartiers changent. La couleur emprunte le canal existant. Les vitrages des élévations proches utilisent la hauteur des toits en face pour calculer un reflet approximatif. Végétation et devantures sont reconstituées. Aucun panorama ni modèle de segmentation n’est chargé par le jeu.
+
+Les cinq liens vers Oued Laou et les dix raccords d’Ibn Tachafine, Ifni, Émile Zola et Ben Kaddour reprennent les géométries dirigées des tuiles existantes. Ils complètent les tronçons absents de la scène, sans compter deux fois une même rue dans la couverture métropolitaine.
+
+Contrôles supplémentaires avec `node scripts/check-edge-links.mjs`, `node scripts/check-plaster.mjs` et `node scripts/check-view-focus.mjs`. Les plafonds de géométrie se vérifient avec `node scripts/check-elevation-budget.mjs` et sa variante `--phone`.
+
+### Références des élévations supplémentaires
+
+| Identifiant | Cliché Carte.ma | Voie | Détails interprétés | Accord géométrique de l’empreinte |
+|---|---|---|---|---|
+| 771 | 1003049r | Tiznit | Académie des arts traditionnels, trois arcs, zellige, baie haute, inscription bilingue | OSM 58213957, 99,9 % |
+| 784 | 1000583r | Houmane El Fetouaki | Enseigne du magasin de vaisselle, présentoirs et lisses noires des logements | contour du jeu, support partiel |
+| 785 | 1000593r | Strasbourg | Commerces bas, corniche à modillons et stores de couleurs différentes | contour du jeu, implantation approximative |
+| 693 | 2000965r | Oued Oum Rabii | Portique en brique, baies jumelles et balcon arrondi à droite | Microsoft 142690, prolongement partiel sur 161251 |
+| 708 | 2000693l | Oued Oum Rabii | Deux ailes brique et balcons encadrant un corps blanc à baies filantes | Microsoft 62569, 99,8 % |
+| 567 | 2000763l | Afghanistan | Pâtisserie Hassani et montant du garage bicolore | OSM 1117680168, 98,8 % |
+| 563 | 2000655l | Complexe administratif | Cages verticales foncées, trumeaux ocres et socle rouge | Microsoft 31878, 99,7 % |
+| 615 | 001499r | Panoramique | Trois séquences de teinte, enduits vieillis, volets et stores | contour du jeu, support partiel |
+| 521 | 3004411r | 2 Mars | Balcons à garde-corps pleins, corps central et rideaux de garages | contour du jeu, implantation approximative |
+| 572 | 3004423l | Panoramique | Maisons basses et ateliers sous la terrasse par secteurs de couleur | OSM 643584024, 100 % |
+| 546 | 2000966l | Oued Oum Rabii | Cadres saumon, enduit clair, climatiseurs et boutiques sous store | OSM 588233072, 100 % |
+
+| Vue | Photo latérale | Secteur | Indice visuel retenu | Recouvrement du plan |
+| --- | --- | --- | --- | --- |
+| 1001 | 000656r | Anoual | Portes cloutées sous auvents verts et rangée de parasols de marché. | OSM 590835228 (99.3 %) |
+| 1002 | 000655r | Anoual | Pharmacie Al Oum, croissants blancs et joue verte ajourée. | OSM 418378560 (100.0 %) |
+| 1003 | 1002279r | Yassmine | Stone House, pans de pierre et miroir sous treille métallique. | OSM 1347207095 (99.8 %) |
+| 1004 | 2001091r | Ghandi | Entrée cintrée, deux séries de balcons rouges et vitrines. | OSM 1436510701 (100.0 %) |
+| 1005 | 2001090r | Yacoub El Mansour | Façade en biais des bureaux et bandeaux vitrés cobalt. | OSM 1436510700 (99.9 %) |
+| 1006 | 3004319l | Fès | Casquette courbe et trois pans de verre sur un fond blanc et rouge. | OSM 1106184827 (100.0 %) |
+| 1007 | 1002304r | Yassmine | Bandeau rouge de Miami Auto, ateliers et piles de béton rose. | MS 77814 (99.7 %) |
+| 1008 | 1003110l | Corniche | Balcons blancs, petites joues grises et devanture Piaggio. | OSM 415673562 (100.0 %) |
+| 1009 | 1002192l | Abdelatif Ben Kaddour | Balcons en arc, entrée centrale et retour strié sur socle brun. | OSM 1381948184 (99.9 %) |
+| 1010 | 000541r | Stendhal | Librairie, volet bleu, petits profilés en fer sous les fenêtres. | OSM 1431125399 (99.0 %) |
+| 1011 | 000094l | Mohamed El Meknessi | Maisons saumon et rose à bandeaux rouges et boutique sous l’angle. | OSM 415930174 (100.0 %) |
+| 1012 | 1002748l | Moulay Ismaïl | Façade blanche, pilastres jumelés et grand arc commercial doré. | MS 100131 (99.7 %) |
+| 1013 | 2001069r | Yacoub El Mansour | Rideaux chocolat sous marquise grise et enseigne Soldesign. | MS 143577 (99.5 %) |
+| 1014 | 1003076r | Moulay Youssef | Jalousies gris perle et rideaux rouges et bleus sous imposte. | OSM 1394595435 (99.9 %) |
+
+### Bordures par côté de rue
+
+Les vues successives de 2014 guident le choix des coloris sur les vingt tronçons. Les variations d’usure sont estimées. Les teintes sont partagées entre les pierres proches et le ruban à distance.
+
+| Séquence | Références, bornes incluses | Tronçons | Longueur | Côtés selon le sens de prise de vue |
+| --- | --- | ---: | ---: | --- |
+| Rue de Tiznit | 1003047–1003051 | 3 | 81,76 m | Rouge et blanc sur les deux trottoirs du parvis de l’Académie |
+| Boulevard de Fès | 3004316–3004322 | 1 | 171,18 m | Rouge et blanc côté terre-plein, stationnement masquant l’autre bord, laissé au réglage du quartier |
+| Boulevard Panoramique | 3004420–3004426 | 1 | 181,04 m | Rouge et blanc sur le terre-plein et au bord des devantures |
+| Route de Sidi Abderrahmane | 1003535–1003540 | 4 | 208,17 m | Jaune continu côté palmiers, béton clair côté terrain libre |
+| Place Mirabeau | 1001513–1001517 | 3 | 31,36 m | Rouge et blanc sur les arcs de l’îlot central rencontrés depuis Pasteur |
+| Boulevard Abdelkhalek Torres (Rida Gdira dans les archives) | 3002487–3002493 | 5 | 185,69 m | Rouge et blanc au milieu, vert et blanc à droite. Les arcs du nouveau giratoire restent inchangés |
+| Boulevard Oued Oum Rabia | 2000692–2000697 | 2 | 138,37 m | Béton clair près des palmiers et du stationnement |
+| Boulevard Anoual | 000655–000659 | 1 | 66,85 m | Béton naturel près du tram, l’autre côté est partiellement masqué par les étals |
