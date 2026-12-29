@@ -209,7 +209,7 @@ Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node s
 
 L’[album de 100 façades](https://ayoub-b.github.io/casablanca-by-bicycle/facades/relief.html#771) associe chaque élévation à une position et à un axe de visée dans le jeu. Les deux captures sont des rendus du jeu. Le lien vers Carte.ma ouvre séparément la référence de 2014. Les commerces ont pu changer, les enseignes datent de la prise de vue et la hauteur des étages hors champ reste estimée. Les 25 nouvelles études couvrent environ 585 m de façades. Sur le boulevard Oued Oum Rabia, la vue 693 utilise l’aile d’entrée d’après l’emprise Microsoft 161251 contiguë au bâtiment 142690. La vue 546 retrouve la chaussée OSM 174297761.
 
-Le fichier [plaster.csv](plaster.csv) recense 175 autres teintes. Le relevé hors ligne croise 912 vues d’archives et les contours du jeu. Une segmentation des murs avec SegFormer B0 et une projection depuis la caméra d’archive isolent les parties hautes. Les couleurs très saturées, les reflets bleus et les zones surexposées sont écartés. Le contrôle visuel porte sur les candidats conservés. Une couleur sRGB estime la teinte de l’enduit et ne permet pas de déduire le matériau actuel. Les identifiants de vue se terminent par f, l et r pour les vues de face, de gauche et de droite. Les identifiants OSM désignent des chemins OpenStreetMap et MS3 la ligne à partir de zéro du fichier Microsoft 033112303. Le recouvrement est le rapport entre intersection et union des emprises. Certains contours du jeu proviennent déjà de la même source.
+Le fichier [plaster.csv](plaster.csv) recense 236 autres teintes. Le relevé hors ligne croise 1 451 vues d’archives (912 puis 539) et les contours du jeu. Une segmentation des murs avec SegFormer B0 et une projection depuis la caméra d’archive isolent les parties hautes. Les couleurs très saturées, les reflets bleus et les zones surexposées sont écartés. Le contrôle visuel porte sur les candidats conservés. Une couleur sRGB estime la teinte de l’enduit et ne permet pas de déduire le matériau actuel. Les identifiants de vue se terminent par f, l et r pour les vues de face, de gauche et de droite. Les identifiants OSM désignent des chemins OpenStreetMap et MS3 la ligne à partir de zéro du fichier Microsoft 033112303. Le recouvrement est le rapport entre intersection et union des emprises. Certains contours du jeu proviennent déjà de la même source.
 
 Le contrôle par coin, style et graine empêche de recolorer un voisin quand les quartiers changent. La couleur emprunte le canal existant. Les vitrages des élévations proches utilisent la hauteur des toits en face pour calculer un reflet approximatif. Végétation et devantures sont reconstituées. Aucun panorama ni modèle de segmentation n’est chargé par le jeu.
 
@@ -272,3 +272,28 @@ Les 20 bandes de terre, de gazon ou de sol usé couvrent 1 435 m entre des chaus
 Le contrôle `node scripts/check-median-beds.mjs` examine les bandes tous les 25 cm au maximum. Il vérifie la séparation avec les chaussées, les rails, les passages piétons et les bâtiments, et contrôle le budget de 78 triangles.
 
 Sur ordinateur, les vitrines détaillées proches projettent la silhouette d’un véhicule parallèle au verre en fonction de la position réelle du cycliste et de la circulation. Le gabarit et les vitres des véhicules sont simplifiés. Le rendu mobile et le mode économique conservent les reflets existants. `node scripts/check-shop-traffic.mjs` vérifie les angles, l’occultation, le choix du véhicule et les transitions.
+
+
+## Cadrages de quartier
+
+Au passage sur un boulevard, la commande **Regarder** ou la touche **N** cadre aussi les façades du tableau suivant. La visée tient compte des murs pleins de 2,33 m lorsque le point visé se trouve au-dessus du couronnement. Une clôture reste un obstacle pour le vélo. Les noms français proviennent du plan et les noms arabes manquants ont été complétés à la main.
+
+Les 38 clichés Carte.ma associés au premier groupe servent à interpréter 602 m de façades. Chaque ligne donne la vue principale et le numéro du départ dans le plan. Les contours existants correspondent à douze emprises OpenStreetMap et une emprise Microsoft avec un recouvrement supérieur à 96 %. Seuls les contours 1452639368 et 483773517 indiquent un nombre de niveaux. Ailleurs la hauteur est estimée. Les accès, vitrines et enseignes représentent une interprétation des archives de 2014.
+
+|Ordre|Cadre|Départ|Plan|Hauteur initiale → retenue, m|Lecture|
+|---|---|---|---|---|---|
+|1|3000982r|1ok|OSM 421653280|10,3 → 17,6|Aïn Sebaâ Centre, passage à plafond haut, enseigne et barrière. Le fond de passage reste fermé, l’empreinte ne comporte aucune issue.|
+|1|1004136r|rv|OSM 1110938415|20,2 → 7,25|Alignement de maisons à portails alternant tons rosés et blancs.|
+|1|001759l|is|OSM 420357978|10,3 → 16,65|Jaune scandé de bandes sombres, puis logement de ton sable à travée saumon.|
+|1|1003388r|1c9|OSM 660773617|13,5 → 6,6|Restaurant bas à porche sombre, fenêtres en bande et débord ocre.|
+|1|1003675r|cs|OSM 1452639368|13,8 → 13,8|Trois rubans de verre fumé au-dessus des vitrines, césure d’escalier.|
+|1|3000584l|1ox|OSM 1117849195|13,5 → 4,85|Front industriel rouge peu percé, portail décalé à gauche.|
+|2|3000736r|yq|OSM 419544826|13,5 → 4,2|Socle crème très bas et petites baies en retrait.|
+|2|2001199r|e3|OSM 419563912|16,7 → 7,05|Maison blanche, haie au-dessus des portails et encadrements.|
+|2|2000377r|10m|OSM 1117677386|16,7 → 7,15|Villa à deux niveaux. Le cintre de la porte et l’avant-jardin restent approximatifs.|
+|2|1003399l|1ay|OSM 1106160458|16,7 → 7,35|Front des restaurants ocre clair et auvents sombres.|
+|2|3001504r|n6|MS3 100781|13,4 → 5,7|Portail rouille et liseré de tuiles, pignon non reproduit.|
+|3|3002455l|26l|OSM 1218117413|16,7 → 16,7|Loggias creuses et entablement des boutiques.|
+|3|3003650r|sr|OSM 483773517|13,5 → 13,5|Trame de 116 m cadencée par trois travées de peinture rouge. Quatre niveaux au total selon OSM.|
+
+Les contrôles se lancent avec `node scripts/check-peripheral-fronts.mjs`, `node scripts/check-centre-hall.mjs` et `node scripts/check-view-focus.mjs`. L’option `--all` de `node scripts/check-city-transfer.mjs` vérifie que les trajets réseau restent identiques quand la ville libère les données encodées déjà décodées par le chargeur.

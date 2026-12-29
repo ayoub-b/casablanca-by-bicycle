@@ -158,6 +158,28 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     Object.assign(t,{s:.57,sz:.57,sy:height,crownScale:.45});
     youngFans.add(t);
   }
+  // 3000981r–83r. Slender fan palms on the service-road side.
+  // Only inferred ficus are reassigned. Keep the 10.45 m entrance
+  // free between both jambs, with the lamp aligned to its east pier.
+  if(city.atlas?.network&&city.roof(8011,-962)){
+    // The local lighting seed depends on the loaded road tiles.
+    const lamp=lamps.find(t=>t.x>8003&&t.x<8015&&
+      Math.abs(t.z+975.135-(t.x-7985.9)*.09933)<.18);
+    if(lamp&&city.open(8013.74,-972.4,8013.74,-972.4,.22)&&
+       city.clearance(8013.74,-972.4,1.3)>=1.25)
+      Object.assign(lamp,{x:8013.74,z:-972.4});
+    for(const [x,z,X,Z,sy] of [
+      [7981.403,-975.95,7981.403,-974.2,1.16],
+      [8001.461,-973.391,8000.31,-971.67,1.22],
+      [8021.51,-971.4,8016.3,-970.09,1.29],
+      [8043.314,-969.234,8023.4,-969.38,1.24]]){
+      const t=inferred(trees,mapped[0],x,z);
+      if(!t||omit.has(t)||!city.open(X,Z,X,Z,.49,2)||
+         city.clearance(X,Z,1.9)<1.86||reserved(X,Z))continue;
+      Object.assign(t,{x:X,z:Z,s:.93,sz:.93,sy});
+      youngFans.add(t);
+    }
+  }
   for (const t of [...trees, ...flat, ...palms, ...talls, ...saplings]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
   for(const t of youngFans)talls.push(t);
   if(academy){
@@ -241,6 +263,9 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);
+  // Do not wait a full scatter rotation for the low garden walls when
+  // jumping directly to a district. Ordinary riding is unchanged.
+  arrivalProps.push(...G.arrivalHedges);
   if(city.atlas?.network){
     // Use the leaf shader's displacement bound only for leaf-card batches.
     for(const scatter of list){

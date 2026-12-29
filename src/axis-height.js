@@ -1,3 +1,4 @@
+import {surveyOuterHeight} from './peripheral-fronts.js';
 import {identifyFront} from './front-records.js';
 import {observedHeight} from './observed-blocks.js';
 import {shoppingRows} from './shopping-rows.js';
@@ -32,6 +33,8 @@ export function axisHeight(b,index){
   }
   const observed=observedHeight(b);
   if(observed!==undefined)return observed;
+  const outer=surveyOuterHeight(b);
+  if(outer!==undefined)return outer;
   const run=rises.get(index);
   if(!run||b.style!==1||b.color||b.bare||b.skip||b.h<=13||b.h>=run.h)return b.h;
   const r=b.rings[0];

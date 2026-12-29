@@ -1,3 +1,5 @@
+import {registerSight} from './district-sights.js';
+import {surveyOuterWall} from './peripheral-fronts.js';
 import {streetView} from './street-view.js';
 import {oppositeProfile} from './opposite.js';
 import {streetRelief} from './street-relief.js';
@@ -599,7 +601,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     for (const [p, q, s] of [[P[0], Q[0], 1], [P.at(-1), Q.at(-1), -1]]) { const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, w = [-(p[1] - q[1]) / l * s, 0, (p[0] - q[0]) / l * s]; quad(s > 0 ? [q[0], y, q[1], p[0], y, p[1], p[0], y + h, p[1], q[0], y + h, q[1]] : [p[0], y, p[1], q[0], y, q[1], q[0], y + h, q[1], p[0], y + h, p[1]], w); } };
   const area = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
   const finishes=new WeakMap();
-  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5)) t.homes.push(b); if(!fine){
+  const house = b => { const r0 = b.rings[0], t = fine || tileAt((r0[0] + r0[r0.length >> 2 << 1]) / 2, (r0[1] + r0[(r0.length >> 2 << 1) + 1]) / 2), pal = PAL[b.style]; if (!fine && (b.style === 1 || b.style === 2 || b.style === 5 || b.outerStudy)) t.homes.push(b); if(!fine){
       let finish=streetFinish(city,b);
       if(b.plaster&&!finish?.street&&!b.front&&!b.officeForm&&!b.color&&!b.upperWalls&&!b.storefronts)
         finish={...finish,paint:b.plaster};
@@ -615,7 +617,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       return;
     }
     col.set(finish?.paint || b.color || pal[Math.floor(b.seed * 97) % pal.length]); const H = b.h, par = b.style === 4 ? .2 : .9;
-    const noiseH=b.front ? (b.originalEave ?? H) : H;
+    const noiseH=b.front||b.outerStudy ? (b.originalEave ?? H) : H;
     b.rings.forEach((r, ri) => {
       const ccw = area(r) > 0; // walls always face away from the building
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
@@ -662,22 +664,29 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (b.style >= 0 && b.style < 4 && !ri) { low = 99; const k = Math.max(2, Math.ceil(len / 2)), a = (z2 - z1) / len * .9, c = -(x2 - x1) / len * .9; for (let i = 0; i < k && low > 0; i++) { const f = (i + .5) / k; low = Math.min(low, city.roof(x1 + (x2 - x1) * f + a, z1 + (z2 - z1) * f + c)); } if (low >= H + par) continue; }
         if (low > 2.5) { wall(t, x1, z1, x2, z2, low, H + par, H + .5, b.seed, 6, col); if (!fine && H - low > 6 && len > 7) blind.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, dx: (x2 - x1) / len, dz: (z2 - z1) / len, len, low, H }); continue; } // a party wall: blind
         const n = b.style >= 0 && b.style < 4 && b.style !== 3 ? bays(b.style, len) : 0;
-        const measured=!ri && b.front && i===b.front[7] && !b.storefronts && !b.upperWalls;
+        const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
+        // Keep registered counters intact in both geometry passes. The
+        // sampled frontage replaces rendering only, preserving commerce,
+        // table collisions and the shared stream used for subsequent lots.
+        if(counter&&b.outerStudy)(b.outerCounters ||= new Set()).add(i);
+        const outer=b.outerStudy && !ri && !b.outerCounters?.has(i) &&
+          surveyOuterWall(b,t,x1,z1,x2,z2,TOOLS,ledge);
+        if(outer&&!fine)registerSight(city,b,x1,z1,x2,z2);
+        const measured=outer || !ri && b.front && i===b.front[7] && !b.storefronts && !b.upperWalls;
         if(measured){
           if(fine)continue; // trim pass has a stub RNG and emits no stock facade here
-          relief.register(b.front,x1,z1,x2,z2,H+par);
+          if(!outer)relief.register(b.front,x1,z1,x2,z2,H+par);
         }
         // The normal construction path creates the fallback wall exactly once.
         // Keep streets, counter exclusions, occupied cells and cafe collisions.
         const firstBal=bal.length, firstAwn=awn.length;
         const retail=!ri&&n>0&&finish?.market&&retailFront(city,b,x1,z1,x2,z2,len,finish.street);
-        const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
         if(!fine && !counter && !ri && b.style===1 && arcadeFront(x1,z1,x2,z2,n)){
           const {top,depth}=passage(scene,city,sky,x1,z1,x2,z2,n);
           const ax=(z1-z2)*depth/len, az=(x2-x1)*depth/len;
           wall(t,x1,z1,x2,z2,top,H+par,H+.5,facadeSeed,b.style,col);
           wall(t,x1+ax,z1+az,x2+ax,z2+az,0,top,H+.5,b.seed,11,col);
-        } else {
+        } else if(!outer) {
           wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed+(retail?32:0), b.style, col);
           if(!fine && !ri && (b.storefronts || len>=32) && len>=9 && H>6){
             // Use the rounded coordinates sent to the GPU. Skip party walls,
@@ -687,7 +696,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           }
         }
         if (n < 1 || ri) continue;
-        if(!fine){
+        if(!fine&&!outer){
           const step=threshold(x1,z1,x2,z2,n,b.style,b.seed,H+.5,counter);
           if(retail)step.sy=n+.5;
           aprons.push(step);
@@ -770,7 +779,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             if (classic && b.style === 1) { const door = doorBay; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             }
             const acTop=b.originalEave?Math.floor((b.originalEave+.5-g)/3.2+.1):top;
-            for (let f = 1; f <= acTop; f++) if (rnd() < .07 && !measured && !custom && !office && form!==4) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
+            for (let f = 1; f <= acTop; f++) if (rnd() < .07 && (!b.outerStudy||f<=top) && !measured && !custom && !office && form!==4) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
             if (counter?.bay === c && !counter.outer) continue;
             const namedBay=b.storefronts?.some(([edge,l,r])=>edge===i && u>l && u<r);
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { const turn=yaw+(rnd()-.5)*.3;
