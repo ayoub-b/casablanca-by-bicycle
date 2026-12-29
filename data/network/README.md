@@ -58,6 +58,14 @@ Les liens de départ chargent seulement les mailles voisines. Un rayon de 1 050 
 
 Depuis la racine, lancer `node scripts/check-network.mjs` pour contrôler les correspondances entre fiches et départs, la présence de la route dans la découpe locale et les dégagements sur le réseau assemblé. Ces tests ne remplacent pas une balade en 3D sur chaque rue.
 
+## Tramway et bus
+
+Les départs du réseau et les traversées utilisent les relations T1 à T4 d’OpenStreetMap pour compléter les tronçons déjà modélisés. Sur 106,63 km supplémentaires étudiés, 82,8 km de voies de surface ont été retenus, les deux sens étant comptés séparément. 27,76 km sont affleurants, sans ballast. Le tracé est interrompu en cas de conflit avec les constructions et la voirie. Les tronçons ajoutés sont statiques et n’engendrent pas de rames supplémentaires. Les 44 quais partiels couvrent 32 noms d’arrêts, dont 17 quais reposant sur une géométrie de plateforme. Les autres sont estimés à partir des points d’arrêt.
+
+[Zefzaf](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-wb), [Facultés](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-17z) et [Chouhada](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-nj) ont été comparés aux archives Carte.ma 3002968, 2000315, 2000317, 3002336 et 3002338. Les rails ont été recentrés localement sur les terre-pleins de Zefzaf et Chouhada. L’arrêt Technopark visible sur la photo 2000087 n’a pas pu être placé en conservant la chaussée dégagée.
+
+Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), le bus [devant le garage ALSA](https://commons.wikimedia.org/wiki/File:Bus_Casabus_devant_le_garage_ALSA.jpg) et la [ligne 306](https://commons.wikimedia.org/wiki/File:Casabus-L306.jpg) ont servi de références visuelles. Les faces sont dessinées par le jeu, avec des plaques fictives, une girouette générique et un arrière interprété. Le trafic ne reproduit pas les horaires ou les itinéraires d’exploitation. Contrôles locaux avec `node scripts/check-trackwork.mjs` et `node scripts/check-bus.mjs`.
+
 ## Crédits
 
 © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
