@@ -108,7 +108,7 @@ if(process.argv.includes('--all')){
       inspect(t.id,t.points);counts.hub++;
     }
   }
-  assert.ok(counts.hub>=5350);
+  assert.ok(counts.hub>=6432);
 }
-assert.ok(counts.trips>=16&&counts.suggestions>=374&&counts.forward>100);
+assert.ok(counts.trips>=16&&counts.suggestions>=416&&counts.forward>100);
 console.log(counts);

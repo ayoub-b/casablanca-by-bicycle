@@ -16,7 +16,7 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 [Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 314 octets) ne se charge que pour les itinéraires personnalisés.
 
-Sur 2 772 points, 2 675 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
+Sur 3 313 points, 3 216 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
 Le fichier `routing.bin` encode 56 619 nœuds et 77 124 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
@@ -28,13 +28,15 @@ Le contrôle `node scripts/check-roundabouts.mjs` examine les cycles, leurs racc
 
 ## Suivre une rue
 
-Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-e3-e7) 1,98 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
+Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-27p-27q) 2,20 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
 
-**374 sections** totalisent 503,629 km dans le jeu, tronçons communs compris. 93 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
+**416 sections** totalisent 571,958 km dans le jeu, tronçons communs compris. 87 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
 
 Le script `node scripts/check-axis-rides.mjs` examine les deux sens dans le graphe orienté. Il conserve les trajets d’au moins 240 m sans demi-tour brutal, avec un départ et une arrivée à moins de 20 m de leurs repères. Il échantillonne chaque segment tous les 5 m au maximum. L’écart d’orientation des tangentes doit rester sous 37° modulo 180°. Au moins 92 % du tracé doit suivre la rue à moins de 18 m, dont au moins 78 % à moins de 7 m. Aucun écart continu ne doit dépasser 80 m. Les noms voisins sont indicatifs et viennent du plan, dans un rayon de 55 m.
 
 Après un changement du graphe, régénérer les suggestions avec `node scripts/check-axis-rides.mjs --write`. Seuls deux identifiants et une distance s’ajoutent aux fiches concernées. Le navigateur charge le graphe à la demande. Les liens de reprise conservent le trajet aussi dans le centre, où le jeu peut se passer des tuiles supplémentaires.
+
+Le catalogue conserve les 2 772 identifiants de départ d’origine. Les 541 nouvelles extrémités, dont celles de [Ghandi](../../facades/reseau.html#traversee-29z-2a0) et de [Strasbourg](../../facades/reseau.html#traversee-2eq-2er), sont sélectionnables sur le plan. Le champ `corridorCount` limite la construction des couloirs de décor aux repères d’origine pour préserver la quantité de données chargée en balade libre.
 
 ## Ce que couvre le plan
 
@@ -60,13 +62,13 @@ Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orie
 
 Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 42 fiches comprennent environ 8,2 km de tunnels écartés et 4,2 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
 
-Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 989 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même départ à 14 h. Les versions récentes placent le vélo plus à droite si la voie est libre.
+Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 1 046 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même départ à 14 h. Les versions récentes placent le vélo plus à droite si la voie est libre.
 
 ## Raccords de voirie
 
 Le jeu ajoute 46 raccords sur 30 voies, notamment les avenues Pasteur et Mehdi Ben Barka et les boulevards Émile Zola et Abdellatif Ben Kaddour. Les lignes reprennent les sommets de 44 voies OSM. Leur identifiant est le septième champ de chaque segment rétabli. Les largeurs sont estimées ou resserrées pour garder une marge au pied des façades.
 
-Les raccords mesurent 5 639 m. Ils sont chargés à proximité de 1 138 départs. Le test `node scripts/check-street-links.mjs` vérifie les jonctions aux deux bouts, la place disponible tous les 50 cm, le chargement effectif et trois nouvelles paires aller-retour vers Zerktouni. La carte ne compte toujours pas le tronçon piéton de Mohammed V comme une route carrossable.
+Les raccords mesurent 5 639 m. Ils sont chargés à proximité de 1 376 départs. Le test `node scripts/check-street-links.mjs` vérifie les jonctions aux deux bouts, la place disponible tous les 50 cm, le chargement effectif et trois nouvelles paires aller-retour vers Zerktouni. La carte ne compte toujours pas le tronçon piéton de Mohammed V comme une route carrossable.
 
 Les trois raccords des boulevards Yafa et de la Croix et de la rue Youssoufia reprennent 214,4 m de tracé, dont 189,1 m auparavant sans correspondance. Les deux parties de la jonction côté La Croix sont chargées ensemble. Deux segments de la rue Jalal Addine Assayouti suivent également le sens explicite de la voie OSM 1597979793.
 
@@ -108,7 +110,7 @@ Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets rete
 
 ## Carnet de vues
 
-En balade libre, le menu de pause propose un carnet. Il charge les repères à la première ouverture. Vise une rue à faible vitesse pour retrouver un des 989 cadrages du plan, ou enregistre un point de vue libre. La miniature est conservée localement. Un lien partagé ouvre le jeu au même endroit et sous le même angle. L’heure de la journée, la circulation et les passants peuvent différer.
+En balade libre, le menu de pause propose un carnet. Il charge les repères à la première ouverture. Vise une rue à faible vitesse pour retrouver un des 1 046 cadrages du plan, ou enregistre un point de vue libre. La miniature est conservée localement. Un lien partagé ouvre le jeu au même endroit et sous le même angle. L’heure de la journée, la circulation et les passants peuvent différer.
 
 Le test `node scripts/check-ride-book.mjs` vérifie les cadrages, les vitesses, la lecture et l’écriture locales et le décodage des liens. Les liens Carte.ma du plan renvoient à des archives extérieures au carnet.
 
