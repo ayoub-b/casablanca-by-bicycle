@@ -1,6 +1,6 @@
 import {readFileSync as file} from 'node:fs';
 import assert from 'node:assert/strict';
-import {trafficCircles,applyCircles} from '../src/roundabouts.js';
+import {trafficCircles,localOneWays,applyCircles} from '../src/roundabouts.js';
 import {City} from '../src/city.js';
 import {routingTable} from '../src/itinerary.js';
 
@@ -68,6 +68,16 @@ for(const ring of rings){
   assert.ok(area<0&&entry&&exit,'invalid ring at edge '+ring[0]);
 }
 assert.equal(ids.size,0);
+for(const [id,a,b] of localOneWays){
+  const e=city.edges[id];
+  assert.ok(e.one&&e.strictOneWay&&!e.circle&&e.a===a&&e.b===b);
+  assert.equal(city.names[e.name][0],'Rue Jalal Addine Assayouti');
+  const p=e.pts;
+  for(let j=2;j<p.length;j+=2){
+    const from=key(p[j-2],p[j-1]),to=key(p[j],p[j+1]);
+    arcs.set(from,to);vertices.add(from);
+  }
+}
 function inspect(name,p){
   let last;
   for(let i=0;i<p.length;i+=2){

@@ -51,7 +51,13 @@ export function clipTile(data,path) {
     return path.some(([u,v])=>(x-u)**2+(z-v)**2<320**2);
   }
   return [
-    roads.filter(r=>close(r[4][0]/10,r[4][1]/10,r[0]<=2?325:125)),
+    roads.filter(r=>{
+      const p=r[4];
+      // The short Youssoufia link ends at the start of the eastern
+      // carriageway of La Croix. Keep both sides of that junction together.
+      if(r[6]===40520923)return close((p[0]+p[2])/10,(p[1]+p[3])/10,325);
+      return close(p[0]/10,p[1]/10,r[0]<=2?325:125);
+    }),
     houses.filter(b=>close(b[3][0][0]/10,b[3][0][1]/10,60)),
     parks.filter(r=>close(r[0]/10,r[1]/10,220)),
     trees.filter(r=>close(r[0]/10,r[1]/10)),

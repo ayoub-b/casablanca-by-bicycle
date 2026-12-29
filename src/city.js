@@ -275,8 +275,8 @@ export class City {
     const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return t; };
     const h = v => Math.hypot(n[v * 2] - x2, n[v * 2 + 1] - z2);
     const slice = (e, s0, s1) => { const o = [], p = e.path, a = p.at(s0), b = p.at(s1); o.push(a.x, a.z); if (s0 < s1) { for (let i = 0; i < p.cum.length; i++) if (p.cum[i] > s0 && p.cum[i] < s1) o.push(p.pts[2 * i], p.pts[2 * i + 1]); } else for (let i = p.cum.length - 1; i >= 0; i--) if (p.cum[i] < s0 && p.cum[i] > s1) o.push(p.pts[2 * i], p.pts[2 * i + 1]); o.push(b.x, b.z); return o; };
-    if (A.edge === B.edge && (!directed || !(A.edge.one && (A.edge.circle||A.edge.kind<2)) || A.s <= B.s)) return new Path(clean(slice(A.edge, A.s, B.s)));
-    if (!directed || !(A.edge.one && (A.edge.circle||A.edge.kind<2)) || A.s < .01) {
+    if (A.edge === B.edge && (!directed || !(A.edge.one && (A.edge.strictOneWay||A.edge.kind<2)) || A.s <= B.s)) return new Path(clean(slice(A.edge, A.s, B.s)));
+    if (!directed || !(A.edge.one && (A.edge.strictOneWay||A.edge.kind<2)) || A.s < .01) {
       g[A.edge.a] = A.s;
       push(g[A.edge.a] + h(A.edge.a), A.edge.a);
     }
@@ -284,9 +284,9 @@ export class City {
     const done = new Uint8Array(N); let left = 2;
     while (heap.length && left) {
       const [, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === B.edge.a || u === B.edge.b) left--;
-      for (const e of this.adj[u]) { if (directed && e.one && (e.circle||e.kind<2) && e.a !== u) continue; const v = e.a === u ? e.b : e.a, c = g[u] + e.len * cost[e.kind]; if (c < g[v]) { g[v] = c; from[v] = e; push(c + h(v), v); } }
+      for (const e of this.adj[u]) { if (directed && e.one && (e.strictOneWay||e.kind<2) && e.a !== u) continue; const v = e.a === u ? e.b : e.a, c = g[u] + e.len * cost[e.kind]; if (c < g[v]) { g[v] = c; from[v] = e; push(c + h(v), v); } }
     }
-    const viaA = g[B.edge.a] + B.s, viaB = directed && B.edge.one && (B.edge.circle||B.edge.kind<2) && B.edge.len - B.s > .01 ? Infinity : g[B.edge.b] + B.edge.len - B.s, end = viaA < viaB ? B.edge.a : B.edge.b; if (!isFinite(Math.min(viaA, viaB))) return null;
+    const viaA = g[B.edge.a] + B.s, viaB = directed && B.edge.one && (B.edge.strictOneWay||B.edge.kind<2) && B.edge.len - B.s > .01 ? Infinity : g[B.edge.b] + B.edge.len - B.s, end = viaA < viaB ? B.edge.a : B.edge.b; if (!isFinite(Math.min(viaA, viaB))) return null;
     const legs = [slice(B.edge, end === B.edge.a ? 0 : B.edge.len, B.s)]; let u = end;
     while (from[u]) { const e = from[u], rev = e.b !== u; legs.push(slice(e, rev ? e.len : 0, rev ? 0 : e.len)); u = rev ? e.b : e.a; }
     legs.push(slice(A.edge, A.s, u === A.edge.a ? 0 : A.edge.len));

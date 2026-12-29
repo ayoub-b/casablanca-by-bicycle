@@ -24,10 +24,12 @@ const loaded=new Set(),streets=new Set();
 let starts=0,maxLocal=0;
 for(let i=0;i<db.starts.length;i++){
   const ride=await networkStart('route-'+i.toString(36),read);
-  let count=0;
+  let count=0,crossing=0;
   for(const [roads] of ride.parts)for(const row of roads)if(tags.has(row[4])){
+    if(row[6]===40520923||row[6]===1111195659)crossing++;
     count++;loaded.add(row[4]);
   }
+  assert.notEqual(crossing,1,"Half junction on La Croix, stop "+i.toString(36));
   if(count){starts++;maxLocal=Math.max(maxLocal,count)}
 }
 assert.equal(loaded.size,tags.size);
@@ -53,7 +55,7 @@ for(const e of city.edges){
   }
 }
 assert.equal(tags.size,links);
-assert.ok(links>=40);
+assert.ok(links>=46);
 const graph=routingTable(readFileSync('data/network/routing.bin'),db);
 const offsets=[];
 for(const id of ['30','8k','c2']){
@@ -63,7 +65,7 @@ for(const id of ['30','8k','c2']){
   offsets.push([id,+a.offsetA.toFixed(2),a.metres,b.metres]);
 }
 const gaps=plan.roads.filter(r=>r.gaps?.length).length;
-assert.ok(gaps<=42);
+assert.ok(gaps<=41);
 console.log({links,sources:used.size,streets:streets.size,metres:Math.round(metres),samples,
   starts,maxLocal,gaps,offsets});
 process.exit(0);

@@ -147,12 +147,23 @@ export const trafficCircles=[
   [17687,13100,13103,420950766],
 ];
 
+// Two surveyed sections of Rue Jalal Addine Assayouti, explicit one-way
+// on OSM way 1597979793 (checked 2026-12-27). Keep this separate from
+// the roundabouts so that traffic yielding rules can distinguish them.
+export const localOneWays=[
+  [4380,3410,3547,1597979793],
+  [4381,3547,3507,1597979793],
+];
+
 export function applyCircles(edges){
-  for(const [id,a,b] of trafficCircles){
-    const e=edges[id];
-    if(e?.a===a&&e.b===b){
-      e.one=1;
-      e.circle=true;
+  for(const rows of [trafficCircles,localOneWays]){
+    for(const [id,a,b] of rows){
+      const e=edges[id];
+      if(e?.a===a&&e.b===b){
+        e.one=1;
+        e.strictOneWay=true;
+        if(rows===trafficCircles)e.circle=true;
+      }
     }
   }
 }
