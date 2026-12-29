@@ -43,6 +43,7 @@ for(const [id,,name] of avenues){
 }
 for(const slug of ['axe-','axe-constructor','axe-__proto__',null,'far','adresse-501'])
   assert.equal(avenueStart(city,slug),null);
+const outer=[];
 let treated=0,raised=0,studied=0;
 for(const b of city.buildings){
   if(b.originalEave){
@@ -50,6 +51,10 @@ for(const b of city.buildings){
       assert.ok(!b.officeForm);
       assert.equal(b.h,(b.style===1?4.4:3.9)+3.2*b.front[9]);
       studied++;
+    }else if(b.outerStudy){
+      assert.ok(!b.officeForm);
+      assert.equal(b.h,b.outerStudy[2]);
+      outer.push(b.outerStudy[1]);
     }else{
       assert.ok(b.officeForm&&b.h>b.originalEave);
       raised++;
@@ -63,6 +68,7 @@ for(const b of city.buildings){
 }
 assert.ok(treated>4000);
 assert.equal(raised,24);
-assert.equal(studied,27);
-console.log({starts:avenues.length,instances,treated,raised,studied});
+assert.equal(studied,97);
+assert.deepEqual(outer.sort(),['000872r','1003675r','1004136r','2001051l','2001199r']);
+console.log({starts:avenues.length,instances,treated,raised,studied,outer});
 process.exit(0);

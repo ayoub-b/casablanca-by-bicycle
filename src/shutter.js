@@ -17,10 +17,12 @@ const icons=[
   'M8 16l8-8M9 10L6 13a4 4 0 1 0 5 5l3-3m1-1 3-3a4 4 0 1 0-5-5l-3 3'
 ];
 // A quick shot is stricter than a bookmark made via the paused journal.
-export function aimState(shot,rider,head){
+export function aimState(shot,rider,head,goal){
   if(!head||!shot||Math.abs(rider.v)>.35||rider.impact?.fall||
     (rider.x-shot.x)**2+(rider.z-shot.z)**2>400)return -1;
-  const delta=turn(shot.yaw-head.yaw);
+  if(goal===undefined)goal=shot.focus?shot.focus(rider):shot.yaw;
+  if(!Number.isFinite(goal))return -1;
+  const delta=turn(goal-head.yaw);
   if(Math.abs(delta)>Math.PI*25/180)return delta<0?0:1;
   return head.up<-.5?2:head.up>.5?3:4;
 }
@@ -80,12 +82,13 @@ export function makeShutter(head,save){
       return false;
     }
     const eye=head();
-    const state=aimState(shot,b,eye);
+    const goal=shot.focus?shot.focus(b):shot.yaw;
+    const state=aimState(shot,b,eye,goal);
     if(state<0){if(btn)hide();return false}
     nearest=shot;
     if(hold>performance.now())return true;
     hold=0;show(state,eye.lang);
-    ring(g,b,u,shot.yaw,eye.yaw,state===4);
+    ring(g,b,u,goal,eye.yaw,state===4);
     return true;
   }
   return {draw,hide,trigger};

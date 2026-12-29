@@ -46,13 +46,14 @@ export function trackPaint(study,L){
 // Call in buildTramway before scatter creation. These are passive visuals,
 // never registered as solids, moving trains, navigation targets or sound.
 export function trackStops(city,decks,shelters,masts,line){
-  const study=city.atlas?.trackwork;
+  const study=city.atlas?.trackwork||city.outerTracks;
   if(!study)return;
   // Share the existing tree and lamp exclusion index, after traffic setup.
   const reserve=(a,b,c,d)=>city.lines.addSegment(a,b,c,d,[a,b,c,d]);
   for(const {pts} of study.runs){
     for(let i=2;i<pts.length;i+=2)reserve(pts[i-2],pts[i-1],pts[i],pts[i+1]);
   }
+  study.reservePlatforms?.(reserve);
   for(const {p} of study.stops){
     let contact;
     for(let i=0;i<p.length;i+=3){

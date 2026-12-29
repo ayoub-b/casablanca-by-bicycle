@@ -30,6 +30,7 @@ export function buildTramway(scene, city) {
   }
   const S = (l, g, m, o) => out.push(new Scatter(scene, l, g, m, o)), low = '#5e2f2a', high = '#8fa3b4', mast = new Shape().cyl(.13, .15, 3.4, 12, { at: [0, 1.7, 0], color: low }).cyl(.11, .13, 4.4, 12, { at: [0, 5.6, 0], color: high }).cyl(.17, .17, .12, 12, { at: [0, 3.4, 0], color: '#3a2a28' }).cyl(.22, .24, .1, 12, { at: [0, .05, 0], color: '#77736b' });
   trackStops(city,decks,shelters,masts,line);
+  city.outerTracks?.furnish(city,centre,line);
   avenueDetails(city,S,plain,metal);
   S(masts, mast.build(), metal, { max: 420, cap: 700, shadow: true }); S(centre, mast.box(3.6, .07, .07, { at: [0, 6.2, 0], color: high }).build(), metal, { max: 420, cap: 300, shadow: true });
   const lat = new Shape(), dark = '#3b3430'; lat.box(2, .06, .05, { at: [0, .98, 0], color: dark }).box(2, .04, .04, { at: [0, .18, 0], color: dark }).box(.07, 1.05, .07, { at: [-1, .52, 0], color: dark }).box(2, .03, .03, { at: [0, .82, 0], color: dark }); for (let i = 0; i < 5; i++) { const x = -.8 + i * .4; for (let k = 0; k < 4; k++) lat.box(.56, .022, .02, { at: [x, .5, 0], rot: [0, 0, k * Math.PI / 4 + .39], color: dark }); lat.torus(.12, .012, { at: [x, .5, 0], color: dark }, 4, 8).box(.02, .64, .02, { at: [x + .2, .5, 0], color: dark }); }

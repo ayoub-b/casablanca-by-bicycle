@@ -321,7 +321,7 @@ export class Scatter {
       if(!l || n>=limit)continue;
       if(far){
         const X=(i+.5)*c-x,Z=(j+.5)*c-z,d2=X*X+Z*Z;
-        if(d2>outer || d2<inner)continue;
+        if(d2>outer || (d2<inner&&!P.smallCrown))continue;
         // Dot product against the cone widened by the cell's angular
         // radius. For a wide lens keep any cell wrapping past 180°.
         if(yaw!==null && d2>cell2 && (h<=Math.PI*.5 || (h<Math.PI && d2*sinH*sinH>cell2))
@@ -387,6 +387,12 @@ class Grow {
   three(a, b, c) { this.need(3); const n = this.length; this.a[n] = a; this.a[n + 1] = b; this.a[n + 2] = c; this.length = n + 3; }
   done() { const o = this.a.slice(0, this.length); this.a = null; return o; }
 }
+// Shared perimeter for the constant-coordinate junction fills. The six
+// outer ears and four inner triangles have the original twelve edges.
+const circle12=Array.from({length:12},(_,i)=>{
+  const t=i/12*Math.PI*2;
+  return [Math.cos(t),Math.sin(t)];
+});
 /** Flat strips and patches lying on the ground, gathered per square of the city so the camera can skip most of them. */
 export class Flat {
   constructor(tile = 260) { this.tile = tile; this.t = new Map(); }
@@ -402,7 +408,20 @@ export class Flat {
       if (i) { const q = base + i * 2; b.i.three(q - 2, q - 1, q); b.i.three(q - 1, q + 1, q); }
     }
   }
-  disc(x, z, r, n = 12, flat = false) { const b = this.bin(x, z), c = b.p.length / 3; b.p.three(x, 0, z); b.a.two(0, flat ? .5 : 0); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; b.p.three(x + Math.cos(t) * r, 0, z + Math.sin(t) * r); b.a.two(0, flat ? .5 : 1); b.i.three(c, c + 1 + (i + 1) % n, c + 1 + i); } }
+  disc(x, z, r, n = 12, flat = false) {
+    if(flat&&n===12&&r>0){
+      const b=this.bin(x,z),c=b.p.length/3;
+      for(let i=0;i<12;i++){
+        const d=circle12[i];
+        b.p.three(x+d[0]*r,0,z+d[1]*r);
+        b.a.two(0,.5);
+      }
+      for(let i=0;i<12;i+=2)b.i.three(c+i,c+(i+2)%12,c+i+1);
+      b.i.three(c,c+4,c+2);b.i.three(c+4,c+8,c+6);
+      b.i.three(c+8,c,c+10);b.i.three(c,c+8,c+4);
+      return;
+    }
+    const b = this.bin(x, z), c = b.p.length / 3; b.p.three(x, 0, z); b.a.two(0, flat ? .5 : 0); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; b.p.three(x + Math.cos(t) * r, 0, z + Math.sin(t) * r); b.a.two(0, flat ? .5 : 1); b.i.three(c, c + 1 + (i + 1) % n, c + 1 + i); } }
   poly(rings) {
     const b = this.bin(rings[0][0], rings[0][1]), v = rings.map(r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; }), c = b.p.length / 3;
     const outer = v[0]; if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse(); for (const h of v.slice(1)) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();

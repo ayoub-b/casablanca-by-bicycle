@@ -44,7 +44,34 @@ export function footOffset(e,sign){
   return sign*(e.w*.5+(bay?.foot??e.side*.66));
 }
 
+// Use a sparse subset of the existing 000163 record. The cars are
+// outside the 13.4 m road, including their mirrors. No car in the lane
+// used by a swerving bus. The two parking positions are estimates.
+export function clubParking(city,start){
+  const record=rows.get(-29916)?.find(r=>r[1]===714&&r[4]==='000163');
+  if(!record)return;
+  for(let i=start;i<city.edges.length;i++){
+    const e=city.edges[i],p=e.pts;
+    if(e.one||e.w!==13.4||p.length!==4||
+        !record.slice(0,4).every((v,j)=>v===Math.round(p[j]*10)))continue;
+    for(const n of [342,-377]){
+      if(!record[7].includes(n))continue;
+      const sign=Math.sign(n),s=Math.abs(n)*.5;
+      const {x,z,dx,dz}=e.path.at(s),o=sign*7.76;
+      (e.bays||=[]).push({x:x-dz*o,z:z+dx*o,s,sign,dx,dz,ref:record[4]});
+    }
+    city.outerParking=e.bays;
+    break;
+  }
+}
+
 export function paintParking(city,L){
+  for(const {x,z,dx,dz,sign}of city.outerParking||[]){
+    const span=d=>[x-d*dx,z-d*dz,x+d*dx,z+d*dz];
+    L.side.ribbon(span(9.8),sign>0?0:2.4,sign>0?2.4:0);
+    L.road.ribbon(span(3.2),1.06);
+    L.kerb.ribbon(span(3.2),1.20);
+  }
   for(const {x,z,dx,dz,sign,service}of city.atlas?.parking||[]){
     const a=dx*3.23,b=dz*3.23,line=[x-a,z-b,x+a,z+b];
     L.road.ribbon(line,1.12);
@@ -59,6 +86,12 @@ export function paintParking(city,L){
 
 export function parkedCars(city,colors){
   const cars=[];
+  for(const {x,z,dx,dz,sign}of city.outerParking||[]){
+    if(!city.open(x-dx*2.15,z-dz*2.15,x+dx*2.15,z+dz*2.15,.92,2)||
+       [-1.4,0,1.4].some(d=>city.clearance(x+d*dx,z+d*dz,1.2)<1.17))continue;
+    cars.push({x,z,model:'hatch',color:colors[sign>0?9:1],yaw:Math.atan2(dx*sign,-dz*sign),s:.92});
+    city.addSolid(x-dx*1.14,z-dz*1.14,x+dx*1.14,z+dz*1.14,.81);
+  }
   for(const {x,z,dx,dz,sign,one,use,s}of city.atlas?.parking||[]){
     // Tables, stops and tram shelters can be present at runtime. Preserve an
     // empty bay rather than replacing any object which already occupies it.
