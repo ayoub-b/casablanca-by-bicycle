@@ -887,7 +887,7 @@ async function boot() {
   const studyId=new URLSearchParams(location.search).get('place');
   const record=viewRecord(studyId);
   const sector=record?.[6]?'atlas-'+record[6]:studyId;
-  const across=/^traversee-[a-z]{2,18}$/.test(sector);
+  const across=/^traversee-(?:[a-z]{2,18}|[a-z0-9]{1,3}-[a-z0-9]{1,3})$/.test(sector);
   const network=across||/^route-[0-9a-z]{1,3}$/.test(sector);
   // Drain the city stream while the network corridor loads. Waiting for all
   // tiles before reading the response can exhaust grab's body timeout.

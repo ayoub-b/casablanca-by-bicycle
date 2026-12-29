@@ -12,6 +12,14 @@ Les tracés ont été calculés sur les voies du jeu en tenant compte des sens u
 
 Sur 100 sites, des alignements, clôtures et accotements sont interprétés à partir des vues de référence de Carte.ma et des emprises disponibles. Les identifiants des vues sont consignés dans `src/road-observations.js`. Les 882 arbres, 52 murs et 19 bandes de terre de ce relevé artistique sont distincts des éléments cartographiés ci-dessous. Le chargement est limité aux sites proches du parcours.
 
+## Choisir ses deux extrémités
+
+[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (913 197 octets) ne se charge que pour les itinéraires personnalisés.
+
+Sur 2 772 points, 2 670 rejoignent la même composante dans les deux sens. Les 102 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
+
+Le fichier `routing.bin` encode 56 504 nœuds et 76 959 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 12 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+
 ## Ce que couvre le plan
 
 Le périmètre suit le contour extérieur de la [commune de Casablanca](https://www.openstreetmap.org/relation/4072985) et présente ses 16 arrondissements. Il comprend l’enclave du Méchouar. Le plan s’arrête aux limites communales, même si une route continue dans les communes voisines.

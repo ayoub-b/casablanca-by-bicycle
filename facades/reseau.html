@@ -123,13 +123,30 @@ footer{border:none}
 #tripBack{font-size:14px;min-height:40px;height:auto;padding:7px 10px}
 #details.trip :is(#places,#stops,#reference,#compare,.rates,.small),main.trip .legend span:nth-child(3){display:none}
 #tripInfo{display:grid;grid-template-columns:26px 1fr;gap:9px 12px;align-items:center;font-size:16px}
-#tripInfo i{display:grid;place-items:center;align-self:start;height:26px;background:var(--sea);color:white;font:650 13px system-ui;border-radius:50%;position:relative}
-#tripInfo i:first-child{background:var(--orange)}
+#tripInfo i,#builder i{display:grid;place-items:center;align-self:start;width:26px;height:26px;background:var(--sea);color:white;font:650 13px system-ui;border-radius:50%;position:relative}
+#tripInfo i:first-child,#builder i:first-child{background:var(--orange)}
 #tripInfo span{grid-column:2;color:var(--muted);font-size:14px}
 #tripInfo b{font-weight:620}
 #tripNote{font-size:15px;color:var(--muted);line-height:1.56}
 #tripNote strong{color:var(--ink);font-weight:650}
+#markA{width:100%;font-size:15px;font-weight:650;color:var(--sea);background:#e2eeea;border-color:#a1c4bd}
+#markA:hover{border-color:var(--sea)}
+#builder{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:center;margin-bottom:14px;padding:12px;border:1px solid #b2cdc6;border-radius:9px;background:#e4efea;font-size:14px}
+#waypoints{display:grid;grid-template-columns:auto 1fr auto 1fr;align-items:center;gap:5px 8px;line-height:1.3}
+#waypoints b{font-weight:640;overflow-wrap:anywhere}
+#routeStatus{color:#265056;grid-column:1/-1}
+#routeStatus:empty{display:none}
+#alternatives{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px}
+#alternatives:empty{display:none}
+#alternatives button{height:auto;min-height:44px;max-width:100%;padding:8px 12px;color:var(--sea);font-weight:640;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+#confirmB{color:white;background:var(--sea);font-weight:650}
+#confirmB:hover{background:#104548}
+#cancelRide{background:none;border:none;text-decoration:underline;text-underline-offset:3px}
+body.planning :is(#journeys,#markA),main.trip #markA,body.planning main:not(.trip) .launch{display:none}
 @media(max-width:820px){
+  #builder{grid-template-columns:1fr auto;gap:8px;padding:10px;margin-bottom:10px}
+  #waypoints{grid-column:1/-1;grid-template-columns:auto 1fr}
+  #builder button{height:42px}
   #journeys{display:grid;grid-template-columns:1fr auto;gap:0;margin-bottom:8px;padding:5px 0}
   #tripList{grid-column:1/-1;grid-row:2}
   #tripList button{max-width:min(78vw,300px)}
@@ -158,6 +175,16 @@ footer{border:none}
   <h2 class="eyebrow">Traversées</h2>
   <div id="tripList" role="group" aria-label="Itinéraires conseillés"></div>
   <button id="tripBack" hidden>← Retour au plan</button>
+</section>
+<section id="builder" hidden aria-label="Ma traversée">
+  <div id="waypoints">
+    <i>A</i><b id="rideFrom"></b>
+    <i>B</i><b id="rideTo"></b>
+  </div>
+  <button id="confirmB">Tracer l’itinéraire</button>
+  <button id="cancelRide">Annuler</button>
+  <p id="routeStatus" role="status"></p>
+  <div id="alternatives" role="group" aria-label="Points de remplacement à proximité"></div>
 </section>
 <main>
   <figure>
@@ -192,12 +219,14 @@ footer{border:none}
       <i aria-hidden="true">A</i><b id="tripFrom"></b>
       <span id="tripVia"></span>
       <i aria-hidden="true">B</i><b id="tripTo"></b>
+      <span id="offsets" hidden></span>
     </div>
     <div id="stops">
       <button id="prev" aria-label="Départ précédent">←</button>
       <select id="start" aria-label="Départ et cap dans le jeu"></select>
       <button id="next" aria-label="Départ suivant">→</button>
     </div>
+    <button id="markA"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9"/></svg>Créer un trajet depuis ici</button>
     <div class="launch">
       <a class="ride" id="play">Rouler ici <span aria-hidden="true">→</span></a>
       <button id="copy" title="Copier le lien du jeu" aria-label="Copier le lien du jeu"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15 15 9M9 6l2-2a6 6 0 0 1 9 9l-2 2M15 18l-2 2a6 6 0 0 1-9-9l2-2"/></svg></button>
@@ -223,6 +252,7 @@ footer{border:none}
 <details>
   <summary>Lire le plan et les photos</summary>
   <p id="method"></p>
+  <p>Pour créer ton trajet, choisis un départ A puis une arrivée B parmi les points jouables. Le calcul suit les sens uniques du réseau du jeu. Ce plan ne donne aucune indication de circulation pour tes déplacements dans la vraie ville.</p>
   <p>Les traits montrent les voies du réseau retenu dans la commune de Casablanca. Les pointillés violets sur la voie choisie indiquent les écarts détectés, dont les tunnels. Le repère indique la position et le sens de départ dans le jeu. Les deux chaussées d’un boulevard peuvent apparaître séparément. Un départ peut se situer dans un autre arrondissement traversé par la même voie.</p>
   <p>Les deux taux sont des estimations par longueur de tracé, indépendantes du départ choisi et des filtres. Pour compter une portion comme retrouvée en jeu, on cherche une voie proche et de direction compatible, jusqu’à 13 m selon sa largeur. Le calcul porte sur les différents secteurs du jeu réunis. Un tronçon peut manquer dans le secteur chargé au départ.</p>
   <p>La couverture photo estime la part des tracés à moins de 26 m d’une position Carte.ma d’orientation compatible, dans un sens ou dans l’autre. Les chaussées sont comptées séparément dans ce calcul. Une photo proche peut montrer le sens opposé ou un carrefour. Les bâtiments du jeu sont des interprétations et les commerces ont pu changer depuis la prise de vue.</p>

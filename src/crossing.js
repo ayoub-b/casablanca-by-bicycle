@@ -53,7 +53,14 @@ function swath(track){
 }
 
 const rides=new Set('atlantique corniche golf levant maarif palmiers marches sud deuxmars orient sidibelyout est couchant jardins anfa sudest'.split(' '));
-export async function crossing(slug,read=get){
+export async function crossing(slug,read=get,planner){
+  const pair=/^traversee-([a-z0-9]{1,3})-([a-z0-9]{1,3})$/.exec(slug);
+  if(pair){
+    const plan=planner||(await import('./itinerary.js')).planRide;
+    const suggestion=await plan(pair[1],pair[2]);
+    if(!suggestion)return null;
+    return follow(suggestion,slug,suggestion.points,suggestion,read);
+  }
   if(!slug.startsWith('traversee-')||!rides.has(slug.slice(10)))return null;
   const [detail,catalog]=await Promise.all([read(slug),read('starts')]);
   const {line,fr,ar,to}=detail;
@@ -62,6 +69,10 @@ export async function crossing(slug,read=get){
   for(let i=0;i<line.length;i+=2){
     u+=line[i];v+=line[i+1];pts.push(u/10,v/10);
   }
+  return follow({fr,ar,to},slug,pts,catalog,read);
+}
+
+async function follow({fr,ar,to},slug,pts,catalog,read){
   const track=new Path(pts);
   const {x,z,dx,dz}=track.at(0),bearing=Math.atan2(dx,-dz)*180/Math.PI;
   const {path,touches,clip}=swath(track);
