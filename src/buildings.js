@@ -1,3 +1,4 @@
+import {oppositeProfile} from './opposite.js';
 import {streetRelief} from './street-relief.js';
 import {observedWall} from './observed-blocks.js';
 import {streetFinish,retailFront} from './axis-height.js';
@@ -145,16 +146,31 @@ void facade(inout vec3 c){
       float id=fract((floor(uv.x/pitch)+1.)*.38197+sd*37.);
       float blind=smoothstep(H-.35-id*.88-wv,H-.34-id*.88+wv,uv.y)*step(.57,id);
       pane=mix(pane,vec3(.24,.22,.19),blind*detail);
-      vec2 opposite=vec2(dot(vP,T),vP.y)+rd.xy*(18./max(rd.z,.17));
-      float facadeId=floor(opposite.x*.0625);
-      float roof=9.+11.*fract(facadeId*.618+sd*17.);
-      float sky=smoothstep(roof-.24,roof+.24,opposite.y);
-      vec2 gridUV=abs(fract(opposite*vec2(.31,.305))-.5);
+      // The seed and counter slots carry a 5-column roof profile for glazing.
+      // Keep projected glazing stable as the camera moves between panes.
+      int nearBits=int(vI.y*256.+.5),farBits=int(business+1.5);
+      float depth=float((nearBits>>12)+((farBits>>8)<<3));
+      float tangent=dot(vP,T);
+      float centre=floor((tangent-u+.5*L)/16.+.5);
+      vec2 opposite=vec2(tangent,vP.y)+rd.xy*(depth/max(rd.z,.17));
+      float block=floor(opposite.x/16.+.5);
+      int column=int(clamp(block-centre+2.,0.,4.));
+      float roof=2.*float((((nearBits&4095)|((farBits&255)<<12))>>(4*column))&15);
+      float unit=fract(block*.618034);
       float blur=min(.28,max(fu,fv)*1.3/max(rd.z,.17));
-      float windows=(1.-smoothstep(.23-blur,.27+blur,max(gridUV.x,gridUV.y)));
-      vec3 across=mix(vec3(.215,.195,.16),vec3(.053,.081,.099),windows);
-      across=mix(across,vec3(.062,.066,.074),1.-smoothstep(-.3,.3,opposite.y));
-      across=mix(across,vec3(.39,.55,.69),sky);
+      float sky=smoothstep(roof-.24,roof+.24,opposite.y);
+      // Narrow apartment bays alternate with wide office strips. Under
+      // the first floor the reflection falls into the shade of shopfronts.
+      vec2 gridUV=abs(fract(vec2((opposite.x+8.)*(4.+floor(unit*3.))*.0625,
+                                (roof-opposite.y)*.3125))-.5);
+      float opening=max(gridUV.x*mix(.68,1.3,unit),gridUV.y);
+      float windows=1.-smoothstep(.19-blur,.26+blur,opening);
+      float course=1.-smoothstep(.04,.1+blur,abs(.46-gridUV.y));
+      vec3 across=mix(vec3(.25,.234,.205),vec3(.195,.143,.109),unit);
+      across=mix(across,vec3(.045,.073,.093),windows)*(1.-.24*course);
+      across=mix(vec3(.077,.081,.079),across,smoothstep(2.8,3.8,opposite.y));
+      across=mix(across,mix(vec3(.48,.57,.63),vec3(.32,.49,.69),smoothstep(.0,.48,rd.y)),sky);
+      across=mix(vec3(.097,.088,.074),across,smoothstep(-.4,.15,opposite.y));
       float grazing=1.-rd.z;
       float strength=(.25+.49*grazing*grazing)*(1.-.83*uNight);
       pane=mix(pane,across,detail*strength);
@@ -579,12 +595,16 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const put = (t, x, y, z, nx, ny, nz, c, fu, fv, H, seed, st, L) => { const n = t.vert(x, y, z, nx, ny, nz, c), F = t.more[0].a, I = t.more[1].a; F[n * 2] = Math.min(32767, fu * 100 + .5); F[n * 2 + 1] = fv * 100 + .5; I[n * 4] = H * 100 + .5; I[n * 4 + 1] = seed * 256 + .5; I[n * 4 + 2] = Math.round(st); I[n * 4 + 3] = Math.min(32767, L * 100 + .5); };
   /** A flat piece of moulding or balcony: twelve numbers for its corners, three for where it faces. */
   const flat4 = (t, p, n, y, seed, c) => { if (!fine) return; t = fine; t.room(4, 6); const o = Math.floor((p[0] + p[2]) / 4) * 4; for (let k = 0; k < 12; k += 3) put(t, p[k], p[k + 1], p[k + 2], n[0], n[1], n[2], c, p[k] + p[k + 2] - o, 3 + p[k + 1] * .2, y + 9, seed, 6, 1); t.quad(); };
+  const profile=oppositeProfile((x,z)=>city.roof(x,z));
   const wall = (t, x1, z1, x2, z2, y0, y1, H, seed, st, c, u = 0, L = 0) => {
     if (fine) return; const l = Math.hypot(x2 - x1, z2 - z1); if (l < .05) return; const nx = (z2 - z1) / l, nz = -(x2 - x1) / l; t.room(4, 6);
     // For glazing only, send the opening height and local coordinate.
     // No new attributes or extra draw calls are needed for these panels.
     const bottom=st===15?0:y0,top=st===15?y1-y0:y1;
-    if(st===15)H=top;
+    if(st===15){
+      const [a,b]=profile((x1+x2)*.5,(z1+z2)*.5,nx,nz);
+      H=top;seed=a/256;st=15+16*b;
+    }
     put(t, x1, y0, z1, nx, 0, nz, c, u, bottom, H, seed, st, L || l); put(t, x2, y0, z2, nx, 0, nz, c, u + l, bottom, H, seed, st, L || l); put(t, x2, y1, z2, nx, 0, nz, c, u + l, top, H, seed, st, L || l); put(t, x1, y1, z1, nx, 0, nz, c, u, top, H, seed, st, L || l); t.quad();
   };
   const roof = (t, rings, y, c, seed) => { if (fine) return;
