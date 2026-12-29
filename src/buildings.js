@@ -126,6 +126,46 @@ void facade(inout vec3 c){
   if(st>6.5&&st<7.5){c*=pl.rgb*(.58+.3*hn(vF*.35)+.14*hn(vF*2.));c=mix(c,vec3(.30,.27,.24),.45*smoothstep(.55,.8,hn(vF*.12+sd*40.)));return;}
   vec3 N=normalize(vWn),T=vec3(-N.z,0.,N.x),V=normalize(vP-cameraPosition);rd=vec3(dot(V,T),V.y,max(-dot(V,N),.06));sl=vec3(dot(uSun,T),uSun.y,dot(uSun,N));
   float fu=fwidth(u),fv=fwidth(v),w=max(fu,.004)*.8,wv=max(fv,.004)*.8;
+  // Surveyed window rectangles use their own sill as the UV origin.
+  // Estimate the opposite row on a vertical plane across the road. World
+  // coordinates keep its reflection continuous across adjacent panes.
+  if(st==15.){
+    vec2 local=vec2(u,v);
+    float count=max(1.,floor(L*.69+.5)), pitch=L/count;
+    float seam=abs(fract(u/pitch+.5)-.5)*pitch;
+    float upright=1.-smoothstep(.017-w,.029+w,seam);
+    float bar=1.-smoothstep(.018-wv,.031+wv,abs(H-.51-v));
+    float trim=max(upright,bar);
+    float falloff=smoothstep(0.,.26,min(min(u,L-u),H-v));
+    vec3 pane=mix(c*.63,vec3(.039,.058,.068),.46);
+    pane*=.65+.35*falloff;
+    if(detail>0.){
+      // Interior blinds sit behind the front frame and move in parallax.
+      vec2 uv=local+rd.xy*(.38/rd.z);
+      float id=fract((floor(uv.x/pitch)+1.)*.38197+sd*37.);
+      float blind=smoothstep(H-.35-id*.88-wv,H-.34-id*.88+wv,uv.y)*step(.57,id);
+      pane=mix(pane,vec3(.24,.22,.19),blind*detail);
+      vec2 opposite=vec2(dot(vP,T),vP.y)+rd.xy*(18./max(rd.z,.17));
+      float facadeId=floor(opposite.x*.0625);
+      float roof=9.+11.*fract(facadeId*.618+sd*17.);
+      float sky=smoothstep(roof-.24,roof+.24,opposite.y);
+      vec2 gridUV=abs(fract(opposite*vec2(.31,.305))-.5);
+      float blur=min(.28,max(fu,fv)*1.3/max(rd.z,.17));
+      float windows=(1.-smoothstep(.23-blur,.27+blur,max(gridUV.x,gridUV.y)));
+      vec3 across=mix(vec3(.215,.195,.16),vec3(.053,.081,.099),windows);
+      across=mix(across,vec3(.062,.066,.074),1.-smoothstep(-.3,.3,opposite.y));
+      across=mix(across,vec3(.39,.55,.69),sky);
+      float grazing=1.-rd.z;
+      float strength=(.25+.49*grazing*grazing)*(1.-.83*uNight);
+      pane=mix(pane,across,detail*strength);
+      float stripe=bx(uv.y,.94,1.02,wv)*step(vP.y,3.8)*step(2.4,H);
+      pane=mix(pane,vec3(.28,.29,.26),.65*stripe);
+    }
+    c=mix(pane,vec3(.151,.15,.13),trim*detail);
+    facRough=mix(.19,.62,trim);
+    facEmit=vec3(.13,.091,.058)*uNight*(1.-trim)*falloff*step(.43,fract(sd*23.));
+    return;
+  }
   // weather: rain streaks from the parapet, damp and soot at the foot, patches where the render has come off
   {vec3 w0=mix(vec3(.78),pl.rgb,.6)/.80;float cl=dot(c,vec3(.33));if(st<2.5)c=mix(c,cl*vec3(1.015,1.,.97),.38)*1.05;c*=w0;}c*=.92+.12*hn(vF*.22+sd*50.);
   bool tidy=office||st>2.5&&st<3.5||st>4.5&&st<5.5||st>7.5;float age=(.35+.65*fract(sd*41.))*(tidy?.22:1.);
@@ -541,7 +581,11 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   const flat4 = (t, p, n, y, seed, c) => { if (!fine) return; t = fine; t.room(4, 6); const o = Math.floor((p[0] + p[2]) / 4) * 4; for (let k = 0; k < 12; k += 3) put(t, p[k], p[k + 1], p[k + 2], n[0], n[1], n[2], c, p[k] + p[k + 2] - o, 3 + p[k + 1] * .2, y + 9, seed, 6, 1); t.quad(); };
   const wall = (t, x1, z1, x2, z2, y0, y1, H, seed, st, c, u = 0, L = 0) => {
     if (fine) return; const l = Math.hypot(x2 - x1, z2 - z1); if (l < .05) return; const nx = (z2 - z1) / l, nz = -(x2 - x1) / l; t.room(4, 6);
-    put(t, x1, y0, z1, nx, 0, nz, c, u, y0, H, seed, st, L || l); put(t, x2, y0, z2, nx, 0, nz, c, u + l, y0, H, seed, st, L || l); put(t, x2, y1, z2, nx, 0, nz, c, u + l, y1, H, seed, st, L || l); put(t, x1, y1, z1, nx, 0, nz, c, u, y1, H, seed, st, L || l); t.quad();
+    // For glazing only, send the opening height and local coordinate.
+    // No new attributes or extra draw calls are needed for these panels.
+    const bottom=st===15?0:y0,top=st===15?y1-y0:y1;
+    if(st===15)H=top;
+    put(t, x1, y0, z1, nx, 0, nz, c, u, bottom, H, seed, st, L || l); put(t, x2, y0, z2, nx, 0, nz, c, u + l, bottom, H, seed, st, L || l); put(t, x2, y1, z2, nx, 0, nz, c, u + l, top, H, seed, st, L || l); put(t, x1, y1, z1, nx, 0, nz, c, u, top, H, seed, st, L || l); t.quad();
   };
   const roof = (t, rings, y, c, seed) => { if (fine) return;
     const v = rings.map(r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; }), b = t.n; if (THREE.ShapeUtils.isClockWise(v[0])) v[0].reverse(); for (const h of v.slice(1)) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();

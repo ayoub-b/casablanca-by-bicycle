@@ -87,11 +87,10 @@ export class Contacts {
       return;
     }
     const s=q.sits?1.32:1;
-    this.patch(q.X,q.Z,yaw,.65*s*sx,.75*s*sz,.36);
-    if(d>22){
-      this.patch(q.X,q.Z,yaw,.33*sx,.41*sz,.41);
-      return;
-    }
+    // Keep an unbroken penumbra through the shoe LOD change. One
+    // stronger body patch replaces two overlapping distant ellipses.
+    this.patch(q.X,q.Z,yaw,.72*s*sx,.84*s*sz,.54);
+    if(d>22)return;
     const data=w.alternate(q)?w.otherSoles:w.soles;
     const n=w.p.frames,c=Math.cos(yaw),k=Math.sin(yaw);
     const shoes=close && q.shoes ? Math.round(q.shoes*65536):0;
@@ -107,7 +106,7 @@ export class Contacts {
       if(air>=1)continue;
       const x=(sole(j)+side*sideX)*sx;
       const z=(sole(j+2)+side*sideZ)*sz;
-      this.patch(q.X+c*x-k*z,q.Z+k*x+c*z,yaw,(.172+.1*air)*sx,(.295+.1*air)*sz,.76*(1-air)*fade);
+      this.patch(q.X+c*x-k*z,q.Z+k*x+c*z,yaw,(.192+.1*air)*sx,(.324+.1*air)*sz,.86*(1-air)*fade);
     }
   }
   player(b) {

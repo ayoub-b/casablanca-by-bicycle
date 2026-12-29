@@ -1,3 +1,4 @@
+import { StreetShade } from './street-contact.js';
 import { treeBands } from './tree-bands.js';
 import {surveyedSeats} from './street-plaza.js';
 import {parkedCars} from './parking.js';
@@ -11,14 +12,14 @@ import * as THREE from '../vendor/three.module.js';
 import { grab, Shape, Scatter, paint, due, rest } from './kit.js';
 import { seeded, Grid, closest, insideRings } from './city.js';
 import { Kerbs } from './kerbs.js';
-import { leafMat, barkMat, hedge, trunkContact } from './plants.js';
+import { leafMat, barkMat, hedge } from './plants.js';
 import { buildTramway } from './tramway.js';
 import { Clutter } from './clutter.js';
 import { avenueRows, clearCorner, palmRows } from './avenue-trees.js';
 import { buildStreet, streetReservations } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
 import { buildGardens } from './gardens.js';
-import { carsReady, carShape, carMat, underShade, parkedSilhouette } from './cars.js';
+import { carsReady, carShape, carMat, parkedSilhouette } from './cars.js';
 
 /** Half car, half memory of every car parked in Casablanca. */
 export const CARS = ['#dcdcd8', '#e6e5e1', '#a4a8aa', '#565c60', '#141618', '#1b1d20', '#6d1713', '#16294a', '#8d8068', '#2c4438', '#7f8c94', '#0f2230'].map(c => new THREE.Color(c));
@@ -88,9 +89,8 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     r=bikes(e);
     if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
   const hedges=[], reserved=streetReservations(city);
-  const roots=[];
   surveyedSeats(city,benches,clutter);
-  const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved,roots);
+  const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved);
   for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
   const parkRandom=seeded(11+Math.imul(265223,0x6D2B79F5));
   for (const [i,p] of [...city.ground.green, ...city.ground.dirt].entries()) {
@@ -139,6 +139,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const bands=(row,k)=>treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network);
   const vegetation=[...bands(palms,8),...bands(talls,13),
     ...[0,1].flatMap(k=>bands(trees.filter((_,i)=>i%2===k),k)),...bands(flat,2)];
+  const shade=new StreetShade(scene,cars.concat(covered,bays),vegetation);
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     ...vegetation,
     S(benches, new Shape().box(1.7, .05, .13, { at: [0, .45, -.16], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, 0], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, .16], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .66, .26], rot: [.2, 0, 0], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .84, .30], rot: [.2, 0, 0], color: '#7a5230' }).box(.06, .45, .42, { at: [-.7, .22, .03], color: '#23282a' }).box(.06, .45, .42, { at: [.7, .22, .03], color: '#23282a' }).build(), plain, { max: 140, cap: 200, shadow: true }),
@@ -156,8 +157,8 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;
       return [near,mid,far];
-    }), S(cars.concat(covered,bays), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
-  const arrivalProps=[...vegetation];
+    }), shade];
+  const arrivalProps=[...vegetation,shade];
   if(city.atlas?.network){
     // Reserve the heavy close-up cars for traffic and the original city.
     // Reuse two existing body meshes and their materials per occupied type.
@@ -172,7 +173,6 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       arrivalProps.push(near,far);
     }
   }
-  if(!PHONE&&roots.length)list.push(S(roots,...trunkContact(),{max:78,cap:84,step:4}));
   const wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);

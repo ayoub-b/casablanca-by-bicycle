@@ -40,6 +40,19 @@ export function streetRelief(scene,sky) {
   };
 }
 
+// Fixed pigment colours let the browser batch the individual flecks.
+// Apply them at the actual pixel scale of this wall, with a denser grain at street level.
+function grain(ctx,L,H,k,rand){
+  const count=Math.floor(110+Math.min(450,L*H*k*k/2050));
+  for(const pigment of ['#36271a15','#472e1c0c','#fff9de24']){
+    ctx.fillStyle=pigment;
+    for(let i=0;i<count/3;i++){
+      const y=rand();
+      ctx.fillRect(L*rand(),H*(1-y*y),.034+.093*rand(),.023+.039*rand());
+    }
+  }
+}
+
 function build({row,x,z,X,Z,h:H},sky,spare){
   const [id,,,,,,,,,floors,bays,type,paint,accent,sign]=row;
   const L=Math.hypot(X-x,Z-z), ground=H-.9-floors*3.2, bay=L/bays;
@@ -1122,13 +1135,32 @@ function build({row,x,z,X,Z,h:H},sky,spare){
     }
   }
   ledge(0,H-.17,L,.17,.33,glass?accent:paint);
-  // Soot under ledges, rain tracks and repairs, at stable world scale.
-  for(let j=0;j<L*4;j++){
-    const u=rand()*L,y=rand()*H;
-    rect(u,y,.022+rand()*.13,rand()*1.72,'#452e2110');
+  // Water runs from the low joints of the parapet. Rust at the fixings
+  // is local to the outer ends of the lintels. The base picks up splash.
+  const age=.24+.72*rand();
+  const damp=grad(0,.78,'#3f2a1700','#41271159');
+  rect(0,0,L,.78,damp);
+  for(let i=0;i<bays;i++){
+    const u=i*bay;
+    const runoff=.6+1.6*rand();
+    const weather=grad(H-runoff-.13,runoff,'#553e2528','#422e1700');
+    for(let n=0;n<6;n++){
+      const x=u+Math.min(bay-.05,.06+rand()**3*.62);
+      rect(x,H-.13-runoff,.02+rand()*.12,runoff,weather);
+    }
+    for(let f=0;f<floors;f++){
+      const sill=ground+3.2*f+(balconies?.[i] > '0' ? .02 : .69);
+      const n=(rand()>.58?1:-1),x=u+bay*.5+n*Math.min(bay*.32,.94);
+      const len=(.16+.89*rand())*age;
+      rect(x,sill-len,.043,len,grad(sill-len,len,'#713e202c','#4f2e1400'));
+    }
+    // Rub marks, repairs to plaster and a thin bead of reflected light
+    // catch the foot of the piers without darkening entire shop windows.
+    for(let n=0;n<8;n++)
+      rect(u+rand()*.20,rand()**2*.48,.014+rand()*.07,.025+rand()*.08,n%3?'#3f29152b':'#fae3c03b');
   }
-  for(let j=0;j<1800;j++)rect(rand()*L,rand()*H,.03+rand()*.12,.03,'#291e1514');
-  shade(0,.81,L,.8,.10);
+  rect(0,.04,L,.028,'#c7af9170');
+  grain(ctx,L,H,k,rand);
   panel(0,0,L,H,.045);
   const geo=new THREE.BufferGeometry();
   for(const [name,data,size] of [['position',vertices,3],['uv',uv,2],['color',colors,3]])
