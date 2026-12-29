@@ -31,10 +31,12 @@ export function roadCharacter(raw,study){
   // On a crossing, space is bounded by the swath, not the first 3 sites.
   const budget=study.track?sites.length*12:36;
   let trees=budget,strips=study.track?sites.length*2:6;
-  for(const {sample:[,x,z,row,edges]} of sites){
+  for(const {sample:[,x,z,row,edges,height]} of sites){
     // The existing garden renderer batches the three species separately.
     for(let i=0;i<row.length&&trees>0;i+=3){
-      plants[row[i]].push(2*x+row[i+1],2*z+row[i+2]);
+      const u=2*x+row[i+1],v=2*z+row[i+2];
+      if(height)(raw.atlas.groves??=[]).push([u/2,v/2,row[i],height]);
+      else plants[row[i]].push(u,v);
       trees--;
     }
     for(const [kind,...p] of edges){

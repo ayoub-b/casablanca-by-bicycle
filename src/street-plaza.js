@@ -20,7 +20,7 @@ export function surveyedPaving(city,L){
     L.kerb.apron=true;
     L.kerb.ribbon([...belt(-36,-6),...belt(107,-6)],2.14,2.14,-20480);
     for(const v of [-3.61,-8.4])
-      L.kerb.ribbon([...belt(-36,v),...belt(107,v+.12)],.145,.145,-4096);
+      L.kerb.ribbon([...belt(-36,v),...belt(107,v+.12)],.145,.145,-4096,-2,-2);
   }
 }
 export function surveyedSeats(city,benches,clutter){

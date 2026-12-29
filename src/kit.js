@@ -203,6 +203,14 @@ const rigidView=new THREE.Matrix4(), rigidFrustum=new THREE.Frustum();
 const rigidMatrix=new THREE.Matrix4(), rigidSphere=new THREE.Sphere();
 export function trimRigid(mesh,padding=0){
   if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
+  const visible=i=>{
+    mesh.getMatrixAt(i,rigidMatrix);
+    rigidSphere.copy(mesh.geometry.boundingSphere);
+    rigidSphere.radius+=padding;
+    rigidSphere.applyMatrix4(rigidMatrix);
+    rigidSphere.radius+=.05;
+    return rigidFrustum.intersectsSphere(rigidSphere);
+  };
   let count;
   mesh.onBeforeRender=(renderer,scene,camera)=>{
     count=mesh.count;
@@ -210,14 +218,13 @@ export function trimRigid(mesh,padding=0){
     rigidView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       .multiply(mesh.matrixWorld);
     rigidFrustum.setFromProjectionMatrix(rigidView,camera.coordinateSystem,camera.reversedDepth);
-    const sphere=mesh.geometry.boundingSphere;
     while(mesh.count){
-      mesh.getMatrixAt(mesh.count-1,rigidMatrix);
-      rigidSphere.copy(sphere);
-      rigidSphere.radius+=padding;
-      rigidSphere.applyMatrix4(rigidMatrix);
-      rigidSphere.radius+=.05;
-      if(rigidFrustum.intersectsSphere(rigidSphere))break;
+      const p=mesh.infill;
+      if(p && mesh.count<=p.end && mesh.count>p.start && (!p.start||!visible(p.start-1))){
+        mesh.count=Math.max(0,p.start-1);
+        continue;
+      }
+      if(visible(mesh.count-1))break;
       mesh.count--;
     }
   };
@@ -293,7 +300,23 @@ export class Scatter {
       }
       n++;
     };
-    for (let far = 0; far < 2; far++) { if (far && r <= S) break; const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    if(this.infill)this.mesh.infill=null;
+    for (let far = 0; far < 2; far++) {
+      if (far && r <= S) break;
+      // The middle tree band has a solid trunk but its sparse additions
+      // must not extend the shadow prefix or reactivate a camera-culled
+      // suffix. Put those rows immediately after the prefix.
+      if(far && this.infill && n<this.cap){
+        const p=this.infill, stop=Math.min(n+p.limit,this.cap), reach=Math.min(r,108);
+        p.start=n;
+        for(let k=0;k<p.n&&n<stop;k++){
+          const X=p.data[k*7]-x,Z=p.data[k*7+2]-z,d=X*X+Z*Z;
+          if(d>reach*reach||yaw!==null&&X*fx+Z*fz<Math.sqrt(d)*cone-14)continue;
+          set(p,k);
+        }
+        if(n>p.start){p.end=n;this.mesh.infill=p}
+      }
+      const R = far ? r : Math.min(r, S); for (const P of this.packs.values()) { const B = P.box; if (x + R < B[0] || x - R > B[2] || z + R < B[1] || z - R > B[3]) continue; const D7 = P.data, i1 = Math.floor(Math.min(x + R, B[2]) / c), j0 = Math.floor(Math.max(z - R, B[1]) / c), j1 = Math.floor(Math.min(z + R, B[3]) / c); for (let i = Math.floor(Math.max(x - R, B[0]) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const l=P.cells.get(i*4096+j);
       if(!l || n>=limit)continue;
       if(far){
@@ -338,6 +361,8 @@ export class Scatter {
     }
     if (!far) this.close = n;
     }
+    // With no ordinary visible row, keep the draw dormant.
+    if(this.infill && this.mesh.infill && !this.infill.start && n===this.infill.end)n=0;
     const seen = n; if (this.caster.castShadow) for (let i = 0; i < late.length && n < this.cap; i += 2) set(late[i],late[i+1]);
     const m = this.mesh; this.all = n; m.count = short ? seen : n; m.visible = n > 0 && !this.hidden;
     queueRows(m.instanceMatrix,first,end);
@@ -367,13 +392,13 @@ export class Flat {
   constructor(tile = 260) { this.tile = tile; this.t = new Map(); }
   bin(x, z) { const k = Math.floor(x / this.tile) + ',' + Math.floor(z / this.tile); let b = this.t.get(k); if (!b) this.t.set(k, b = { p: new Grow(Float32Array), a: new Grow(Float32Array), i: new Grow(Uint32Array) }); return b; }
   /** A strip along a line, from half-width l on the left to r on the right. Mitred at the bends. */
-  ribbon(pts, l, r = l, s0 = 0) {
+  ribbon(pts, l, r = l, s0 = 0, left = 0, right = 1, pitch = 1) {
     const n = pts.length / 2, b = this.bin(pts[0], pts[1]), base = b.p.length / 3; let s = s0;
     for (let i = 0; i < n; i++) {
-      const x = pts[i * 2], z = pts[i * 2 + 1]; let ax, az, bx, bz; if (i) { ax = x - pts[i * 2 - 2]; az = z - pts[i * 2 - 1]; const d = Math.hypot(ax, az) || 1; s += d; ax /= d; az /= d; } if (i < n - 1) { bx = pts[i * 2 + 2] - x; bz = pts[i * 2 + 3] - z; const d = Math.hypot(bx, bz) || 1; bx /= d; bz /= d; }
+      const x = pts[i * 2], z = pts[i * 2 + 1]; let ax, az, bx, bz; if (i) { ax = x - pts[i * 2 - 2]; az = z - pts[i * 2 - 1]; const d = Math.hypot(ax, az) || 1; s += d * pitch; ax /= d; az /= d; } if (i < n - 1) { bx = pts[i * 2 + 2] - x; bz = pts[i * 2 + 3] - z; const d = Math.hypot(bx, bz) || 1; bx /= d; bz /= d; }
       if (!i) { ax = bx; az = bz; } if (i === n - 1) { bx = ax; bz = az; }
       let nx = -(az + bz), nz = ax + bx; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d; const k = Math.min(1.8, 1 / Math.max(.4, nx * -az + nz * ax));
-      b.p.three(x - nx * l * k, 0, z - nz * l * k); b.p.three(x + nx * r * k, 0, z + nz * r * k); b.a.two(s, 0); b.a.two(s, 1);
+      b.p.three(x - nx * l * k, 0, z - nz * l * k); b.p.three(x + nx * r * k, 0, z + nz * r * k); b.a.two(s, left); b.a.two(s, right);
       if (i) { const q = base + i * 2; b.i.three(q - 2, q - 1, q); b.i.three(q - 1, q + 1, q); }
     }
   }

@@ -1,5 +1,6 @@
+import {gardenEdges} from './arts-garden.js';
 import { StreetShade } from './street-contact.js';
-import { treeBands } from './tree-bands.js';
+import { treeBands, matchGroves } from './tree-bands.js';
 import {surveyedSeats} from './street-plaza.js';
 import {parkedCars} from './parking.js';
 import { forecourt } from './marjane.js';
@@ -30,7 +31,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   // Keep the original districts' pavement clearances deterministic.
   const centre=seeded(11), south=seeded(227), start=city.southStart;
   const stream=(deltas,n=11)=>{
-    return e=>e.id<deltas.length?seeded(n=(n+Math.imul(deltas[e.id],0x6D2B79F5))|0):south;
+    return e=>e.westLink?seeded(71+e.id):e.id<deltas.length?seeded(n=(n+Math.imul(deltas[e.id],0x6D2B79F5))|0):south;
   };
   const rows=stream(offsets.trees), bikes=stream(offsets.parked), parks=stream(offsets.parks);
   let r=centre;
@@ -39,6 +40,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const clear = (x, z, d) => city.clearance(x, z, d) >= d, park = city.ground.green.map(p => p[0]);
   const treeAt = (x, z, p, big = 0) => { const s = p === 2 ? .8 + r() * .45 : p ? .85 + r() * .55 : .75 + r() * .55 + big * (.3 + r() * .5); (p === 2 ? talls : p ? palms : trees).push({ x, z, yaw: r() * 6.28, s, sy: s * (.9 + r() * .3), sz: s, color: GREENS[Math.floor(r() * 5)] }); };
   for (const [i,[x, z]] of city.trees.entries()) {r=i>=start.trees?south:centre; if (marks.every(m => Math.hypot(m[0] - x, m[1] - z) > m[2])) treeAt(x, z, r() < .62 ? r() < .45 ? 2 : 1 : 0);}
+  const mapped=[trees.length,palms.length,talls.length,flat.length];
   const bays=parkedCars(city,CARS);
   const gates=new Grid(12);
   for(const w of city.walls) if(w.gate && w.pts[1]>4450) {
@@ -92,6 +94,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   surveyedSeats(city,benches,clutter);
   const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved);
   for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
+  const gaps=matchGroves(city,reserved,[trees,palms,talls,flat],mapped,lamps,GREENS);
   const parkRandom=seeded(11+Math.imul(265223,0x6D2B79F5));
   for (const [i,p] of [...city.ground.green, ...city.ground.dirt].entries()) {
     // A mapped construction plot or bare shoulder is not a park.
@@ -108,7 +111,39 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   // The two palms framing the café's balcony on the Sour Jdid side.
   for (const s of [-1,1]) talls.push({ x:-33.18+3.86*s, z:-1123.88-1.56*s,
     yaw:1.6+s, s:.83, sy:.92+.04*s, sz:.83, color:GREENS[1] });
-  for (const t of [...trees, ...flat, ...palms, ...talls]) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
+  // Keep the market frontage, Stone House, Miami Auto, Soldesign
+  // and ISFOMA open as in 000656r, 1002279r, 1002304r, 2001069r,
+  // 1003076r. Restrict each correction to one inferred pavement tree.
+  const inferred=(row,start,x,z)=>row.find((t,i)=>i>=start &&
+    Math.abs(t.x-x)<.01 && Math.abs(t.z-z)<.01);
+  // 2000965r / 2000966l. No trees or flags on this stretch of the
+  // narrow Oued Oum Rabia median. Preserve the turquoise luminaire.
+  const plainLamp=lamps.find(t=>Math.abs(t.x+4947.771)<.01&&Math.abs(t.z-3845.251)<.01);
+  if(plainLamp)plainLamp.wide=false;
+  const omit=new Set([
+    inferred(trees,mapped[0],-4954.567,3848.121),
+    inferred(palms,mapped[1],-4950.720,3848.858),
+    inferred(palms,mapped[1],-4981.509,3872.437),
+    inferred(flat,mapped[3],-768.691,2829.512),
+    inferred(flat,mapped[3],-2314.026,1075.375),
+    inferred(trees,mapped[0],-1984.382,1325.558),
+    inferred(flat,mapped[3],-2634.743,2604.818),
+    inferred(trees,mapped[0],-2634.743,2604.818),
+    inferred(palms,mapped[1],-1251.956,-1116.783)
+  ].filter(Boolean));
+  // 3004319l. Rounded and pruned foliage below the high sign band.
+  const clipped=inferred(trees,mapped[0],640.615,5622.663);
+  if(clipped)Object.assign(clipped,{s:.62,sz:.62,sy:.67});
+  // 1003049r, Rue de Tiznit. The low fan palm is well inside the
+  // forecourt, behind the public walk. Replace the inferred kerb tree
+  // only. Keep the two alternating broadleaf shapes in phase elsewhere.
+  const academy=inferred(trees,mapped[0],-937.382,-1140.24);
+  if(academy)Object.assign(academy,{x:-941.23,z:-1146.66,s:.69,sz:.69,sy:.21,crownScale:.64});
+  for (const t of [...trees, ...flat, ...palms, ...talls]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
+  if(academy){
+    talls.push(academy);
+    gardenEdges(city);
+  }
   city.garden.slice(0, 3).forEach((l, k) => { for (let i = 0; i < l.length; i += 2) { const x = l[i], z = l[i + 1], q = Math.abs(Math.sin(x * 12.9 + z * 78.2)) % 1; [trees, palms, talls][k].push({ x, z, yaw: q * 40, s: .72 + q * .4, sy: .72 + q * .45, sz: .72 + q * .4, color: GREENS[Math.floor(q * 97) % 5] }); } }); // the tall trees of the gardens, behind their walls
   if(city.atlas?.network)palmRows(trees,palms,talls);
   const lamp = new Shape().cyl(.045, .08, 6.2, 12, { at: [0, 3.9, 0], color: '#6fa9c9' }).cyl(.11, .15, .75, 12, { at: [0, .5, 0], color: '#6fa9c9' }).cyl(.17, .20, .14, 12, { at: [0, .07, 0], color: '#6fa9c9' }).cyl(.14, .14, .05, 12, { at: [0, .9, 0], color: '#6fa9c9' }).cyl(.08, .08, .05, 12, { at: [0, 6.8, 0], color: '#6fa9c9' }).box(.12, .3, .01, { at: [0, .5, -.145], color: '#1c2624' }).tube([[0, 6.8, 0], [0, 7.3, -.35], [0, 7.4, -1.5]], .035, { color: '#6fa9c9' }).box(.26, .07, .72, { at: [0, 7.42, -1.72], color: '#86929a' }).build(), head = new Shape().box(.2, .04, .5, { at: [0, 7.37, -1.75] }).build();
@@ -136,9 +171,9 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const covered = cars.filter((_, i) => i % 19 === 7); for (const c of covered) cars.splice(cars.indexOf(c), 1);
   forecourt(scene,city,cars,pick,seeded(535));
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
-  const bands=(row,k)=>treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network);
-  const vegetation=[...bands(palms,8),...bands(talls,13),
-    ...[0,1].flatMap(k=>bands(trees.filter((_,i)=>i%2===k),k)),...bands(flat,2)];
+  const bands=(row,k)=>treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network,gaps?.[k]);
+  const vegetation=[...bands(palms.filter(t=>!omit.has(t)),8),...bands(talls,13),
+    ...[0,1].flatMap(k=>bands(trees.filter((t,i)=>i%2===k&&t!==academy&&!omit.has(t)),k)),...bands(flat.filter(t=>!omit.has(t)),2)];
   const shade=new StreetShade(scene,cars.concat(covered,bays),vegetation);
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     ...vegetation,

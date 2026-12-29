@@ -61,3 +61,5 @@ for(const b of city.buildings)if(b.observed){
 }
 console.log({panels,probes,open,mixed});
 assert.ok(panels>20&&mixed>0&&probes<=145*panels);
+
+process.exit(0);
