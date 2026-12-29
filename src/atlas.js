@@ -64,7 +64,15 @@ export function studyStart(city,study){
     if(city.roof(x,z)||city.inSea(x,z)||city.clearance(x,z,2)<1.2)continue;
     const road=city.nearestStreet(x,z,e=>e.kind<=4,30);
     if(!road||road.d>road.edge.w*.5)continue;
-    return {slug,kind:'point',fr,en:fr,ar:city.names[road.edge.name]?.[1]||fr,x,z,arrival:{x,z,yaw}};
+    const result={slug,kind:'point',fr,en:fr,ar:city.names[road.edge.name]?.[1]||fr,x,z,arrival:{x,z,yaw}};
+    if(study.front){
+      // A street centreline can be several metres from the survey vehicle.
+      // Keep pedalling along the road but face the centre of the actual wall.
+      const [a,c,A,C]=study.front;
+      const delta=Math.atan2((a+A)/2-x,z-(c+C)/2)-yaw;
+      result.lookYaw=Math.atan2(Math.sin(delta),Math.cos(delta));
+    }
+    return result;
   }
   return null;
 }

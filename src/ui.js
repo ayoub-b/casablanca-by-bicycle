@@ -43,6 +43,46 @@ export class UI {
     if ($('hud')) return; const t = this.t; el(`<div id="hud"><div id="coastCue" hidden></div><div id="where"><canvas id="mini" role="button" aria-label="${t.map}"></canvas><div id="speed" dir="ltr"><span>0</span><small>km/h</small><i id="breath"><b></b></i></div><div id="street" class="plaque" style="opacity:0"><b lang="ar" dir="rtl"></b><span lang="fr" dir="ltr"></span></div></div><div id="tools">${this.touch ? `<button class="tool eye" id="bEye" aria-label="${t.camera}">${ICON('<path d="M4 9h4l2-3h6l2 3h4v11H4z"/><circle cx="13" cy="14" r="4"/>')}</button>` : ''}<button class="tool with" id="bMap">${G('find')}<span>${this.f.goto}</span></button><button class="tool" id="bMenu">${t.menu}</button></div><div id="race" hidden><b dir="ltr"></b><span></span><small dir="ltr"></small></div><div id="job" hidden></div><div id="says"></div><div id="air"></div><div id="toast" class="plaque" role="status"></div><div id="note" role="status"></div><button id="stop" hidden></button>${this.touch ? this.pads() : ''}</div>`);
     this.hudMode();
     this.driveLabels();
+    const directions = ['left','up','right','rear','down','center'];
+    const glyphs = ['←','↑','→','↶','↓','⊙'];
+    const buttons = directions.map((name,i) =>
+      `<button data-gaze="${name}" title="${t.orbit[i]}" aria-label="${t.orbit[i]}">${glyphs[i]}</button>`).join('');
+    const compass = el(`<div id="compass"><button class="tool" id="b360" aria-controls="pan" aria-expanded="false" title="${t.look}">360°</button><div id="pan" dir="ltr" hidden>${buttons}<button id="copyView">${this.f.share}</button><input id="viewURL" aria-label="${this.f.share}" readonly hidden></div></div>`, $('hud'));
+    const toggle = $('b360'), pan = $('pan');
+    const copy=$('copyView'), field=$('viewURL');
+    let snapshot;
+    const resetCopy=()=>{
+      snapshot=null;
+      copy.textContent=this.f.share;
+      field.hidden=true;
+    };
+    this.refreshView=()=>{
+      if(snapshot && snapshot!==this.act.viewLink())resetCopy();
+    };
+    copy.onclick=async()=>{
+      const link=snapshot=this.act.viewLink();
+      try {
+        await navigator.clipboard.writeText(link);
+        if(snapshot===link)copy.textContent=this.f.copied;
+      } catch {
+        if(snapshot!==link)return;
+        field.value=link;
+        field.hidden=false;
+        field.select();
+      }
+    };
+    toggle.onclick = () => {
+      resetCopy();
+      pan.hidden = !pan.hidden;
+      toggle.setAttribute('aria-expanded', String(!pan.hidden));
+    };
+    compass.querySelectorAll('[data-gaze]').forEach(button => {
+      button.onclick = () => {
+        this.act.lookAt(button.dataset.gaze);
+        if (button.dataset.gaze === 'center') toggle.click();
+        $('view').focus();
+      };
+    });
     $('mini').onclick = () => this.act.map(); $('bMap').onclick = () => this.act.find(true); $('bMenu').onclick = () => this.act.menu(); $('stop').onclick = () => { this.act.stop(); $('view').focus(); }; this.lastPrompt = null; if (this.touch) this.grip(); this.lastName = undefined; this.jobKey = null;
   }
   get clear() { return !this.set.game && this.set.clearView; }
@@ -61,7 +101,7 @@ export class UI {
       $('toast').className='plaque';
     }
   }
-  tick(kmh, name) { if (!$('hud')) return; $('hud').classList.toggle('moving', kmh > 12); $('speed').firstChild.textContent = Math.round(kmh); const k = name ? name.join('|') : ''; if (k !== this.lastName) { this.lastName = k; const s = $('street'); s.style.opacity = k ? 1 : 0; if (k) { s.children[0].textContent = name[1]; s.children[1].textContent = name[0]; s.children[0].hidden = !name[1]; s.children[1].hidden = !name[0]; } } }
+  tick(kmh, name) { if (!$('hud')) return; this.refreshView?.(); $('hud').classList.toggle('moving', kmh > 12); $('speed').firstChild.textContent = Math.round(kmh); const k = name ? name.join('|') : ''; if (k !== this.lastName) { this.lastName = k; const s = $('street'); s.style.opacity = k ? 1 : 0; if (k) { s.children[0].textContent = name[1]; s.children[1].textContent = name[0]; s.children[0].hidden = !name[1]; s.children[1].hidden = !name[0]; } } }
   ring() {
     // A visible cue even when the speaker is muted or vibration is unavailable.
     const bell = document.querySelector('.p-bell');

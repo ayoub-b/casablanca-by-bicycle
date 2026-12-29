@@ -1,3 +1,4 @@
+import {streetRelief} from './street-relief.js';
 import {streetFinish,retailFront} from './axis-height.js';
 import {wallCover} from './wall-cover.js';
 import {planElevations} from './elevations.js';
@@ -497,6 +498,10 @@ void facade(inout vec3 c){
 export async function buildBuildings(scene, city, sky, told = () => 0) {
   survey(city);
   planElevations(city);
+  const relief=streetRelief(scene,sky);
+  // Keep the original draw order and selection, then suppress generated
+  // ornaments belonging to a measured front only at the rendering boundary.
+  const hiddenRows=new WeakSet(), shown=row=>!hiddenRows.has(row);
   const aprons=[], signWalls=[], registerCover=wallCover();
   const streets = new ShoppingStreets(), trading = new Float32Array(trades.length);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.1 }), shop = picture('boutiques.webp', true), more = { uRaise:{value:new Float32Array(6)}, tDisplays:{value:picture("displays.webp",true)}, uTrading:{value:trading}, uNight: sky.night, uDay: { value: 1 }, uOpen: { value: .74 }, uLate: { value: .42 }, uSun: { value: sky.sunDir }, tPlaster: { value: picture('plaster_c.webp', true) }, tPeel: { value: picture('peel_c.webp', true) }, tPn: { value: picture('plaster_n.webp') }, tShop: { value: shop }, tSign: { value: signs() } }; shop.anisotropy = 4;
@@ -550,6 +555,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       return;
     }
     col.set(finish?.paint || b.color || pal[Math.floor(b.seed * 97) % pal.length]); const H = b.h, par = b.style === 4 ? .2 : .9;
+    const noiseH=b.front ? (b.originalEave ?? H) : H;
     b.rings.forEach((r, ri) => {
       const ccw = area(r) > 0; // walls always face away from the building
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
@@ -588,6 +594,14 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         if (b.style >= 0 && b.style < 4 && !ri) { low = 99; const k = Math.max(2, Math.ceil(len / 2)), a = (z2 - z1) / len * .9, c = -(x2 - x1) / len * .9; for (let i = 0; i < k && low > 0; i++) { const f = (i + .5) / k; low = Math.min(low, city.roof(x1 + (x2 - x1) * f + a, z1 + (z2 - z1) * f + c)); } if (low >= H + par) continue; }
         if (low > 2.5) { wall(t, x1, z1, x2, z2, low, H + par, H + .5, b.seed, 6, col); if (!fine && H - low > 6 && len > 7) blind.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, dx: (x2 - x1) / len, dz: (z2 - z1) / len, len, low, H }); continue; } // a party wall: blind
         const n = b.style >= 0 && b.style < 4 && b.style !== 3 ? bays(b.style, len) : 0;
+        const measured=!ri && b.front && i===b.front[7] && !b.storefronts && !b.upperWalls;
+        if(measured){
+          if(fine)continue; // trim pass has a stub RNG and emits no stock facade here
+          relief.register(b.front,x1,z1,x2,z2,H+par);
+        }
+        // The normal construction path creates the fallback wall exactly once.
+        // Keep streets, counter exclusions, occupied cells and cafe collisions.
+        const firstBal=bal.length, firstAwn=awn.length;
         const retail=!ri&&n>0&&finish?.market&&retailFront(city,b,x1,z1,x2,z2,len);
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
         if(!fine && !counter && !ri && b.style===1 && arcadeFront(x1,z1,x2,z2,n)){
@@ -680,7 +694,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             const custom=upper?.some(([l,r])=>u>l&&u<r);
             if(!custom&&!office&&form!==4){
             const doorBay=form===5?(c+Math.floor(sd*3))%4<2:((c+Math.floor(sd*3))%3)===1;
-            if(!fine && (b.style===2||!classic) && !doorBay) {
+            if(!fine && !measured && (b.style===2||!classic) && !doorBay) {
               for(let f=1;f<=Math.min(top,3);f++)if(!on(f))
                 framed.push({x,z,y:g+(f-1)*3.2,yaw,color:fr(53)>.22?IRON:tc});
             }
@@ -688,7 +702,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
             if (classic && b.style === 1) { const door = doorBay; for (let f = 1; f <= top; f++) { const y = g + (f - 1) * 3.2; if (arcs && f === top) set('loggia', { x, z, y, yaw, s: cw / 3.2, sy: 1, sz: 1, color: tc }); else if (door) set('door', { x, z, y, yaw, s: Math.max(half, .8) / .8, sy: 1, sz: 1, color: tc }); else { set('window', { x, z, y, yaw, s: half / .62, sy: 1, sz: 1, color: tc }); if (open) set('shutters', { x, z, y, yaw, s: 1, color: wood }); } } }
             }
             const acTop=b.originalEave?Math.floor((b.originalEave+.5-g)/3.2+.1):top;
-            for (let f = 1; f <= acTop; f++) if (rnd() < .07 && !custom && !office && form!==4) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
+            for (let f = 1; f <= acTop; f++) if (rnd() < .07 && !measured && !custom && !office && form!==4) units.push({ x: x + dx * cw * .36, z: z + dz * cw * .36, y: g + (f - 1) * 3.2 + .55, yaw, s: .95 });
             if (counter?.bay === c && !counter.outer) continue;
             const namedBay=b.storefronts?.some(([edge,l,r])=>edge===i && u>l && u<r);
             if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .13) { const px = x + nx * 1.5, pz = z + nz * 1.5, q = city.nearestStreet(px, pz, e => e.kind <= 5, 30); if ((!q || q.d > q.edge.w / 2 + .9) && city.clearance(px, pz, 1.2) >= .9) { const turn=yaw+(rnd()-.5)*.3;
@@ -697,11 +711,15 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
                 cafes.push({ x:px, z:pz, yaw:turn, s:1 });
                 city.addSolid(px-dx*.6,pz-dz*.6,px+dx*.6,pz+dz*.6,.4);
               } } }
-            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && H > 13)) {
+            if ((b.seed * 7) % 1 > .35 && len > 6 && rnd() < .5 && !(b.style === 1 && noiseH > 13)) {
               const color=awnCols[Math.floor(rnd()*awnCols.length)];
               if(counter?.bay!==c && !namedBay)awn.push({x,z,y:g-1.15,yaw,s:cw-.5,sy:1,sz:1,color});
             }
           }
+        }
+        if(measured){
+          for(let j=firstBal;j<bal.length;j++)hiddenRows.add(bal[j]);
+          for(let j=firstAwn;j<awn.length;j++)hiddenRows.add(awn[j]);
         }
       }
     });
@@ -726,9 +744,11 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         roof(t,[wing],3.65,edge,b.seed);
       }
     }
-    if (H > 5 && b.style < 3 && b.style >= 0) for (let i = 0, j = r0.length - 2; i < r0.length; j = i, i += 2) if (rnd() < .42) { const k = .2 + rnd() * .6; dishes.push({ x: r0[j] + (r0[i] - r0[j]) * k, z: r0[j + 1] + (r0[i + 1] - r0[j + 1]) * k, y: H + (b.style === 0 ? .8 : .8), yaw: 2.35 + (rnd() - .5) * .3, s: .8 + rnd() * .5 }); }
-    if (H > 12 && b.style >= 0 && Math.abs(area(r0)) > 130) { // the stair head, on almost every flat roof in the city
-      let cx = 0, cz = 0; for (let i = 0; i < r0.length; i += 2) { cx += r0[i]; cz += r0[i + 1]; } cx /= r0.length / 2; cz /= r0.length / 2; if (rnd() < .6) tanks.push({ x: cx + 1, z: cz + .6, y: H + 2.6, yaw: 0, s: 1 }); const s = 1.7, q = [cx - s, cz - s, cx + s, cz - s, cx + s, cz + s, cx - s, cz + s];
+    if (noiseH > 5 && b.style < 3 && b.style >= 0) for (let i = 0, j = r0.length - 2; i < r0.length; j = i, i += 2) if (rnd() < .42) { const k = .2 + rnd() * .6; dishes.push({ x: r0[j] + (r0[i] - r0[j]) * k, z: r0[j + 1] + (r0[i + 1] - r0[j + 1]) * k, y: H + (b.style === 0 ? .8 : .8), yaw: 2.35 + (rnd() - .5) * .3, s: .8 + rnd() * .5 }); }
+    const stair=b.style>=0 && Math.max(H,noiseH)>12 && Math.abs(area(r0))>130;
+    const tank=stair && noiseH>12 && rnd()<.6;
+    if (H > 12 && stair) { // the stair head, on almost every flat roof in the city
+      let cx = 0, cz = 0; for (let i = 0; i < r0.length; i += 2) { cx += r0[i]; cz += r0[i + 1]; } cx /= r0.length / 2; cz /= r0.length / 2; if (tank) tanks.push({ x: cx + 1, z: cz + .6, y: H + 2.6, yaw: 0, s: 1 }); const s = 1.7, q = [cx - s, cz - s, cx + s, cz - s, cx + s, cz + s, cx - s, cz + s];
       for (let i = 0; i < 8; i += 2) wall(t, q[i], q[i + 1], q[(i + 2) % 8], q[(i + 3) % 8], H, H + 2.6, H + 9, b.seed, 6, col); roof(t, [new Float32Array(q)], H + 2.6, col, b.seed);
     }
   };
@@ -772,7 +792,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       for (;;) { if (!job) { let best = null, d = 1e9; for (const y of yards) if (!y.mesh && gap(y, x, z) < R) { const q = Math.hypot(y.x - x - aheadX, y.z - z - aheadZ); if (q < d) { d = q; best = y; } } if (!best) return false; job = { y: best, f: blank(best.x, best.z), i: 0, stone: {} }; } work(until); if (!all) return true; } }; }
   const detail=facadeDetails();
   for(const geo of Object.values(detail))indexDetail(geo);
-  const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, { ...o, rigid:true }), bi = bal.filter(b => !b.solid), bs = bal.filter(b => b.solid), some = (l, k, f) => l.filter(() => rnd() < k).map(f || (q => ({ ...q, color: undefined })));
+  const pm = paint({ side: THREE.DoubleSide }), metal = paint({ side: THREE.DoubleSide, roughness: .45, metalness: .3 }), S = (i, g, m, o) => new Scatter(scene, i, g, m, { ...o, rigid:true }), allIron = bal.filter(b => !b.solid), bi = allIron.filter(shown), bs = bal.filter(b => b.solid && shown(b)), some = (l, k, f) => l.filter(q => rnd() < k && shown(q)).map(f || (q => ({ ...q, color: undefined })));
   // stonework on a wall that turns its back to the sun gets none of it, whatever the coarse shadow picture says
   const carved = paint({ side: THREE.DoubleSide, roughness: .86, uniforms: { uSun: { value: sky.sunDir } }, types: { uSun: 'vec3' }, move: 'vSunny=1.;\n#ifdef USE_INSTANCING\nvSunny=smoothstep(-.01,.06,-dot(normalize(vec3(instanceMatrix[2][0],0.,instanceMatrix[2][2])),uSun));\n#endif\n', vary: 'varying float vSunny;', lit: 'reflectedLight.directDiffuse*=vSunny;reflectedLight.directSpecular*=vSunny;' }), parts = [], FAR = { cornice: 260, frieze: 170, rail: 300, stone: 260, iron: 200, loggia: 260, gable: 900, bracket: 120, pier: 90, pilaster: 130, window: 110, door: 110, shutters: 200, capital: 80, shield: 100 }; const gables = stone.gable || []; delete stone.gable; for (const k in FAR) { const l = k === 'gable' ? gables : 'live', from = parts.length, big = ['cornice', 'rail', 'stone', 'iron', 'loggia', 'gable'].includes(k), three = !!kit[k + '1'], near = k === 'gable' ? 70 : 24; parts.push(S(l, kit[k], carved, { max: near, cap: 400, shadow: big || k === 'pier', step: 4 }), S(l, kit[k + '0'], carved, { min: near, max: three ? 75 : FAR[k], cap: 3000, shadow: big, cast: 44, step: 8 })); if (three) parts.push(S(l, kit[k + '1'], carved, { min: 75, max: FAR[k], cap: 4000 })); if (l === 'live') cut[k] = parts.slice(from); }
   // Keep the skyline, the awnings and the shop windows. Only façade
@@ -808,8 +828,8 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   }
   const lines=some(bal,.24,b=>b),hung=new Set(lines);
   const all = [...parts, S(bi, detail.near, metal, { max: 26, cap: 260, shadow: true, step: 5 }), S(bi, detail.iron, pm, { min: 26, max: 150, step: 5, cap: 2600, shadow: true, cast: 44 }), S(bs, detail.full, pm, { max: 190, cap: 4000, shadow: true }),
-    S(awn.filter((q, i) => q.striped ?? i % 5 < 2), detail.striped, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => !(q.striped ?? i % 5 < 2)), detail.plain, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
-    ...washing(scene,lines.map(b=>({...b})),sky.time), blankets(scene,bs.filter(b=>!hung.has(b)),sky.time), ...casements(scene,framed), S(some(bi, .22), detail.pots, pm, { max: 70, cap: 400 }), S(units, detail.ac, metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, detail.dish, metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, detail.tank, metal, { max: 420, cap: 1200, shadow: true })];
+    S(awn.filter((q, i) => shown(q) && (q.striped ?? i % 5 < 2)), detail.striped, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }), S(awn.filter((q, i) => shown(q) && !(q.striped ?? i % 5 < 2)), detail.plain, pm, { max: 180, cap: 1600, shadow: true, cast: 48 }),
+    ...washing(scene,lines.map(b=>({...b})),sky.time), blankets(scene,bs.filter(b=>!hung.has(b)),sky.time), ...casements(scene,framed), S(some(allIron, .22), detail.pots, pm, { max: 70, cap: 400 }), S(units, detail.ac, metal, { max: 85, cap: 700, shadow: true, cast: 32 }), S(dishes, detail.dish, metal, { max: 145, cap: 1500, shadow: true, cast: 36 }), S(tanks, detail.tank, metal, { max: 420, cap: 1200, shadow: true })];
   // The railing switches mesh at 26 metres. Refresh both sides on the same frame.
   all[parts.length].paired = all[parts.length+1];
   all[parts.length+1].follows = true;
@@ -819,7 +839,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   // lists would keep every window, dish and awning object alive too.
   // Scatter has copied these into its packed arrays. Cafes, signs and
   // stalls still feed gameplay and must remain intact.
-  for(const list of [bal,framed,awn,units,dishes,tanks,aprons])list.length=0;
+  for(const list of [bal,framed,awn,units,dishes,tanks,aprons,allIron])list.length=0;
   all.furnish=()=>{
     streets.furnish(city);
     stock=displays(scene,streets.stores,sky.night,more.uRaise.value);
@@ -828,6 +848,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   };
   city.windowLight=(x,z)=>windowLight(apron.mesh,x,z,Math.max(sky.night.value,.55*sky.rain.value),more.uOpen.value);
   city.shops = streets.stores;
+  all.relief=relief;
   all.cafes = cafes; all.blind = blind; all.trim = group.userData.trim; all.hours = h => { stock.hours(h,trading,more.uRaise.value); city.arcade?.hours(trading); more.uOpen.value = open(h); const n = h < 12 ? h + 24 : h; more.uLate.value = n < 21.5 ? .5 : n > 26 ? .05 : .5 - (n - 21.5) * .1; if (n > 29.5) more.uLate.value = .05 + Math.min(1, (n - 29.5) / 1.5) * .3; }; for (const l of [bal, awn, units, dishes, tanks, bi, bs]) l.length = 0; return all;
 }
 const IRON = new THREE.Color('#1d2224'), WOOD = [[.05, .14, .30], [.05, .20, .14], [.22, .12, .06], [.30, .36, .36], [.27, .085, .06]].map(c => new THREE.Color(...c));
