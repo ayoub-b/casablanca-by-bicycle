@@ -3,6 +3,96 @@
 // No change to tile records, corners or the IDs of neighbouring addresses.
 const runKey=(x,z)=>x*1048576+z;
 const runs=new Map([
+  // Avenue de Nice, 000113–15. The standard 20 m height across
+  // this OSM block overstates the central red and white civic frontage.
+  [-23223,[-3480,80,'squares',200,-0.225,-0.974]],
+  [-23731,[-3516,91,'redwings',123,-0.225,-0.974]],
+  [-23889,[-3491,61,'squares',200,-0.225,-0.974]],
+  [-23308,[-3857,173,'bank',200,0.225,0.974]],
+  [-23831,[-4072,66,'lintels',200,0.225,0.974]],
+  // Bouchaib Doukkali, 001001–04. Long plots, white render, red
+  // courses and a narrower blue panel turning onto the cross street.
+  [33410,[28718,88,'squares',167,0.616,0.788]],
+  [34279,[27260,108,'piers',167,0.616,0.788,-0.788,0.616]],
+  [33252,[29283,99,'courses',135,-0.616,-0.788]],
+  [34320,[28455,61,'courses',135,-0.616,-0.788]],
+  [35107,[27807,80,'courses',135,-0.616,-0.788]],
+  // Réda Guédira, 001665–67. Contrasting frames rising above the
+  // stalls, with deep sunshades on the opposite side.
+  [43394,[43074,82,'frames',167,0.588,0.809]],
+  [42876,[43677,96,'courses',167,0.588,0.809]],
+  [43032,[44372,85,'bazaar',167,-0.588,-0.809]],
+  [43677,[43415,246,'stall',103,-0.588,-0.809]],
+  // Mhamed Boucetta, 2000825–27. Low premises on the west side
+  // versus taller flats and shaded shops across the divided avenue.
+  [-59353,[31237,254,'arcade',103,0.906,-0.423]],
+  [-59209,[31535,255,'arcade',103,0.906,-0.423]],
+  [-59164,[31692,1,'arcade',103,0.906,-0.423]],
+  [-59131,[31765,0,'arcade',103,0.906,-0.423]],
+  [-59311,[31235,211,'arcade',103,0.906,-0.423]],
+  [-59122,[32037,72,'arcade',103,0.906,-0.423]],
+  [-59088,[31048,78,'squares',167,-0.906,0.423]],
+  [-58829,[31504,76,'squares',167,-0.906,0.423]],
+  [-58226,[31441,71,'squares',167,-0.906,0.423]],
+  // Moulay Mohamed Baamrani, 3001057–59. Pale institutional
+  // blocks across the palms from a salmon-coloured corner.
+  [93026,[-14512,246,'plain',135,-0.875,0.485]],
+  [93051,[-14234,247,'rosebay',135,-0.875,0.485]],
+  [92885,[-14745,1,'stall',103,-0.875,0.485]],
+  [92954,[-14814,244,'strip',135,-0.875,0.485]],
+  [92319,[-14772,245,'squares',199,0.875,-0.485]],
+  [92348,[-15017,175,'squares',199,0.875,-0.485]],
+  // Imam Elayt Ibn Saad, 3000313–15. The Dar Chabab side and
+  // low white campus frame across from the peach residential bays.
+  [122488,[-29103,157,'oriel',167,0.857,-0.515]],
+  [122604,[-29580,168,'campus',73,-0.857,0.515]],
+  // Mekdad Lahrizi 3003327–30. Ivory horizontal bands, apricot
+  // stucco and round-headed openings above the next row of shops.
+  [48185,[60269,147,'lintels',167,0.588,0.809]],
+  [47472,[60102,154,'lintels',167,0.588,0.809]],
+  [47534,[60915,69,'loges',167,0.588,0.809]],
+  [47095,[61034,184,'lintels',167,0.588,0.809]],
+  [48083,[61059,31,'strip',167,-0.588,-0.809]],
+  [47979,[61266,23,'strip',71,-0.588,-0.809]],
+  [47905,[61321,3,'plain',167,-0.588,-0.809]],
+  [47730,[61449,211,'rosebay',167,-0.588,-0.809]],
+  [47522,[61596,27,'strip',167,-0.588,-0.809]],
+  // Ahl Loghlam 3002812–15. Industrial roofline, high horizontal
+  // factory lights and cream piers. Preserve the existing stepped plans.
+  [112085,[-3786,240,'works',90,0.276,-0.961]],
+  [111980,[-4529,60,'works',67,-0.276,0.961]],
+  [111466,[-3998,75,'works',76,0.276,-0.961]],
+  // Al Joulane 001702–06. Small shutters opposite the vacant parcel,
+  // then the five-storey corner block with two salmon-coloured bays.
+  [40967,[37916,120,'stall',103,-0.829,0.559]],
+  [41013,[37821,41,'strip',103,-0.829,0.559]],
+  [41057,[37711,60,'stall',103,-0.829,0.559]],
+  [40813,[37532,37,'stall',103,-0.829,0.559]],
+  [40352,[37552,192,'towers',167,0.829,-0.559,0.559,0.829]],
+  // Al Imam Chafii 3000257–61. Projecting stucco frames and small
+  // paired bays over the metal shutters. Magenta trim at the junction.
+  [119487,[-22616,250,'strip',135,0.988,0.156]],
+  [119361,[-22708,121,'oriel',135,0.988,0.156]],
+  [119384,[-22788,214,'oriel',135,0.988,0.156]],
+  [119537,[-23040,87,'oriel',135,0.988,0.156]],
+  [119450,[-23098,112,'oriel',135,0.988,0.156]],
+  [119570,[-23254,232,'strip',135,0.988,0.156]],
+  [119497,[-23590,175,'florist',135,0.988,0.156,-0.156,0.988]],
+  [119657,[-23823,157,'plain',135,0.988,0.156]],
+  // Mustapha Salamat 2001827–30. Cafés with a glazed mezzanine
+  // facing a run of plain, white apartment buildings and workshops.
+  // White end walls facing the vacant lot and its side street, 2001827–28.
+  [-60589,[57341,220,'gableEnd',135,.866,-.5,-.5,-.866]],
+  [-60002,[57128,248,'plain',135,-0.866,0.5]],
+  [-59736,[57486,235,'strip',135,-0.866,0.5]],
+  [-59697,[57564,236,'strip',135,-0.866,0.5]],
+  [-59653,[57633,237,'plain',135,-0.866,0.5]],
+  [-59603,[57713,238,'plain',135,-0.866,0.5]],
+  [-59562,[57779,239,'plain',135,-0.866,0.5]],
+  [-59721,[57878,234,'plain',135,-0.866,0.5]],
+  [-60267,[57466,200,'salon',135,0.866,-0.5,-0.5,-0.866]],
+  [-60127,[57931,15,'salon',135,0.866,-0.5]],
+  [-59954,[58165,230,'strip',135,0.866,-0.5]],
   // 3001784–88. Youssef Ibn Tachafine. The long sunshades face the
   // industrial building across the avenue. Both share the OSM outlines.
   [44871,[12881,94,'slats',167,.454,-.891]],
@@ -82,7 +172,7 @@ const runs=new Map([
   [-46750,[-2501,146,'club',43,-.97,.2]],
   [-46749,[-2520,6,'club',43,-.97,.2]],
   [-46426,[-2390,108,'club',47,-.97,.2]],
-  [-47096,[-2689,235,'club',43,-.97,.2]],
+  [-47096,[-2689,235,'club',43,-.32,.95,.95,.33]],
   [-47887,[-2366,12,'club',47,.11,.99]],
 ].map(([x,row])=>[runKey(x,row[0]),row]));
 
@@ -98,7 +188,9 @@ export function observedHeight(b){
 const plaster=['#efe4ce','#f6ecd8','#e6d7bf','#f2e7d4','#ede0ca'];
 // Ordinary walls and mouldings share the existing building buffers. One
 // long retail front is divided at the changes of paint, not into new lots.
-export function observedWall(b,t,x,z,X,Z,{wall,colour},ledge){
+export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
+  // A repeated endpoint on a rounded corner has no wall surface.
+  if(x===X&&z===Z)return true;
   const H=b.h,L=Math.hypot(X-x,Z-z),dx=(X-x)/L,dz=(Z-z)/L;
   const panel=(a,c,y,h,seed,style,paint)=>wall(t,x+a*dx,z+a*dz,x+c*dx,z+c*dz,
     y,h,H+.5,seed,style,colour(paint));
@@ -151,6 +243,12 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour},ledge){
       cap(0,L,H+.54,.31,.29,'#e6ddcd');
       return true;
     }
+    if(kind==='gableEnd'||kind==='plain'&&b.frontage[1]===248&&b.frontage[0]===57128&&
+      dz*(-.5)+dx*.866>.9){
+      const blank=front||kind==='plain';
+      panel(0,L,0,H+.86,b.seed+(blank?0:14),blank?8:2,'#efe6d9');
+      return true;
+    }
     if(kind==='plain'||kind==='brick'){
       const colour=kind==='brick'?'#b46154':plaster[b.frontage[1]%5];
       if(!front){panel(0,L,0,H+.85,b.seed+14,2,colour);return true}
@@ -164,7 +262,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour},ledge){
         for(let i=0;i<3;i++){
           const u=a+i*(c-a)/3,v=u+(c-a)/3;
           panel(u,u+.24,0,3.8,t,8,skin);
-          panel(u+.24,v,0,2.95,t,4,hue);
+          panel(u+.24,v,0,2.95,(t+i*.38)%1,13,hue);
           panel(u+.24,v,2.95,3.8,t,8,skin);
         }
         cap(a,c,3.7,.26,.55,skin);
@@ -172,24 +270,225 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour},ledge){
       }
       return true;
     }
-    // Keep anonymous shops anonymous. Ribbed metal shutters, transoms,
-    // a dark central mullion and a projecting awning, with no text atlas.
+    // The frontage survey records openings, not names of businesses.
+    // Keep the existing shop lighting, clock and shelves, without signage.
+    const bay=(u,v,t,paint,accent,shut,cafe)=>{
+      const market=kind==='cornermarket',w=v-u;
+      panel(u,v,0,2.77,t,shut?13:cafe?14:12,paint);
+      panel(u,v,2.77,3.17,t,8,shut?paint:accent);
+      panel(u,v,3.17,3.98,t,8,paint);
+      if(!fine||shut||market||(!cafe&&t<.22))return;
+      const nx=dz,nz=-dx,depth=cafe?1.18:.78+.31*t;
+      const m=(u+v)*.5;
+      if(free(x+dx*m+nx*depth,z+dz*m+nz*depth))return;
+      const edgeA=nx*depth,edgeB=nz*depth,h=2.91,k=h-depth*.39;
+      const colour1=colour(cafe?'#ac3b3b':t<.43?'#5c7975':t<.71?'#af6951':'#3b6481');
+      const count=!cafe&&t>.8?5:1,span=(w-.32)/count;
+      for(let j=0;j<count;j++){
+        const a=u+.16+span*j,r=a+span;
+        const A=x+a*dx,B=z+a*dz,C=x+r*dx,D=z+r*dz,tint=j%2?colour('#f5e1ba'):colour1;
+        flat([A,h,B,C,h,D,C+edgeA,k,D+edgeB,A+edgeA,k,B+edgeB],[.36*nx,.93,.36*nz],tint,t);
+        flat([A+edgeA,k-.18,B+edgeB,C+edgeA,k-.18,D+edgeB,C+edgeA,k,D+edgeB,A+edgeA,k,B+edgeB],
+          [nx,0,nz],tint,t);
+      }
+    };
     const storefront=(a,c,seed,paint,accent)=>{
       const n=Math.max(1,Math.round((c-a)/4.3));
       for(let j=0;j<n;j++){
-        const u=a+j*(c-a)/n,v=u+(c-a)/n,m=(u+v)*.5;
-        const shut=(seed*19+j*.618)%1>.68;
-        panel(u,u+.29,0,3.98,seed,8,paint);
-        if(shut)panel(u+.29,v,0,2.77,seed,4,'#a2978b');
-        else{
-          panel(u+.29,m-.055,0,2.77,seed,8,'#394147');
-          panel(m-.055,m+.055,0,2.77,seed,8,'#b3ab98');
-          panel(m+.055,v,0,2.77,seed,8,'#434951');
-        }
-        panel(u+.29,v,2.77,3.03,seed,8,accent);
-        panel(u+.29,v,3.03,3.98,seed,8,paint);
+        const t=(seed+j*.618)%1,shut=kind!=='cornermarket'&&(seed*19+j*.618)%1>.78;
+        bay(a+j*(c-a)/n,a+(j+1)*(c-a)/n,t,paint,accent,shut,false);
       }
     };
+    // The white civic facade on Avenue de Nice is divided into two
+    // dark, red-edged wings and a taller central entrance (000114l).
+    if(kind==='redwings'){
+      const paint='#eee7d9',edge='#ac3844',dark='#343e4a';
+      if(!front||L<12){panel(0,L,0,H+.86,b.seed,8,paint);return true}
+      const span=L*.215;
+      for(const a of [0,L-span]){
+        const u=a+.33,v=a+span-.33,m=(u+v)*.5;
+        panel(a,u,0,H+.86,b.seed,8,edge);
+        panel(v,a+span,0,H+.86,b.seed,8,edge);
+        panel(u,v,0,3.54,b.seed,8,paint);
+        panel(u,v,3.54,H+.86,b.seed,8,dark);
+        cap(a,u,3.54,H-2.68,.22,edge);
+        cap(m-.045,m+.045,3.54,H-2.68,.22,'#817a78');
+        cap(v,a+span,3.54,H-2.68,.22,edge);
+        for(let i=0;i<5;i++)cap(u,v,3.54+i*(H-2.78)/4,.1,.19,'#958e8a');
+      }
+      const w=(L-2*span)/4;
+      for(let j=0;j<4;j++){
+        const a=span+j*w,c=a+w;
+        panel(a,c,0,.33,b.seed,8,'#aa9484');
+        panel(a,c,.33,6.65,b.seed,8,j===0||j===3?'#3b3b40':'#515866');
+        panel(a,c,6.65,7.64,b.seed,8,paint);
+        panel(a,a+.26,7.64,10.15,b.seed,8,paint);
+        panel(a+.26,c-.26,7.64,10.15,b.seed,8,'#5d5851');
+        panel(c-.26,c,7.64,10.15,b.seed,8,paint);
+        panel(a,c,10.15,H+.86,b.seed,8,paint);
+        cap(a,a+.25,.32,6.57,.49,'#ccbeaa');
+        cap((a+c)*.5-.042,(a+c)*.5+.042,7.64,2.51,.12,'#8e8573');
+      }
+      for(const y of [2.83,6.58,10.2])cap(span,L-span,y,.19,.59,'#d7c9b9');
+      cap(span,L-span,11.02,.16,.13,'#41647b');
+      return true;
+    }
+    if(kind==='bank'||kind==='campus'){
+      const bank=kind==='bank',paint=bank?'#d8cbb7':'#f3efe3';
+      if(!front){panel(0,L,0,H+.86,b.seed,8,paint);return true}
+      const n=Math.max(2,Math.round(L/(bank?4.1:2.55)));
+      for(let i=0;i<n;i++){
+        const a=i*L/n,c=a+L/n,v=a+.28;
+        const door=i===Math.floor(n/2),base=door?.1:bank?.58:1.04;
+        panel(a,v,0,7,b.seed,8,paint);
+        panel(v,c,0,base,b.seed,8,paint);
+        panel(v,c,base,bank?3.5:2.65,b.seed,8,bank?'#6c9094':'#705953');
+        panel(v,c,bank?3.5:2.65,4.86,b.seed,8,paint);
+        panel(v,c,4.86,6.58,b.seed,8,bank?'#454b51':'#685e58');
+        panel(v,c,6.58,7,b.seed,8,paint);
+        cap(a,v,0,6.98,.2,paint);
+        cap((v+c)*.5-.05,(v+c)*.5+.05,base,(bank?3.5:2.65)-base,.12,'#ddd7c8');
+      }
+      panel(0,L,7,H+.86,b.seed+(bank?14:0),bank?2:8,bank?'#f0e2c9':paint);
+      cap(0,L,3.58,.22,.59,paint);
+      cap(0,L,6.89,.3,.5,paint);
+      return true;
+    }
+    if(kind==='courses'||kind==='frames'||kind==='squares'||kind==='piers'||kind==='bazaar'||kind==='arcade'){
+      const ivory='#efe5d2',red='#a34c49',blue='#505f78',frames=kind==='frames',arcade=kind==='arcade';
+      if(!front){panel(0,L,0,H+.86,b.seed+14,2,ivory);return true}
+      const n=Math.max(1,Math.round(L/(arcade?8.6:13.8)));
+      for(let i=0;i<n;i++){
+        const a=i*L/n,c=a+L/n,w=c-a,t=(b.seed+i*.618)%1;
+        const pale=i%4===2?'#e4c4ae':i%4===1?'#e7d8c3':ivory;
+        const paint=arcade?'#f4eddd':frames?'#eedabc':pale;
+        const accent=kind==='piers'||kind==='courses'&&i===1?blue:frames||kind==='courses'?red:'#b69a79';
+        const shade=kind==='bazaar'?['#95363d','#9c804e','#2f7670','#5b627a'][i%4]:accent;
+        // Two banks and a laboratory on Boucetta have glazed lobbies,
+        // not displays of merchandise. The signs in the archive are dated.
+        const unit=arcade&&[0,1,255].includes(b.frontage[1]);
+        if(unit){
+          const stripe=b.frontage[1]===0?'#37775e':b.frontage[1]===1?'#bf7338':'#803c40';
+          const step=w/3;
+          for(let j=0;j<3;j++){
+            const l=a+j*step,r=l+step;
+            panel(l,l+.17,0,3.1,t,8,'#c4bcb0');
+            panel(l+.17,r,0,3.1,t,8,j===1?'#344d59':'#719497');
+          }
+          panel(a,c,3.1,3.38,t,8,stripe);
+          panel(a,c,3.38,3.98,t,8,paint);
+        }else storefront(a,c,t,paint,shade);
+        cap(a,c,3.62,.26,arcade?.81:.43,shade);
+        if(arcade){
+          panel(a,c,3.98,H+.86,t+14,2,paint);
+          for(const y of [4.1,7.3]){
+            const u=a+w*.31,v=c-w*.31;
+            cap(u,v,y,.26,.56,'#dacbb9');
+            for(let j=0;j<5;j++){
+              const x=u+(v-u)*j/5;
+              cap(x,x+.09,y+.26,.57,.45,'#c8af97');
+            }
+            cap(u,v,y+.83,.09,.46,'#9b795a');
+          }
+        }else{
+          const band=kind==='courses';
+          panel(a,c,3.98,H+.86,t+(band||kind==='bazaar'?8:i%2?14:16),2,paint);
+          if(band||frames)for(let y=6.9;y<H;y+=3.2)cap(a,c,y,frames?.21:.27,frames?.18:.38,accent);
+          if(frames||kind==='piers'){
+            const m=Math.max(1,Math.floor(w/3.4));
+            for(let j=0;j<=m;j++){
+              const x=a+(w-.19)*j/m;
+              cap(x,x+.19,3.86,H-3.42,.23,accent);
+            }
+          }
+          if(kind==='squares'&&i%3===1){
+            const u=a+w*.28,v=c-w*.28;
+            for(let y=6.9;y<H;y+=3.2)cap(u,v,y,.34,.58,'#ded1bf');
+          }
+        }
+      }
+      return true;
+    }
+    if(kind==='works'){
+      const paint=b.frontage[1]===240?'#e4d7bf':'#f0ebdf';
+      if(!front){panel(0,L,0,H+.86,b.seed,8,paint);return true}
+      const span=L/Math.max(1,Math.round(L/5.6));
+      for(let a=0;a<L-.01;a+=span){
+        const c=a+span,m=(a+c)*.5;
+        panel(a,c,0,H*.48,b.seed,8,paint);
+        panel(a,a+.48,H*.48,H*.75,b.seed,8,paint);
+        panel(a+.48,m,H*.48,H*.75,b.seed,8,'#465256');
+        panel(m,m+.12,H*.48,H*.75,b.seed,8,paint);
+        panel(m+.12,c,H*.48,H*.75,b.seed,8,'#505356');
+        panel(a,c,H*.75,H+.86,b.seed,8,paint);
+        cap(a,a+.48,H*.44,H*.42,.23,paint);
+      }
+      cap(0,L,H+.34,.23,.48,'#bdb4a6');
+      cap(0,L,H*.47,.17,.22,'#d7c6ad');
+      return true;
+    }
+    if(kind==='lintels'||kind==='oriel'||kind==='towers'||kind==='salon'||
+      kind==='florist'||kind==='loges'||kind==='stall'){
+      const salmon=kind==='oriel',pair=kind==='towers',cafe=kind==='salon';
+      const frontPaint=salmon?'#eec39d':pair?'#ebd1ac':kind==='florist'?'#d69883':'#f2e7d5';
+      if(!front){panel(0,L,0,H+.86,b.seed+14,2,frontPaint);return true}
+      const count=Math.max(1,Math.round(L/(kind==='lintels'?10.4:kind==='loges'?11.6:15)));
+      for(let i=0;i<count;i++){
+        const a=i*L/count,c=(i+1)*L/count,w=c-a,t=(b.seed+i*.618)%1;
+        const paint=kind==='lintels'&&i%3===2?'#e6ae98':frontPaint;
+        const accent=cafe?'#473c37':kind==='florist'?'#b84070':kind==='stall'?'#527473':'#9c5948';
+        // Distinguish the brighter shopfronts from the closed workshops.
+        // Leave the shutters legible, with a cloth shade over the open bays.
+        const shops=Math.max(1,Math.round(w/4.5));
+        for(let j=0;j<shops;j++){
+          const u=a+j*w/shops,v=a+(j+1)*w/shops,m=(u+v)*.5;
+          const shut=!cafe&&kind!=='florist'&&(salmon?j%3!==1:(j+i+b.frontage[1])%3===1);
+          bay(u,v,(t+j*.37)%1,paint,accent,shut,cafe);
+        }
+        cap(a,c,3.76,.21,.38,paint);
+        if(cafe){
+          const n=Math.max(1,Math.round(w/3.6));
+          for(let j=0;j<n;j++){
+            const l=a+j*w/n,r=l+w/n;
+            panel(l,l+.25,3.98,7.14,t,8,accent);
+            panel(l+.25,r,3.98,4.52,t,8,accent);
+            panel(l+.25,r,4.52,6.54,t,8,j%2?'#425c5a':'#3e4c57');
+            panel(l+.25,r,6.54,7.14,t,8,accent);
+          }
+          panel(a,c,7.14,H+.86,t+14,2,paint);
+          cap(a,c,6.92,.21,.52,paint);
+        }else if(salmon||pair){
+          const left=a+w*.18,right=a+w*.82,m=(a+c)*.5;
+          const trim=pair?'#be625a':b.frontage[1]%2?'#cd8c77':'#e0ae87';
+          panel(a,left,3.98,H+.86,t+14,2,paint);
+          panel(right,c,3.98,H+.86,t+14,2,paint);
+          panel(m-.18,m+.18,3.98,H+.86,t,8,paint);
+          for(const [u,v]of [[left,m-.18],[m+.18,right]]){
+            panel(u,v,3.98,H+.86,t+16,2,trim);
+            if(salmon)for(const y of [6.9,10.1])cap(u,v,y,.24,.46,trim);
+          }
+          cap(left-.12,right+.12,3.98,.24,.5,trim);
+          cap(left-.12,right+.12,H+.51,.28,.5,trim);
+          for(const u of [left,m-.1,right-.2])cap(u,u+.2,4.22,H-3.71,.32,paint);
+        }else{
+          panel(a,c,3.98,H+.86,t+(kind==='lintels'&&i%3!==2?8:16),2,paint);
+          if(kind==='lintels'&&i%3!==2)for(const y of [6.9,10.1,13.3,16.5])
+            cap(a,c,y,.19,.44,'#a46355');
+          if(kind==='loges'&&i===1){
+            // Short cream archivolts in front of the central loggia stack.
+            for(const y of [3.98,7.18,10.38,13.58]){
+              for(let j=0;j<10;j++){
+                const u=a+w*(.32+j*.036),z=(j+.5)/5-1;
+                const rise=.7*Math.sqrt(1-z*z);
+                cap(u,u+.036*w,y+2.35+rise,.85-rise,.37,'#e1ba91');
+              }
+              cap(a+w*.32,a+w*.68,y,.4,.47,'#eacfa9');
+            }
+          }
+        }
+      }
+      return true;
+    }
     if(kind==='strip'||kind==='rosebay'){
       const paint=kind==='rosebay'?'#d18b7c':plaster[b.frontage[1]%5];
       if(!front){panel(0,L,0,H+.86,b.seed+14,2,paint);return true}
@@ -269,7 +568,10 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour},ledge){
           const a=i*L/n,c=(i+1)*L/n;
           panel(a,c,0,1.02,b.seed,8,face);
           panel(a,a+.35,1.02,H-.66,b.seed,8,face);
-          panel(a+.35,c-.35,1.02,H-.66,b.seed,6,'#645450');
+          panel(a+.35,c-.35,1.02,H-.66,b.seed,8,'#465056');
+          const m=(a+c)*.5;
+          cap(m-.038,m+.038,1.02,H-1.68,.17,'#856950');
+          cap(a+.35,c-.35,H-1.34,.08,.19,'#9b7955');
           panel(c-.35,c,1.02,H-.66,b.seed,8,face);
           panel(a,c,H-.66,H+.48,b.seed,8,face);
           cap(a+.16,c-.16,1.02,.16,.28,'#b08756');

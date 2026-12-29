@@ -46,7 +46,7 @@ function garden(rows){
 const start=garden(raw.garden);
 const survey=([x,z],counts)=>{
   const rows=Array.from({length:7},()=>[]);
-  const site={atlas:{path:[[x,z,300]],styles:[]},walls:[],south:[],ground:{green:[],plaza:[]}};
+  const site={atlas:{path:[[x,z,300]],styles:[]},walls:[],south:[],ground:{green:[],plaza:[],dirt:[]}};
   plantBorders(site,rows);
   assert.deepEqual(rows.map(a=>a.length),counts);
   for(const row of rows)for(const [a,b]of row){
@@ -75,6 +75,13 @@ assert.equal(survey([-5681.8,4561.9],[11,2,0,0,0,0,42]),149);
 assert.equal(survey([-6062.9,5122.8],[4,0,0,0,0,0,13]),0);
 assert.equal(survey([4431.1,1179.4],[0,5,0,0,0,3,0]),0);
 assert.equal(survey([4955.1,3898.7],[0,0,0,0,0,0,0]),110);
+assert.equal(survey([11165.5,-421.1],[4,9,0,0,0,0,0]),177);
+assert.equal(survey([11959.8,-2276.4],[0,0,0,0,0,0,0]),88);
+assert.equal(survey([-6046,5696],[0,10,0,0,0,2,0]),0);
+assert.equal(survey([-5923.6,3110.7],[0,10,0,0,0,5,0]),0);
+assert.equal(survey([3392.5,2862.8],[0,0,11,0,0,0,0]),0);
+assert.equal(survey([12276.4,-2899.4],[0,7,0,0,0,3,0]),0);
+assert.equal(survey([4312.1,4368],[0,0,0,0,0,8,0]),0);
 vergeDetail(raw,all);
 const after=garden(raw.garden);
 for(const [i,p]of start.entries())assert.deepEqual(p,after[i].slice(0,p.length));
