@@ -1157,7 +1157,7 @@ async function boot() {
       probe.rain = set.rain;
     }
   };
-  G.fronts=storefronts(scene,city,sky,marks.glazing[0]);
+  G.fronts=storefronts(scene,city,sky,marks.glazing[0],life.cars);
   G.discovery=new Discovery(city.addresses,store);
   G.probe.use(sky.env.texture, ...G.marks.glazing, ...G.life.shiny, ...props.shiny, ...bike.shiny);
 

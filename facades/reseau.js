@@ -48,12 +48,30 @@ function missingSections(gaps=[]){
 }
 const distanceLabel=m=>m<1000?num(Math.round(m))+' m':
   (m/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
+// Nearest point on each OSM line or footprint. Straight-line distance
+// from the actual route endpoint, rounded to 5 m. No detour to the site.
+const districtMarks={
+  '1we-1wa':[["Route de Zenata",220],["Boulevard Ahmed Mekouar",235]], // OSM 551710913, 245881680
+  '1xo-1xk':[["Rue la Rochelle",230],["Rue Ibn Rachid",185]], // OSM 38555838, 574204405
+  '1yi-1yd':[["Boulevard de Fès",55],["Rue Aéroport",70]], // OSM 662733344, 284293879
+  '1yr-1yp':[["Boulevard Sud",130],["Avenue Mohamed Taib Naciri",80]], // OSM 595195219, 421567001
+  '1zt-1zq':[["Route de l'Unité",15],["Rue 5",40]], // OSM 215459127, 588792128
+  '206-201':[["Route de Nouaceur",90],["Boulevard El Hachmi El Filali",125]], // OSM 486894063, 298811360
+  '21c-20q':[["Lycée Guy de Maupassant",735],["Boulevard Abdellah Baha",20]], // OSM 1349625218, 421377752
+  '223-222':[["Hôpital Mohammed V",30],["Mosquée Al-Mouahidine",70]], // OSM 1365494534, 476407385
+  '22z-22w':[["Boulevard du Golan",35],["Avenue du 10 Mars 1982",245]], // OSM 723183952, 699864739
+  '234-232':[["Boulevard Al Imam Chafii",220],["Boulevard Jinine",30]], // OSM 315894510, 335594123
+  '24e-24d':[["ISTA",50],["Avenue Assalam",65]], // OSM 1428668188, 277421365
+};
+const markLabel=([label,metres])=>label.replace(/^Boulevard /,'Bd ').replace(/^Avenue /,'Av. ')+' · ≈ '+metres+' m';
 function initialise(data){
   const districts=data.districts.map(([name,ring],id)=>({name,id,...trace([ring]),center:centroid(ring)}));
   const city=bounds(),byStart=new Map();
   for(const {box:q} of districts){grow(city,q.l,q.t);grow(city,q.r,q.b)}
   const roads=data.roads.map(r=>{
     const row={...r,sections:missingSections(r.gaps),missing:r.gaps&&trace(r.gaps).path,allStarts:r.starts,photoStarts:r.starts.filter(s=>s[4]),...trace(r.lines),terms:words([r.name,r.ar].join(' '))};
+    if(r.route)row.marks=districtMarks[r.route.slice(0,2).join('-')];
+    if(row.marks)row.terms+=' '+words(row.marks.map(m=>m[0]).join(' '));
     r.starts.forEach(([key],i)=>byStart.set(String(key),[row,i]));
     return row;
   }).sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));
@@ -76,7 +94,7 @@ function initialise(data){
   $('method').textContent='Les '+num(roads.length)+' fiches comprennent '+num(roads.length-unnamed)+
     ' voies nommées et '+num(unnamed)+' groupes de tronçons sans nom, réunis par catégorie et arrondissement. Sur '+
     num(byStart.size)+' départs jouables, '+num(photos)+' proposent une photo de référence. '+
-    num(axisCount)+' voies offrent un parcours guidé sur une portion de la rue. La distance figure dans la liste.';
+    num(axisCount)+' fiches proposent un trajet guidé sur un tronçon continu. La distance figure dans la liste.';
   for(const [count,label] of [[roads.length,'fiches'],[districts.length,'arrondissements'],[byStart.size,'départs']]){
     const span=document.createElement('span'),b=document.createElement('b');
     b.textContent=num(count);span.append(b,' '+label);$('stats').append(span);
@@ -310,10 +328,11 @@ function initialise(data){
     tip.hidden=$('gapNav').hidden=$('manual').hidden=true;
     $('details').hidden=$('play').parentElement.hidden=$('fit').disabled=false;
     $('message').textContent='';
-    $('category').textContent=t.axis?stretch(t.metres)+' · '+distanceLabel(t.metres):(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
+    $('category').textContent=t.axis?(t.marks?'Tronçon du quartier':stretch(t.metres))+' · '+distanceLabel(t.metres):(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
     $('name').textContent=t.fr;
     $('arabic').textContent=t.ar||'';
     $('tripFrom').textContent=t.from;
+    $('markNote').hidden=!t.marks;
     $('tripVia').textContent=t.via.length?'Via '+t.via.join(' · '):'';
     $('tripVia').hidden=!t.via.length;
     $('tripTo').textContent=t.to;
@@ -588,6 +607,10 @@ function initialise(data){
         t.from=nearStreet(r,t.ends[0],start);
         t.to=nearStreet(r,t.ends[1],finish);
         if(t.from===t.to){t.from=start;t.to=finish}
+        if(r.marks){
+          t.marks=r.marks;
+          [t.from,t.to]=r.marks.map(markLabel);
+        }
         $('rideFrom').textContent=start;
         $('rideTo').textContent=finish;
       }
@@ -656,8 +679,14 @@ function initialise(data){
     $('markA').hidden=!start;
     axis.hidden=!r.route||!start||!!ride;
     if(!axis.hidden){
-      axis.firstElementChild.textContent=r.route[2]<500?'Aperçu de la voie':'Parcours sur cet axe';
-      axis.lastElementChild.textContent=distanceLabel(r.route[2])+' →';
+      axis.classList.toggle('marked',!!r.marks);
+      if(r.marks){
+        $('markFrom').textContent=markLabel(r.marks[0]);
+        $('markTo').textContent=markLabel(r.marks[1]);
+      }
+      axis.firstElementChild.textContent=r.marks?'Tronçon du quartier':
+        r.route[2]<500?'Aperçu de la voie':'Parcours sur cet axe';
+      $('markLength').textContent=distanceLabel(r.route[2])+' →';
     }
     pick.value=r.id;
     $('category').textContent=['Axe principal','Voie secondaire','Voie tertiaire','Autre avenue'][r.kind];

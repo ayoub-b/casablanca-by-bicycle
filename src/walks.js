@@ -3,9 +3,23 @@ const undo = l => { const o = new Float32Array(l.length); let x = 0, z = 0; for 
 // The pavement generator traces both sides of each FAR carriageway. The
 // two inward pavements coincide with the narrow planted reservations.
 // Retain crossings and their end nodes, but don't route along the planters.
+// Two generated pavements also run down the middle of the planted
+// strips on Panoramique and Taib Naciri. These pairs of node ranges
+// belong to the immutable central prefix of walks.json. Leave every
+// crossing, kerb return and outside pavement in the graph.
+function medianWalk(P,a,b){
+  if(b!==a+1)return false;
+  if((a>=77271&&a<77276)||(a>=77367&&a<77372)){
+    return P[2*a]<-4558&&P[2*a]>-4578&&P[2*a+1]>3798&&P[2*a+1]<3921;
+  }
+  if((a>=201195&&a<201198)||(a>=202301&&a<202305)){
+    return P[2*a]>1229&&P[2*a]<1430&&P[2*a+1]>4615&&P[2*a+1]<4681;
+  }
+  return false;
+}
 function planted(P,a,b){
   const x=P[2*a],X=P[2*b];
-  if(x<350||x>700||X<350||X>700)return false;
+  if(x<350||x>700||X<350||X>700)return medianWalk(P,a,b);
   const centre=u=>u<485?-187.1-.021*(u-385):-189.89-.034*(u-518);
   if(Math.abs(P[2*a+1]-centre(x))>1.6||Math.abs(P[2*b+1]-centre(X))>1.6)return false;
   const lo=Math.min(x,X),hi=Math.max(x,X);

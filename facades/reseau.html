@@ -131,6 +131,13 @@ footer{border:none}
 #tripNote strong{color:var(--ink);font-weight:650}
 #axisRide,#markA{width:100%;font-size:15px;font-weight:650;color:var(--sea);background:#e2eeea;border-color:#a1c4bd}
 #axisRide{justify-content:space-between;background:#fffefa}
+#axisRide.marked{display:grid;grid-template-columns:1fr auto;gap:7px 8px;height:auto;padding:12px;text-align:left}
+#axisRide:not(.marked) .pins{display:none}
+.pins{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;display:grid;grid-template-columns:20px 1fr;gap:6px 7px;font-size:14px;font-weight:520;line-height:1.35;color:var(--ink)}
+.pins i{font:650 12px/20px system-ui;text-align:center;border-radius:50%;height:20px;color:white;background:var(--sea)}
+.pins i:first-child{background:var(--orange)}
+.pins small{grid-column:2;color:var(--muted);font-size:12px}
+#axisRide.marked b{font-weight:550;overflow-wrap:anywhere}
 #axisRide:hover,#markA:hover{border-color:var(--sea);background:#d7eae4}
 #axisRide small{font-weight:500;white-space:nowrap}
 #builder{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:center;margin-bottom:14px;padding:12px;border:1px solid #b2cdc6;border-radius:9px;background:#e4efea;font-size:14px}
@@ -239,6 +246,7 @@ body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),bo
       <i aria-hidden="true">A</i><b id="tripFrom"></b>
       <span id="tripVia"></span>
       <i aria-hidden="true">B</i><b id="tripTo"></b>
+      <span id="markNote" hidden>Distances aux repères à vol d’oiseau</span>
       <span id="offsets" hidden></span>
     </div>
     <div id="stops">
@@ -251,7 +259,10 @@ body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),bo
       <a class="ride" id="play">Rouler ici <span aria-hidden="true">→</span></a>
       <button id="copy" title="Copier le lien du jeu" aria-label="Copier le lien du jeu"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15 15 9M9 6l2-2a6 6 0 0 1 9 9l-2 2M15 18l-2 2a6 6 0 0 1-9-9l2-2"/></svg></button>
     </div>
-    <button id="axisRide" hidden><span></span><small></small></button>
+    <button id="axisRide" hidden>
+      <span></span><small id="markLength"></small>
+      <span class="pins"><i>A</i><b id="markFrom"></b><i>B</i><b id="markTo"></b><small>Repères à vol d’oiseau</small></span>
+    </button>
     <p id="message" role="status"></p>
     <input id="manual" dir="ltr" aria-label="Lien direct vers ce départ" hidden readonly>
     <p id="tripNote" hidden><strong>Le jeu précharge le parcours avant le départ.</strong> Choisis la balade libre et suis le tracé. Pour regarder autour de toi en roulant, appuie sur G ou choisis « Suivre automatiquement » dans le menu. Les détours restent limités.</p>
