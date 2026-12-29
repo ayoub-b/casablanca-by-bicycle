@@ -1,6 +1,7 @@
 import {strict as assert} from 'node:assert';
 import {readFileSync as file} from 'node:fs';
 import {selectVerges,vergeDetail} from '../src/verges.js';
+import {plantBorders} from '../src/planted-borders.js';
 import {City} from '../src/city.js';
 import {linkDistrict} from '../src/atlas.js';
 import {corridor} from '../src/network.js';
@@ -43,10 +44,38 @@ function garden(rows){
   });
 }
 const start=garden(raw.garden);
+const survey=([x,z],counts)=>{
+  const rows=Array.from({length:7},()=>[]);
+  const site={atlas:{path:[[x,z,300]],styles:[]},walls:[],ground:{green:[]}};
+  plantBorders(site,rows);
+  assert.deepEqual(rows.map(a=>a.length),counts);
+  for(const row of rows)for(const [a,b]of row){
+    const u=a/2,v=b/2;
+    assert.ok(original.open(u,v,u,v,.32)&&!original.roof(u,v)&&!original.inSea(u,v));
+  }
+  let span=0;
+  for(const [,line]of site.walls){
+    let a=line[0]/10,b=line[1]/10;
+    for(let i=2;i<line.length;i+=2){
+      const u=a+line[i]/10,v=b+line[i+1]/10;
+      assert.ok(original.open(a,b,u,v,1.5));
+      const n=Math.ceil(Math.hypot(u-a,v-b)*2);
+      for(let j=0;j<=n;j++){
+        const X=a+(u-a)*j/n,Z=b+(v-b)*j/n;
+        assert.ok(original.clearance(X,Z,1)>=.95&&!original.roof(X,Z)&&!original.inSea(X,Z));
+      }
+      span+=Math.hypot(u-a,v-b);
+      a=u;b=v;
+    }
+  }
+  return Math.round(span);
+};
+assert.equal(survey([-4614.9,-149.7],[0,12,45,0,0,0,0]),183);
+assert.equal(survey([-5681.8,4561.9],[11,2,0,0,0,0,42]),149);
 vergeDetail(raw,all);
 const after=garden(raw.garden);
 for(const [i,p]of start.entries())assert.deepEqual(p,after[i].slice(0,p.length));
-assert.equal(after[6].length-start[6].length,2*counts.S);
+assert.equal(after[6].length-start[6].length,2*(counts.S+42));
 const roads=new Set(),stops=db.starts.filter(([key],i)=>{
   const area=corridor(db,'route-'+i.toString(36));
   if(!selectVerges(all,area.path).length)return false;

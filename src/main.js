@@ -150,7 +150,27 @@ const act = {
   start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(target?.path&&!run)guideOptions(set);
-    if(!run)prepareRides(G.bike,document.querySelector('.menu'));
+    const menu=document.querySelector('.menu');
+    if(!run)prepareRides(G.bike,menu);
+    if(!run&&mode==='ride')import('./ride-book.js').then(({mountBook})=>{
+      if(!open||run||mode!=='ride'||!menu?.isConnected)return;
+      mountBook(menu,set.lang,()=>{
+        const {bike:b,city}=G,{x,z,v}=b;
+        const street=city.nearestStreet(x,z,e=>e.kind<=5&&city.names[e.name]?.[0],26);
+        const name=street&&city.names[street.edge.name];
+        // Only offer links which can be restored by the shared-view reader.
+        const valid=(G.find||=new Finder(city)).inside(x,z)&&!city.roof(x,z)&&
+          !city.inSea(x,z)&&city.clearance(x,z,2)>=.55;
+        return {x,z,v,valid,yaw:gazeAt(),up:gaze.up,url:act.viewLink(),
+          street:(set.lang==='ar'&&name?.[1])||name?.[0],
+          path:target?.crossing?target.path:null};
+      },()=>{
+        const vis=guide.visible,light=beacon.visible;
+        guide.visible=beacon.visible=false;
+        try{paintAll();return canvas}
+        finally{guide.visible=vis;beacon.visible=light}
+      });
+    }).catch(error=>console.warn('Ride journal unavailable',error));
   }, map() { act.find(false); },
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, discovery:G.discovery, preview:mode==='title'?null:(spot,from=G.bike)=>tripTo(from,spot,null)?.length, recent: save.recent ||= [] }, type); },
   /** To a place found on the map: at once, or by the streets. */

@@ -29,7 +29,8 @@ export function axisHeight(b,index){
     b.originalEave=b.h;
     return (b.style===1?4.4:3.9) + 3.2*front[9];
   }
-  if(b.rings[0][0]>6700)return observedHeight(b)??b.h;
+  const observed=observedHeight(b);
+  if(observed!==undefined)return observed;
   const run=rises.get(index);
   if(!run||b.style!==1||b.color||b.bare||b.skip||b.h<=13||b.h>=run.h)return b.h;
   const r=b.rings[0];

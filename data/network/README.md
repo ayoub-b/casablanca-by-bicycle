@@ -14,11 +14,11 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 ## Choisir ses deux extrémités
 
-[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (913 197 octets) ne se charge que pour les itinéraires personnalisés.
+[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 070 octets) ne se charge que pour les itinéraires personnalisés.
 
-Sur 2 772 points, 2 670 rejoignent la même composante dans les deux sens. Les 102 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
+Sur 2 772 points, 2 673 rejoignent la même composante dans les deux sens. Les 99 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
-Le fichier `routing.bin` encode 56 504 nœuds et 76 959 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 12 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+Le fichier `routing.bin` encode 56 606 nœuds et 77 106 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 12 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
 ## Ce que couvre le plan
 
@@ -39,16 +39,22 @@ Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orie
 | Indicateur | Longueur | Mesure |
 |---|---:|---|
 | Réseau de référence | 1 164,0 km | Ensemble des tronçons retenus |
-| Voie proche dans le jeu | 1 147,4 km | 98,6 % des tracés, tous secteurs assemblés |
+| Voie proche dans le jeu | 1 151,7 km | 98,9 % des tracés, tous secteurs assemblés |
 | Position photo compatible | 430,9 km | 37,0 % des tracés, dans les deux sens |
 
-Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 63 fiches comprennent environ 8,2 km de tunnels écartés et 8,5 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
+Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 42 fiches comprennent environ 8,2 km de tunnels écartés et 4,2 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
 
 Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 989 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même départ à 14 h. Les versions récentes placent le vélo plus à droite si la voie est libre.
 
+## Raccords de voirie
+
+Le jeu ajoute 40 raccords sur 26 axes, notamment les avenues Pasteur et Mehdi Ben Barka et les boulevards Émile Zola et Abdellatif Ben Kaddour. Les lignes reprennent les sommets de 38 voies OSM. Leur identifiant est le septième champ de chaque segment rétabli. Les largeurs sont estimées ou resserrées pour garder une marge au pied des façades.
+
+Les raccords mesurent 5 203 m, dont environ 4 335 m auparavant sans correspondance. Ils sont chargés à proximité de 1 042 départs. Le test `node scripts/check-street-links.mjs` vérifie les jonctions aux deux bouts, la place disponible tous les 50 cm, le chargement effectif et trois nouvelles paires aller-retour vers Zerktouni. La carte ne compte toujours pas le tronçon piéton de Mohammed V comme une route carrossable.
+
 ## Données et limites du rendu
 
-Les 57 mailles de 2 400 m contiennent 55 331 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
+Les 57 mailles de 2 400 m contiennent 55 371 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
 
 Au-delà de la carte de base, les rues sont retenues à proximité des axes, généralement dans les 300 m. Les bâtiments OSM sont sélectionnés jusqu’à 205 m et les emprises Microsoft jusqu’à 158 m après exclusion des conflits avec les rues, les parcs et les constructions existantes. La géométrie, les hauteurs absentes, les matériaux et les commerces restent des approximations. Le relief des échangeurs n’est pas reproduit.
 
@@ -74,11 +80,17 @@ Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), l
 
 ## Le long des axes
 
-[Comparer douze rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
+[Comparer quatorze rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
 
 Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets retenus. Les 1 033 tronçons de mur et de clôture totalisent 47,06 km, après interruption aux accès, chaussées et constructions. Les 206 positions d’arbres sont déduites d’alignements cartographiés. Les 131 zones de végétation, 125 terrains de sport, 76 parkings et 142 surfaces de terre incluent des secteurs déjà représentés en vert dans les données de base. Les objets portant un identifiant négatif sont des détails interprétés d’après une prise Carte.ma. Le terrain sec et les 112 arbustes de Zefzaf se réfèrent à la vue 3002968. Sur 2 772 départs, 2 351 chargent au moins un de ces éléments dans le secteur, qui peut dépasser le champ de vision du joueur.
 
 À Chouhada, la géométrie des deux files reprend les voies OSM 423507446 et 518363547. Les emprises Microsoft sont ajustées en retrait des chaussées, au lieu de supprimer un bâtiment entier pour un coin en conflit avec le trottoir. Les 18 volumes, les teintes et le découpage des façades viennent d’une interprétation des vues 3002335 à 3002341. Aux Facultés, la clôture du campus et la terre sèche sont estimées d’après les vues 2000314 à 2000317.
+
+## Carnet de vues
+
+En balade libre, le menu de pause propose un carnet. Il charge les repères à la première ouverture. Vise une rue à faible vitesse pour retrouver un des 989 cadrages du plan, ou enregistre un point de vue libre. La miniature est conservée localement. Un lien partagé ouvre le jeu au même endroit et sous le même angle. L’heure de la journée, la circulation et les passants peuvent différer.
+
+Le test `node scripts/check-ride-book.mjs` vérifie les cadrages, les vitesses, la lecture et l’écriture locales et le décodage des liens. Les liens Carte.ma du plan renvoient à des archives extérieures au carnet.
 
 ## Pendant la balade
 
@@ -97,6 +109,14 @@ Les départs du réseau ajoutent au total 848 passages piétons issus de nœuds 
 La sélection écarte les nœuds éloignés de plus de 90 cm de l’axe, les changements de direction ambigus aux carrefours et les conflits avec le bâti, les clôtures ou le tram. Le jeu oriente les bandes selon la chaussée locale et ménage les bordures, sans ajouter de lien de circulation piétonne. Sur la carte assemblée, 2 091 départs ont au moins un passage dans leur secteur de chargement, parfois hors du champ de vision. Le contrôle `node scripts/check-road-crossings.mjs` teste neuf points par traversée et vérifie aussi les six volumes suivants.
 
 Sur le [boulevard Mohamed Bouziane](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-va), les archives 3003704 à 3003706 montrent une longue rangée de commerces sous les appartements et trois pignons rouges en face. Sur le [boulevard Ali Yata](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-k4), les vues 3002579 à 3002583 ont guidé le traitement de deux bâtiments industriels. Les emprises sont conservées. Les hauteurs, le découpage des devantures et les teintes restent estimés. Le talus à droite d’Ali Yata demeure plat dans le jeu.
+
+## Corniche, Oulfa et grandes emprises
+
+Sur la [Corniche](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-1c5), les archives Carte.ma 1003339 à 1003347 montrent deux rangées de grands palmiers et des sujets plus bas côté promenade dans le virage. La reconstitution répartit 45 grands et 12 petits palmiers sur environ 340 m. Le jeu conserve le trait de côte, les passages et les emprises des bâtiments de plage. Les hauteurs de huit pavillons sont estimées, notamment à partir de la silhouette basse des clubs sur les vues latérales.
+
+Au [croisement Oued Tensift et Moulouya](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-11q), la voiture qui a pris les images 2001702 à 2001706 tourne à droite. Les immeubles ocre et rose visibles après le virage appartiennent à deux îlots distincts. L’enceinte, les terre-pleins plantés et la halle du marché Al Oulfa sont interprétés d’après ces vues. Les ouvertures de la halle sont décoratives.
+
+Les grandes emprises ont été présélectionnées en fonction de leur largeur, des bâtiments voisins, de l’usage du sol et des angles dégagés. La vérification visuelle de chaque cas retenu a permis de différencier des barres de logements, des marchés couverts et des hangars. Les repères des clichés et les directions des façades traitées figurent dans `src/observed-blocks.js`. Les couleurs, les divisions entre commerces et les plantations sont des estimations. Les images d’archives ne sont pas redistribuées.
 
 ## Crédits
 
