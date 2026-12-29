@@ -69,10 +69,14 @@ function initialise(data){
   const maximum=1.6;
   const hint=$('hint'),standardHint=hint.innerHTML;
   const unnamed=roads.filter(r=>r.name.includes(' · ')).length;
+  const axisCount=roads.filter(r=>r.route).length;
+  const axis=$('axisRide');
+  const stretch=m=>m<500?'Aperçu':'Parcours';
   const photos=[...byStart.values()].filter(([r,i])=>r.starts[i][4]).length;
   $('method').textContent='Les '+num(roads.length)+' fiches comprennent '+num(roads.length-unnamed)+
     ' voies nommées et '+num(unnamed)+' groupes de tronçons sans nom, réunis par catégorie et arrondissement. Sur '+
-    num(byStart.size)+' départs jouables, '+num(photos)+' proposent une photo de référence.';
+    num(byStart.size)+' départs jouables, '+num(photos)+' proposent une photo de référence. '+
+    num(axisCount)+' voies offrent un parcours guidé sur une portion de la rue. La distance figure dans la liste.';
   for(const [count,label] of [[roads.length,'fiches'],[districts.length,'arrondissements'],[byStart.size,'départs']]){
     const span=document.createElement('span'),b=document.createElement('b');
     b.textContent=num(count);span.append(b,' '+label);$('stats').append(span);
@@ -92,9 +96,10 @@ function initialise(data){
     if(!frame)frame=requestAnimationFrame(draw);
   }
   function fit(box){
-    const s=(width<500?48:62)+(trip?14:0);
-    zoom=Math.min(.92,(width-s-26)/Math.max(1,box.r-box.l),(height-54)/Math.max(1,box.b-box.t));
-    cx=(box.l+box.r)/2-(s-26)*.5/zoom;cz=(box.t+box.b)/2;
+    // Leave room for both pins beside the compass, map controls and scale.
+    const s=(width<500?48:62)+(trip?18:0),right=trip?49:26,bottom=trip?61:27;
+    zoom=Math.min(.92,(width-s-right)/Math.max(1,box.r-box.l),(height-27-bottom)/Math.max(1,box.b-box.t));
+    cx=(box.l+box.r)/2-(s-right)*.5/zoom;cz=(box.t+box.b)/2+(bottom-27)*.5/zoom;
     repaint();
   }
   function resize(){
@@ -294,7 +299,7 @@ function initialise(data){
     tip.hidden=$('gapNav').hidden=$('manual').hidden=true;
     $('details').hidden=$('play').parentElement.hidden=$('fit').disabled=false;
     $('message').textContent='';
-    $('category').textContent=(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
+    $('category').textContent=t.axis?stretch(t.metres)+' · '+distanceLabel(t.metres):(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
     $('name').textContent=t.fr;
     $('arabic').textContent=t.ar||'';
     $('tripFrom').textContent=t.from;
@@ -374,6 +379,7 @@ function initialise(data){
     ++request;
     $('alternatives').replaceChildren();
     const b=chosen?.starts[at],valid=b&&b!==ride.a;
+    $('rideFrom').textContent=ride.r.name;
     $('rideTo').textContent=valid?chosen.name:'Choisis une arrivée';
     $('confirmB').textContent='Tracer l’itinéraire';
     $('confirmB').disabled=!valid;
@@ -405,6 +411,22 @@ function initialise(data){
     };
     $('alternatives').append(button);
   }
+  // Name the nearest mapped side street rather than repeating the same
+  // boulevard at both ends. This is proximity, not a turn instruction.
+  function nearStreet(r,[x,z],fallback){
+    let best=55**2,street=null;
+    for(const q of roads){
+      if(q===r||q.name.includes(' · ')||q.name===r.name||
+        x<q.box.l-55||x>q.box.r+55||z<q.box.t-55||z>q.box.b+55)continue;
+      for(const path of q.lines)for(let i=2;i<path.length;i+=2){
+        const a=path[i-2],b=path[i-1],dx=path[i]-a,dz=path[i+1]-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        const d=(x-a-t*dx)**2+(z-b-t*dz)**2;
+        if(d<best){best=d;street=q.name}
+      }
+    }
+    return street?'À proximité · '+street.replace(/^Boulevard /,'Bd ').replace(/^Avenue /,'Av. '):fallback;
+  }
   async function calculateRide(){
     const from=ride.a[0],to=chosen?.starts[at]?.[0];
     if(!to||from===to)return;
@@ -431,6 +453,24 @@ function initialise(data){
         }
         return;
       }
+      // Reconstruct the same labels on a shared link. An ordinary A/B
+      // journey along a different portion keeps its own name.
+      const r=ride.r;
+      if(r===chosen&&r.route?.[0]===from&&r.route[1]===to&&r.route[2]===t.metres){
+        const [a,b]=[byStart.get(from)[1],byStart.get(to)[1]];
+        const origin=r.allStarts[a],end=r.allStarts[b];
+        const heading=Math.atan2(end[1]-origin[1],origin[2]-end[2])*180/Math.PI;
+        t.axis=true;
+        t.fr=r.name;
+        t.ar=r.ar===r.name?'':r.ar;
+        const start='Point '+(a+1)+' · côté '+cap(heading+180);
+        const finish='Point '+(b+1)+' · côté '+cap(heading);
+        t.from=nearStreet(r,t.ends[0],start);
+        t.to=nearStreet(r,t.ends[1],finish);
+        if(t.from===t.to){t.from=start;t.to=finish}
+        $('rideFrom').textContent=start;
+        $('rideTo').textContent=finish;
+      }
       showTrip(t);
       if(matchMedia('(max-width:820px)').matches)$('builder').scrollIntoView({block:'start'});
     }catch{
@@ -439,6 +479,17 @@ function initialise(data){
       if(request===id)$('confirmB').disabled=false;
     }
   }
+  axis.onclick=()=>{
+    if(ride||trip||gap>=0||!chosen?.route)return;
+    const [a,b]=chosen.route,original=chosen.starts[at];
+    // The suggestion may span several districts and start outside the
+    // current photo filter. Restore the exact pin when leaving the preview.
+    beginRide(chosen,chosen.allStarts[byStart.get(a)[1]],b);
+    ride.original=original;
+    ride.shortcut=true;
+    $('cancelRide').focus({preventScroll:true});
+    calculateRide();
+  };
   $('markA').onclick=()=>{
     beginRide(chosen,chosen.starts[at]);
     document.querySelector('nav').scrollIntoView({block:'start'});
@@ -463,7 +514,7 @@ function initialise(data){
     options();
     selectRoad(old.r,old.r.starts.indexOf(old.original));
     ({cx,cz,zoom}=old);repaint();
-    $('markA').focus({preventScroll:true});
+    (old.shortcut?axis:$('markA')).focus({preventScroll:true});
   };
   function selectRoad(r,i,view){
     tip.hidden=true;
@@ -483,6 +534,11 @@ function initialise(data){
     if(!r){history.replaceState(null,'',location.pathname+location.search);return}
     const start=r.starts[i];
     $('markA').hidden=!start;
+    axis.hidden=!r.route||!start||!!ride;
+    if(!axis.hidden){
+      axis.firstElementChild.textContent=r.route[2]<500?'Aperçu de la voie':'Parcours sur cet axe';
+      axis.lastElementChild.textContent=distanceLabel(r.route[2])+' →';
+    }
     pick.value=r.id;
     $('category').textContent=['Axe principal','Voie secondaire','Voie tertiaire','Autre avenue'][r.kind];
     $('name').textContent=r.name;
@@ -538,7 +594,8 @@ function initialise(data){
     for(const r of roads)r.starts=photosOnly.checked?r.photoStarts:r.allStarts;
     const list=roads.filter(r=>(!photosOnly.checked||r.starts.length)&&(!scope||r.districts.includes(scope.id))&&terms.every(w=>r.terms.includes(w)));
     filtered=new Set(list);
-    pick.replaceChildren(...list.map(r=>new Option(r.name,r.id)));
+    pick.replaceChildren(...list.map(r=>new Option(
+      !ride&&r.route?r.name+' · '+distanceLabel(r.route[2]):r.name,r.id)));
     pick.disabled=!list.length;
     if(!list.length)pick.add(new Option('Aucune voie trouvée',''));
     $('matches').hidden=!filtering;
@@ -578,6 +635,7 @@ function initialise(data){
   $('gapNext').onclick=()=>{
     const sections=chosen.sections;
     gap=(gap+1)%sections.length;
+    axis.hidden=true;
     const box=sections[gap].box;
     fit(box);
     const [,x,z]=chosen.starts[at];

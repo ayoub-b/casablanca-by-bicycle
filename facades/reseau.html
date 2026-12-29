@@ -129,8 +129,10 @@ footer{border:none}
 #tripInfo b{font-weight:620}
 #tripNote{font-size:15px;color:var(--muted);line-height:1.56}
 #tripNote strong{color:var(--ink);font-weight:650}
-#markA{width:100%;font-size:15px;font-weight:650;color:var(--sea);background:#e2eeea;border-color:#a1c4bd}
-#markA:hover{border-color:var(--sea)}
+#axisRide,#markA{width:100%;font-size:15px;font-weight:650;color:var(--sea);background:#e2eeea;border-color:#a1c4bd}
+#axisRide{justify-content:space-between;background:#fffefa}
+#axisRide:hover,#markA:hover{border-color:var(--sea);background:#d7eae4}
+#axisRide small{font-weight:500;white-space:nowrap}
 #builder{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:center;margin-bottom:14px;padding:12px;border:1px solid #b2cdc6;border-radius:9px;background:#e4efea;font-size:14px}
 #waypoints{display:grid;grid-template-columns:auto 1fr auto 1fr;align-items:center;gap:5px 8px;line-height:1.3}
 #waypoints b{font-weight:640;overflow-wrap:anywhere}
@@ -142,7 +144,7 @@ footer{border:none}
 #confirmB{color:white;background:var(--sea);font-weight:650}
 #confirmB:hover{background:#104548}
 #cancelRide{background:none;border:none;text-decoration:underline;text-underline-offset:3px}
-body.planning :is(#journeys,#markA),main.trip #markA,body.planning main:not(.trip) .launch{display:none}
+body.planning :is(#journeys,#markA,#axisRide),main.trip :is(#markA,#axisRide),body.planning main:not(.trip) .launch{display:none}
 @media(max-width:820px){
   #builder{grid-template-columns:1fr auto;gap:8px;padding:10px;margin-bottom:10px}
   #waypoints{grid-column:1/-1;grid-template-columns:auto 1fr}
@@ -231,6 +233,7 @@ body.planning :is(#journeys,#markA),main.trip #markA,body.planning main:not(.tri
       <a class="ride" id="play">Rouler ici <span aria-hidden="true">→</span></a>
       <button id="copy" title="Copier le lien du jeu" aria-label="Copier le lien du jeu"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15 15 9M9 6l2-2a6 6 0 0 1 9 9l-2 2M15 18l-2 2a6 6 0 0 1-9-9l2-2"/></svg></button>
     </div>
+    <button id="axisRide" hidden><span></span><small></small></button>
     <p id="message" role="status"></p>
     <input id="manual" dir="ltr" aria-label="Lien direct vers ce départ" hidden readonly>
     <p id="tripNote" hidden><strong>Le jeu précharge le parcours avant le départ.</strong> Choisis la balade libre et suis le tracé. Pour regarder autour de toi en roulant, appuie sur G ou choisis « Suivre automatiquement » dans le menu. Les détours restent limités.</p>
