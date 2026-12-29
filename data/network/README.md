@@ -320,3 +320,50 @@ Pour reproduire les contrôles ciblés depuis la racine, lancer
 dossier avec Node. Les contrôles `check-motion` et `check-ahead` vérifient les
 calculs de déplacement et les prévisions. `check-axis-pilot` et
 `check-parked-rides` isolent le guidage sans acteurs mobiles.
+
+### Boucles par arrondissement et vues latérales
+
+Le plan propose seize boucles qui reviennent à leur point de départ.
+On peut les rouvrir par leur lien, par exemple
+`facades/reseau.html#traversee-e3-1mc-e3` pour le Maârif.
+Leur longueur cumulée de 133,761 km inclut les tronçons partagés.
+Les seize sélections sont arrivées sans choc dans le même essai de
+circulation à 20 Hz. Les autres paires de points du réseau restent accessibles.
+
+Aux treize façades déjà relevées s’ajoutent dix-neuf bâtiments à dix-sept
+points de vue. Les trente cadrages couvrent 1 481 m de façades. La largeur
+suit les murs du jeu. La correspondance est le rapport entre intersection et
+union des emprises en plan. Elle ne mesure pas la ressemblance photographique.
+Les étages partiellement masqués, les intérieurs et le mobilier restent
+interprétés. Les lettres arabes à Aïn Sebaâ Centre utilisent les contours de
+la police Alexandria du jeu. Les deux restaurants ont une entrée en retrait,
+des cadres en relief et une enseigne construite en géométrie.
+
+|Voie|Cadre latéral|Emprise|Correspondance|Interprétation|
+|---|---|---|---|---|
+|Boulevard du Lieutenant Médecin Mohamed Bouafi|3003900r|OSM 483252347|98.1 %|Deux niveaux visibles seulement, haut conservé.|
+|Route de Zenata|3000660l|OSM 419812580|99.7 %|Salle vitrée et rive de toit saillante.|
+|Avenue de l'Ambassadeur Ben Aicha|3000755r|MS3 163818|99.3 %|Atelier, grilles et parapet.|
+|Boulevard Moulay Ismail|3000886l|OSM 483807695|100.0 %|Bandeau ocre devant les ateliers.|
+|Boulevard Chefchaouni|3001230r|OSM 420428279|100.0 %|Mur clôturé et bardage rayé.|
+|Boulevard Moulay Ismail|3000886l|OSM 483807559|99.9 %|Retour des ateliers.|
+|Boulevard Mokhtar Ben Ahmed Al Geurraoui|3000364l|OSM 1571218305|99.9 %|École saumon, trame de baies jumelées.|
+|Voies principales · Aïn Sebaâ|3000728l|OSM 458156288|100.0 %|Mur haut à double rang de fenêtres.|
+|Avenue Mekdad Lahrizi|3003320r|MS3 1535|99.6 %|Trois plans de logement et de commerce.|
+|Boulevard Moulay Slimane|3000736l|OSM 419544922|100.0 %|Façade à compartiments clairs.|
+|Avenue Abdelkader Sahraoui|3003120l|OSM 1377439504|100.0 %|Bloc d’habitation crème.|
+|Avenue de l'Ambassadeur Ben Aicha|3000747l|MS3 50868|99.0 %|Maison ancienne à acrotère denticulé, usage actuel incertain.|
+|Avenue Abdelkader Sahraoui|3003120l|OSM 1377438826|100.0 %|Mur bas percé d’une bande lumineuse.|
+|Boulevard Yacoub El Mansour|2001051l|OSM 1395193755|100.0 %|Six niveaux conservés, travées brunes et balcons latéraux.|
+|Boulevard Modibo Keita|000872r|OSM 1106183045|100.0 %|Claustra, portail et auvent.|
+|Boulevard Abdellah Baha|2002036r|OSM 625865989|100.0 %|Deux faces et fenêtres cintrées.|
+|Boulevard de la Grande Ceinture|3001555l|OSM 1111140451|100.0 %|Panneau central saumon, portes bleues.|
+|Boulevard Mohamed Zefzaf|3003044r|OSM 547959450|100.0 %|Quatre niveaux conservés, ateliers automobiles.|
+|Boulevard Al Bina|3000458r|OSM 1117923200|100.0 %|Rythme de piliers et enduit ocre.|
+
+Une passe distincte ajoute 93 teintes d’enduit d’après 80 cadres de Carte.ma
+répartis sur 56 noms de voie. Parmi ces emprises, 76 proviennent d’OpenStreetMap
+et 17 des données de Microsoft. Les ambiguïtés de projection et les bâtiments
+déjà traités à la main ont été écartés à la revue. Les 329 lignes de
+`plaster.csv` ne changent ni la hauteur, ni la géométrie et se contrôlent par
+`node scripts/check-plaster.mjs`.

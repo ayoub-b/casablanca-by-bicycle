@@ -180,6 +180,77 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       youngFans.add(t);
     }
   }
+  // Positions estimated from the lateral views and the existing street
+  // edges. Keep the two industrial rows on the outer pavement, out of the
+  // showroom entrance and off the pedestrian links. No mapped tree moves.
+  const pavementFans=[],pavementDates=[];
+  const roomForPalm=(x,z)=>city.open(x,z,x,z,.59,2)&&!reserved(x,z)&&
+    !city.roof(x,z)&&!city.railed(x,z,3.7)&&city.clearance(x,z,2)>=1.95&&
+    !lamps.some(p=>(p.x-x)**2+(p.z-z)**2<2.56);
+  if(city.atlas?.network){
+    const row=(to,sites)=>{
+      for(const [x,z,sy,s]of sites){
+        if(!roomForPalm(x,z)||[trees,palms,talls,flat].some(r=>
+          r.some(t=>(t.x-x)**2+(t.z-z)**2<7.84)))continue;
+        to.push({x,z,sy,s,sz:s,yaw:Math.sin(x)*4,color:GREENS[to.length]});
+        city.addSolid(x,z,x+.01,z,.28);
+      }
+    };
+    // Zenata, 3000659l–661l. Fan-shaped crowns on slender stems.
+    if(city.roof(6223,-2230.7))row(pavementFans,[
+      [6225.25,-2243.43,.682,.84],[6216.42,-2239.41,.739,.94],
+      [6206.01,-2234.66,.748,.88]]);
+    // Moulay Ismaïl, 3000885l–887l. Prioritise the three evenly
+    // spaced date palms flanking the workshop frontage.
+    if(city.roof(4765.8,-516.1))row(pavementDates,[
+      [4752.15,-507.09,.714,.82],[4759.45,-507.91,.88,.90],
+      [4766.79,-508.75,.744,.84]]);
+    // 3000886r, opposite side: pruned broadleaf trees inside the fence,
+    // a date palm on the kerb. Reuse the procedural garden palm, not a
+    // surveyed stem, in the row above. Keep the existing ficus in place.
+    if(pavementDates.length===3){
+      const garden=inferred(palms,mapped[1],4748.397,-462.608);
+      if(garden){
+        pavementDates[0].color=garden.color;
+        pavementDates[0].yaw=garden.yaw;
+        omit.add(garden);
+      }
+    }
+  }
+  // 2001050l–52l. The low palm on Yacoub El Mansour is on the median.
+  // Replant the two trees on the opposite side as narrow street trees.
+  // Preserve the procedural index order of the pre-existing ficus.
+  for(const [u,v,x,z,s,sy]of [
+    [-3154.85,2902.902,-3151.34,2897.13,.53,.98],
+    [-3133.745,2886.683,-3139.58,2888.10,.48,.85],
+    [-3144.294,2894.79,-3139.16,2906.87,.298,.435]]){
+    const t=inferred(palms,mapped[1],u,v);
+    if(!t||omit.has(t)||!roomForPalm(x,z))continue;
+    if(s<.3){
+      // 2001051l. A young date palm grows from a square pit, with
+      // lower fronds close to the earth and a narrower upright crown.
+      // One root only. The skirt uses the existing middle foliage band.
+      pavementDates.push({...t,x,z,y:.98-8*.246,sy:.246,s:.318,sz:.318,
+        yaw:t.yaw+1.22,color:GREENS[3]});
+      Object.assign(t,{x,z,s:.226,sz:.226,sy:.418,y:1.645-8*.418});
+    }
+    else{
+      omit.add(t);
+      saplings.push({...t,x,z,s,sz:s,sy});
+    }
+  }
+  // The Al Joulane median in 001758l–760l carries small broadleaf trees.
+  // Match the divider, not a particular procedural spacing. Keep all roots,
+  // collision radii, mapped trees, wheel tracks and light posts in place.
+  for(let i=mapped[1];i<palms.length;i++){
+    const t=palms[i],u=t.x-3804.757,v=t.z-2694.612;
+    if(Math.abs(u)>21||Math.abs(v)>20||omit.has(t))continue;
+    const along=.7334*u+.6798*v,cross=.7334*v-.6798*u;
+    if(along< -26.8||along>17||Math.abs(cross)>.55)continue;
+    const s=.45+.075*Math.abs(Math.sin(.37*along));
+    omit.add(t);
+    saplings.push({...t,s,sz:s,sy:.75+.12*Math.sin(.35*along)});
+  }
   for (const t of [...trees, ...flat, ...palms, ...talls, ...saplings]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
   for(const t of youngFans)talls.push(t);
   if(academy){
@@ -215,6 +286,14 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
   const bands=(row,k)=>{
     const lod=treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network,gaps?.[k]);
+    // Reuse the medium crown and its textured stem even on approach.
+    // These are short local rows, capped at 3 × 580 triangles per view.
+    const extra=k===13?pavementFans:k===8?pavementDates:null;
+    if(extra?.length){
+      const p=new Pack(extra);
+      p.smallCrown=true;
+      lod[1].load(-2,p);
+    }
     if(k===0&&saplings.length){
       // These small crowns have about a ninth of a full ficus' leaf area.
       // Keep the textured trunk, ground contact and shadow at close range.

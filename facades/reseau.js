@@ -307,8 +307,59 @@ function initialise(data){
     }
     return Math.max(0,r.starts.findIndex(s=>s[4]));
   }
+  // The selector stores just the verified endpoint IDs and distances.
+  // Request the normal street planner only when a loop is chosen.
+  const circuits=[
+    ["1ok-5x-1ok", "Aïn Sebaâ", "عين السبع", 7747, 19],
+    ["1np-10m-1np", "Aïn-Chock", "عين الشق", 10661, 22],
+    ["is-oq-is", "Al Fida", "الفداء", 7010, 27],
+    ["1c9-15e-1c9", "Anfa", "أنفا", 9360, 19],
+    ["1gh-m2-1gh", "Ben M'Sick", "ابن مسيك", 5167, 6],
+    ["15f-dk-15f", "Hay Hassani", "الحي الحسني", 10331, 18],
+    ["yf-59-yf", "Hay Mohammadi", "الحي المحمدي", 9431, 17],
+    ["e3-1mc-e3", "Maârif", "المعاريف", 5150, 12],
+    ["x6-e3-x6", "Mers Sultan", "مرس السلطان", 8578, 14],
+    ["sr-5z-sr", "Moulay Rachid", "مولاي رشيد", 7902, 12],
+    ["a8-6t-a8", "Roches noires", "الصخور السوداء", 8193, 17],
+    ["79-1jt-79", "Sbata", "سباتة", 8192, 9],
+    ["18u-up-18u", "Sidi Belyout", "سيدي بليوط", 8443, 8],
+    ["hu-1mo-hu", "Sidi Bernoussi", "سيدي البرنوصي", 8741, 34],
+    ["wi-1mj-wi", "Sidi Moumen", "سيدي مومن", 10432, 30],
+    ["4z-is-4z", "Sidi Othmane", "سيدي عثمان", 8423, 14]
+  ];
+  for(const [id,title,,metres]of circuits)
+    $('districtLoop').add(new Option(title+' · '+distanceLabel(metres),id));
+  $('districtLoop').onchange=()=>{
+    if(ride)endRide();
+    history.replaceState(null,'','#traversee-'+$('districtLoop').value);
+    showLink();
+  };
+  async function circuit([id,fr,ar,length,photos]){
+    const token=++request;
+    $('districtLoop').value=id;
+    $('message').textContent='Calcul de la boucle…';
+    try{
+      const {planVia}=await import('../src/waypoint.js');
+      if(token!==request)return;
+      const {planRide}=await import('../src/itinerary.js');
+      const path=await planVia(...id.split('-'),planRide);
+      if(token!==request)return;
+      const t=makeTrip(path);
+      if(!t||!t.loop||t.metres!==length)throw Error('Loop unavailable');
+      showTrip({...t,fr,ar,photos});
+    }catch{
+      if(token!==request)return;
+      $('districtLoop').value='';
+      $('message').textContent='Boucle indisponible. Réessaie ou choisis un autre départ.';
+      $('message').hidden=false;
+    }
+  }
   function tripMode(t){
     trip=t;
+    $('districtLoop').value=t?.photos?t.id:'';
+    $('loopCard').hidden=!t?.photos;
+    $('loopCard').textContent=t?.photos?t.photos+' repères photo en chemin. Dans le menu ou avec la touche O, ouvre le carnet et choisis une vue à retrouver.':'';
+    $('tripInfo').querySelector('i:last-of-type').textContent=t?.loop?'A':'B';
     main.classList.toggle('trip',!!t);
     $('details').classList.toggle('trip',!!t);
     $('details').setAttribute('aria-label',t?'Traversée choisie':ride?'Point d’arrivée':'Départ choisi');
@@ -317,25 +368,26 @@ function initialise(data){
     $('fit').setAttribute('aria-label',$('fit').title);
     document.querySelector('.legend .selected').parentNode.lastChild.nodeValue=t?'Itinéraire conseillé':'Voie choisie';
     for(const entry of journeys.values())entry.button.setAttribute('aria-pressed',String(entry===t));
-    $('play').firstChild.nodeValue=t?'Lancer la traversée ':'Rouler ici ';
+    $('play').firstChild.nodeValue=t?.loop?'Lancer la boucle ':t?'Lancer la traversée ':'Rouler ici ';
     if(t)hint.textContent=t.loop?'A · Départ et retour   →   V · Étape':t.viaIndex?'A · Départ   →   V · Étape   →   B · Arrivée':'A · Départ   →   B · Arrivée. Touche le tracé pour zoomer.';
     else hint.innerHTML=standardHint;
   }
   function showTrip(t){
+    if(!ride)++request;
     if(!trip)previousFrame={cx,cz,zoom};
     tripMode(t);
     gap=-1;shareId++;
     tip.hidden=$('gapNav').hidden=$('manual').hidden=true;
     $('details').hidden=$('play').parentElement.hidden=$('fit').disabled=false;
     $('message').textContent='';
-    $('category').textContent=t.axis?(t.marks?'Tronçon du quartier':stretch(t.metres))+' · '+distanceLabel(t.metres):(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
+    $('category').textContent=t.photos?'Boucle · '+distanceLabel(t.metres):t.axis?(t.marks?'Tronçon du quartier':stretch(t.metres))+' · '+distanceLabel(t.metres):(ride?'Trajet personnalisé · ':'Traversée · ')+distanceLabel(t.metres);
     $('name').textContent=t.fr;
     $('arabic').textContent=t.ar||'';
     $('tripFrom').textContent=t.from;
     $('markNote').hidden=!t.marks;
     $('tripVia').textContent=t.via.length?'Via '+t.via.join(' · '):'';
     $('tripVia').hidden=!t.via.length;
-    $('tripTo').textContent=t.to;
+    $('tripTo').textContent=t.loop?'Retour · '+t.to:t.to;
     const offsets=[['A',t.offsetA],['V',t.offsetV],['B',t.loop?0:t.offsetB]]
       .filter(([,m])=>Number.isFinite(m)&&m>=.5)
       .map(([point,m])=>point+' ≈ '+distanceLabel(m));
@@ -380,7 +432,7 @@ function initialise(data){
       journeys.set(t.id,t);button.onclick=()=>showTrip(t);
       $('tripList').append(button);
     }
-    $('journeys').hidden=!journeys.size;
+    $('journeys').hidden=!journeys.size&&!circuits.length;
   }
   function beginRide(r,a,bKey,vKey){
     ride={a,r,original:a,search:search.value,district:district.value,photos:photosOnly.checked,cx,cz,zoom};
@@ -660,6 +712,8 @@ function initialise(data){
     (old.shortcut?axis:$('markA')).focus({preventScroll:true});
   };
   function selectRoad(r,i,view){
+    ++request;
+    $("districtLoop").value="";
     tip.hidden=true;
     if(trip){tripMode(null);previousFrame=null}
     chosen=r;at=i;shareId++;
@@ -765,6 +819,16 @@ function initialise(data){
     const hash=location.hash.slice(1);
     const t=hash.startsWith('traversee-')&&journeys.get(hash.slice(10));
     if(t){showTrip(t);return}
+    const loop=circuits.find(([id])=>hash==='traversee-'+id);
+    if(loop){
+      if(!chosen){
+        options();
+        const origin=byStart.get(loop[0].split('-')[0]);
+        if(origin){selectRoad(...origin);fit(city)}
+        history.replaceState(null,'','#'+hash);
+      }
+      circuit(loop);return;
+    }
     search.value=district.value='';photosOnly.checked=false;
     options();
     const triple=/^traversee-([a-z0-9]{1,3})-([a-z0-9]{1,3})-([a-z0-9]{1,3})$/.exec(hash);
@@ -919,6 +983,7 @@ function initialise(data){
     }
     e.preventDefault();repaint();
   };
+  $('journeys').hidden=false;
   // The main plan stays usable if the optional tour catalogue is absent.
   const requested=location.hash;
   resize();showLink();

@@ -831,6 +831,17 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
   };
   /** What src/villas.js builds with. */
   const TOOLS = { get fine(){return !!fine}, free: (x, z) => city.roof(x, z), wall, roof, flat: (p, n, c, seed) => flat4(fine, p, n, 0, seed, c), colour: (l => c => l[c] ||= new THREE.Color(c))({}),
+    inscription(x,z,y,dx,dz,w,h,points,indices,c,seed){
+      if(!fine)return;
+      const base=fine.n;
+      fine.room(points.length/2,indices.length);
+      for(let i=0;i<points.length;i+=2){
+        const u=points[i]*w/1000,v=points[i+1]*h/240;
+        put(fine,x-dx*u,y+v,z-dz*u,dz,0,-dx,c,u,3+v,9,seed,6,1);
+      }
+      for(let i=0;i<indices.length;i+=3)
+        fine.tri(base+indices[i],base+indices[i+2],base+indices[i+1]);
+    },
     lid: (t, r, y, c, seed, up) => { if (fine) return; const v = r.map(q => new THREE.Vector2(q[0], q[1])), cw = THREE.ShapeUtils.isClockWise(v); if (cw) v.reverse(); t.room(v.length, v.length * 3); const o = t.n; for (const q of v) put(t, q.x, y, q.y, 0, up, 0, c, q.x - t.ox, q.y - t.oz, y + 9, seed, 8, 1); for (const f of THREE.ShapeUtils.triangulateShape(v, [])) up > 0 ? t.tri(o + f[0], o + f[2], o + f[1]) : t.tri(o + f[0], o + f[1], o + f[2]); },
     slope: (t, a, b, e, f, y0, y1, c, seed, near) => { if (!fine !== !near) return; if (fine) t = fine; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = uz, nz = -ux, run = Math.abs((e[0] - b[0]) * nx + (e[1] - b[1]) * nz) || .1, h = y1 - y0, k = Math.hypot(run, h), N = [nx * h / k, run / k, nz * h / k], U = p => (p[0] - a[0]) * ux + (p[1] - a[1]) * uz + 20; t.room(4, 6); for (const [p, y, v] of [[a, y0, 0], [b, y0, 0], [e, y1, k], [f, y1, k]]) put(t, p[0], y, p[1], ...N, c, U(p), v, y1, seed, 9, l); t.quad(); } };
   // the walls round the gardens: two faces and a coping
