@@ -279,28 +279,3 @@ export function falls(n, size = .24) {
 }
 /** A bush in flower: the same bush, half of its leaves petals. */
 export function flowering(n, size) { const g = ficus(n, size, SHRUB), m = g.attributes.aMove.array, quad = n > 100 ? 5 : 4; for (let i = 0; i < m.length; i++) if (Math.floor(i / quad) % 5 < 3) m[i] = 5.4; return g; }
-
-// Local occlusion where the foot of the trunk touches the pavement.
-// The existing sun shadow remains responsible for the crown silhouette.
-// One small quad per nearby tree, fading out before the scatter cuts off.
-export function trunkContact(){
-  const g=new THREE.PlaneGeometry(3.9,3.9).rotateX(-Math.PI/2);
-  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:`varying vec2 v;varying float fade;
-      void main(){
-        v=position.xz;
-        vec4 p=instanceMatrix*vec4(position,1.);
-        p.y+=.031;
-        fade=1.-smoothstep(14.,27.,distance(p.xyz,cameraPosition));
-        gl_Position=projectionMatrix*viewMatrix*p;
-      }`,
-    fragmentShader:`varying vec2 v;varying float fade;
-      void main(){
-        float r=dot(v,v);
-        float contact=.43*(1.-smoothstep(.035,.41,r));
-        float shade=.17*(1.-smoothstep(.0,3.7,r));
-        gl_FragColor=vec4(.008,.006,.003,(contact+shade)*fade);
-      }`
-  });
-  return [g,m];
-}

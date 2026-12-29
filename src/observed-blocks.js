@@ -213,7 +213,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
         for(let f=0;f<(kind==='civic'?3:1);f++){
           const base=f?4+(f-1)*3.2:0,y=base+(door&&!f?.08:.72);
           panel(a+w,c-w,last,y,b.seed,8,paint);
-          panel(a+w,c-w,y,base+3,b.seed,8,j%3?'#3b454b':'#596568');
+          panel(a+w,c-w,y,base+3,b.seed,15,j%3?'#3b454b':'#596568');
           last=base+3;
         }
         panel(a+w,c-w,last,H+.86,b.seed,8,paint);
@@ -310,7 +310,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
         panel(a,u,0,H+.86,b.seed,8,edge);
         panel(v,a+span,0,H+.86,b.seed,8,edge);
         panel(u,v,0,3.54,b.seed,8,paint);
-        panel(u,v,3.54,H+.86,b.seed,8,dark);
+        panel(u,v,3.54,H+.86,b.seed,15,dark);
         cap(a,u,3.54,H-2.68,.22,edge);
         cap(m-.045,m+.045,3.54,H-2.68,.22,'#817a78');
         cap(v,a+span,3.54,H-2.68,.22,edge);
@@ -320,10 +320,10 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
       for(let j=0;j<4;j++){
         const a=span+j*w,c=a+w;
         panel(a,c,0,.33,b.seed,8,'#aa9484');
-        panel(a,c,.33,6.65,b.seed,8,j===0||j===3?'#3b3b40':'#515866');
+        panel(a,c,.33,6.65,b.seed,15,j===0||j===3?'#3b3b40':'#515866');
         panel(a,c,6.65,7.64,b.seed,8,paint);
         panel(a,a+.26,7.64,10.15,b.seed,8,paint);
-        panel(a+.26,c-.26,7.64,10.15,b.seed,8,'#5d5851');
+        panel(a+.26,c-.26,7.64,10.15,b.seed,15,'#5d5851');
         panel(c-.26,c,7.64,10.15,b.seed,8,paint);
         panel(a,c,10.15,H+.86,b.seed,8,paint);
         cap(a,a+.25,.32,6.57,.49,'#ccbeaa');
@@ -342,9 +342,9 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
         const door=i===Math.floor(n/2),base=door?.1:bank?.58:1.04;
         panel(a,v,0,7,b.seed,8,paint);
         panel(v,c,0,base,b.seed,8,paint);
-        panel(v,c,base,bank?3.5:2.65,b.seed,8,bank?'#6c9094':'#705953');
+        panel(v,c,base,bank?3.5:2.65,b.seed,15,bank?'#6c9094':'#705953');
         panel(v,c,bank?3.5:2.65,4.86,b.seed,8,paint);
-        panel(v,c,4.86,6.58,b.seed,8,bank?'#454b51':'#685e58');
+        panel(v,c,4.86,6.58,b.seed,15,bank?'#454b51':'#685e58');
         panel(v,c,6.58,7,b.seed,8,paint);
         cap(a,v,0,6.98,.2,paint);
         cap((v+c)*.5-.05,(v+c)*.5+.05,base,(bank?3.5:2.65)-base,.12,'#ddd7c8');
@@ -373,7 +373,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
           for(let j=0;j<3;j++){
             const l=a+j*step,r=l+step;
             panel(l,l+.17,0,3.1,t,8,'#c4bcb0');
-            panel(l+.17,r,0,3.1,t,8,j===1?'#344d59':'#719497');
+            panel(l+.17,r,0,3.1,t,15,j===1?'#344d59':'#719497');
           }
           panel(a,c,3.1,3.38,t,8,stripe);
           panel(a,c,3.38,3.98,t,8,paint);
@@ -417,9 +417,9 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
         const c=a+span,m=(a+c)*.5;
         panel(a,c,0,H*.48,b.seed,8,paint);
         panel(a,a+.48,H*.48,H*.75,b.seed,8,paint);
-        panel(a+.48,m,H*.48,H*.75,b.seed,8,'#465256');
+        panel(a+.48,m,H*.48,H*.75,b.seed,15,'#465256');
         panel(m,m+.12,H*.48,H*.75,b.seed,8,paint);
-        panel(m+.12,c,H*.48,H*.75,b.seed,8,'#505356');
+        panel(m+.12,c,H*.48,H*.75,b.seed,15,'#505356');
         panel(a,c,H*.75,H+.86,b.seed,8,paint);
         cap(a,a+.48,H*.44,H*.42,.23,paint);
       }
@@ -452,7 +452,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
             const l=a+j*w/n,r=l+w/n;
             panel(l,l+.25,3.98,7.14,t,8,accent);
             panel(l+.25,r,3.98,4.52,t,8,accent);
-            panel(l+.25,r,4.52,6.54,t,8,j%2?'#425c5a':'#3e4c57');
+            panel(l+.25,r,4.52,6.54,t,15,j%2?'#425c5a':'#3e4c57');
             panel(l+.25,r,6.54,7.14,t,8,accent);
           }
           panel(a,c,7.14,H+.86,t+14,2,paint);
@@ -568,7 +568,7 @@ export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
           const a=i*L/n,c=(i+1)*L/n;
           panel(a,c,0,1.02,b.seed,8,face);
           panel(a,a+.35,1.02,H-.66,b.seed,8,face);
-          panel(a+.35,c-.35,1.02,H-.66,b.seed,8,'#465056');
+          panel(a+.35,c-.35,1.02,H-.66,b.seed,15,'#465056');
           const m=(a+c)*.5;
           cap(m-.038,m+.038,1.02,H-1.68,.17,'#856950');
           cap(a+.35,c-.35,H-1.34,.08,.19,'#9b7955');

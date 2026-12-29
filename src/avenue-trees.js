@@ -64,7 +64,7 @@ function divider(city,e,p) {
   return e.id<other.id ? width*.5 : 0;
 }
 
-export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,colors,hedges,reserved,roots=[]){
+export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,colors,hedges,reserved){
   const occupied=new Grid(12), rows={F:trees,C:flat,N:trees,P:palms,W:talls,S:talls};
   function block(x,z,d){occupied.addSegment(x,z,x,z,[x,z,d],d)}
   function free(x,z,d){
@@ -120,7 +120,6 @@ export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,color
         const sz=scale*(broadleaf ? .81+.36*random() : .9+.18*random());
         const yaw=random()*6.283;
         rows[species].push({x,z,s:scale,sy,sz,yaw,color:colors[Math.floor(random()*colors.length)]});
-        roots.push({x,z,yaw,s:scale,sz});
         // Low clipped planting on actual medians only. Share the existing
         // hedge meshes and keep gaps at crossings and around tram platforms.
         const longBed=id==='sidi-abderrahmane'||id==='al-qods';
