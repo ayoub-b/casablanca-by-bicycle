@@ -27,7 +27,11 @@ figure{margin:0;position:relative}
 figcaption{position:absolute;left:12px;top:12px;font-size:13px;font-weight:650;padding:6px 12px;border-radius:5px;background:#10292fe8;color:white}
 figure+figure figcaption{background:var(--sea)}
 img{display:block;width:100%;height:auto;border-radius:9px;background:#d7dfdb}
-.note{max-width:730px;margin:17px 0}
+.explain{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:17px 0}
+.note{max-width:700px;margin:0}
+#source{color:var(--sea);font-weight:600;font-size:14px}
+nav{flex-wrap:nowrap;overflow-x:auto;padding:5px 0;scrollbar-width:thin}
+nav a{white-space:nowrap}
 footer{padding-top:14px;border-top:1px solid #c7d1c9;font-size:14px;color:var(--sea);flex-wrap:wrap}
 button,.switch{display:none}
 [hidden]{display:none!important}
@@ -46,7 +50,7 @@ button{display:block;border:none;background:none;min-height:42px;border-radius:6
 button[aria-pressed=true]{background:var(--sea);color:white}
 .gallery[data-view="before"] figure:last-child,.gallery[data-view="after"] figure:first-child{display:none}
 figcaption{display:none}
-.note{margin:12px 0 16px;font-size:15px}
+.note{font-size:15px}.explain{margin:12px 0 16px}
 }
 </style>
 <header><a href="../"><svg width="38" height="28" viewBox="0 0 42 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="9" cy="19" r="7"/><circle cx="33" cy="19" r="7"/><path d="M9 19 15 8H28L20 19H9M20 19 13 4H9M33 19 26 3H32"/></svg>Casablanca à vélo</a><a href="reseau.html">Plan des rues →</a></header>
@@ -67,28 +71,40 @@ figcaption{display:none}
   <figure><img id="before" width="520" height="400" alt=""><figcaption>Avant</figcaption></figure>
   <figure><img id="after" width="520" height="400" alt=""><figcaption>Après</figcaption></figure>
 </div>
-<p class="note"></p>
+<div class="explain"><p class="note"></p><a id="source" target="_blank" rel="noopener" hidden>Archive Carte.ma · 2014</a></div>
 </main>
 <footer><span>Deux versions du jeu au même départ. La position dans la voie et la circulation peuvent varier.</span><a id="map" href="reseau.html">Localiser sur le plan →</a></footer>
 <noscript>Active JavaScript pour choisir une rue. <a href="reseau/nj.jpg">Voir Chouhada</a></noscript>
 <script>
 const views=[
-  ['15y','Ibn Tachafine','Boulevard Youssef Ibn Tachafine','À droite, suis le bandeau rouge jusqu’au grand portail en arc. En face, les panneaux gris protègent les fenêtres. La hauteur des palmiers et les vitrines sont estimées d’après les vues Carte.ma 3001784 à 3001788.'],
-  ['10t','Oued Daoura','Boulevard Oued Daoura','À gauche, le terre-plein se rétrécit devant les immeubles roses. À droite, les portes des garages rythment une façade de près de 90 m. Le contour Microsoft a été recoupé avec les vues Carte.ma 2001757 à 2001761.'],
-  ['1gq','Du Nil','Boulevard du Nil','Sur la gauche, la clôture s’interrompt à l’entrée du parvis. À droite, les façades alternent enduit saumon et vitrages étroits. Les devantures sont moins animées que sur les vues Carte.ma 3003807 à 3003810.'],
-  ['1c5','Corniche','Boulevard de la Corniche','Sur la promenade, les bancs suivent les Washingtonias jusqu’à la traversée de briques. La hauteur des clubs s’inspire des vues Carte.ma de 2014. Les pentes vers la mer restent à reproduire.'],
-  ['11q','Oulfa','Boulevard Oued Tensift','Au carrefour, la halle basse et les commerces d’angle reprennent les proportions visibles dans les archives. Sur la droite, le mur blanc s’interrompt à l’entrée.'],
-  ['va','Bouziane','Boulevard Mohamed Bouziane','À gauche, la rangée de boutiques sous les logements remplace un entrepôt. Les jeunes palmiers et les voitures stationnées rythment la voie devant les trois pignons rouges.'],
-  ['1cz','Grande Ceinture','Boulevard de la Grande Ceinture','À gauche, regarde les fenêtres en arc et les travées roses derrière les palmiers. La bordure bicolore suit le contour du terre-plein. Les commerces restent une interprétation.'],
-  ['8t','Réda Guédira','Avenue Réda Guédira','À gauche, une façade saumon à balcons a remplacé le bardage métallique. OpenStreetMap identifie des appartements sur cette parcelle. La rangée de droite reste incomplète.'],
-  ['17v','Bourgogne','Boulevard de Bourgogne','Le vélo part maintenant à droite de la double ligne blanche. À droite, les voitures sont garées le long du mur des jardins. Sur la vue de 2014, certaines sont en épi.'],
-  ['1lz','Georges','Rond-point Georges','À droite, des bâtiments et des boutiques occupent les parcelles retrouvées. La courbe du rond-point et les espaces verts restent à reprendre.'],
-  ['nj','Chouhada','Boulevard Chouhada','Regarde le trottoir à droite du tram. Les nouvelles façades suivent les emprises Microsoft ajustées aux deux voies de circulation. Les hauteurs et les teintes s’inspirent des archives de Carte.ma.'],
-  ['wb','Zefzaf','Boulevard Mohamed Zefzaf','À gauche, les quais et les garde-corps du tram T1. À droite, du terrain sec et des arbustes d’après une prise de 2014. Les nouvelles voies de tram en périphérie sont statiques.'],
-  ['17z','Facultés','Boulevard de Bouskoura','Près des Facultés, observe la clôture du campus et la terre en bordure de la chaussée. Le bâti récent peut différer des archives.'],
-  ['wl','Zerktouni','Boulevard Mohamed Zerktouni','Les bâtiments en retrait laissent davantage de place au jardin et aux arbres qui bordent le boulevard.'],
-  ['1fe','Driss El Harti','Boulevard du Commandant Driss El Harti','Les alignements et les plantations proviennent d’une lecture des archives de rue. Les tracés du tram plus récents s’appuient sur OpenStreetMap.'],
-  ['1o9','Route de Rabat','Route de Rabat','Observe les plantations au bord de la chaussée et les volumes de l’entrée de ville.'],
+  ["9u", "Nice", "Avenue de Nice", "Le porche et les montants rouges de l’immeuble de gauche rythment la façade. En face, les guichets ouvrent sur le trottoir.", "000113"],
+  ["lz", "Doukkali", "Boulevard Bouchaib Doukkali", "Les bandeaux rouges passent au-dessus des boutiques. La rangée de palmiers suit le terre-plein engazonné.", "001001"],
+  ["7a", "Mekdad Lahrizi", "Avenue Mekdad Lahrizi", "Des loggias et des linteaux filants prolongent l’alignement des boutiques de chaque côté de la chaussée.", "3003327"],
+  ["8r", "Réda Guédira · 2", "Avenue Réda Guédira", "À gauche, le cadre rouge entoure les volets. Les ficus taillés dégagent le passage sous leurs couronnes.", "001665"],
+  ["86", "Baamrani", "Avenue Moulay Mohamed Baamrani", "Les portes métalliques ferment les ateliers en pied d’immeuble. Observe la faïence turquoise à leur base.", "3001057"],
+  ["ij", "Al Imam Chafii", "Boulevard Al Imam Chafii", "À gauche, les balcons roses tournent autour de l’angle. Le mur de droite longe le terrain en chantier.", "3000258"],
+  ["uk", "Mhamed Boucetta", "Boulevard Mhamed Boucetta", "Les devantures des bâtiments bas font face aux immeubles élevés. Les palmiers du terre-plein restent à hauteur des boutiques.", "2000825"],
+  ["gp", "Ahl Loghlam", "Boulevard Ahl Loghlam", "De larges vitrages horizontaux éclairent les ateliers. Le terre-plein est plus étroit dans le jeu que dans les vues de 2014.", "3002813"],
+  ["za", "Mustapha Salamat", "Boulevard Mustapha Salamat", "Derrière les jeunes palmiers, une mezzanine vitrée surplombe les stores rouges du commerce d’angle.", "2001827"],
+  ["iv", "Al Joulane", "Boulevard Al Joulane", "Le terrain dégagé fait face à un immeuble d’angle à volets. La chaussée reste goudronnée malgré son faible gabarit.", "001702"],
+  ["sb", "Imam Elayt Ibn Saad", "Boulevard Imam Elayt Ibn Saad", "Sur la gauche, les palmiers accompagnent les travées couleur pêche. En face, le bâtiment bas donne sur un parvis.", "3000313"],
+
+  ['15y','Ibn Tachafine','Boulevard Youssef Ibn Tachafine','À droite, suis le bandeau rouge jusqu’au grand portail en arc. En face, les panneaux gris protègent les fenêtres. La hauteur des palmiers et les vitrines sont estimées d’après les vues Carte.ma 3001784 à 3001788.','3001785'],
+  ['10t','Oued Daoura','Boulevard Oued Daoura','À gauche, le terre-plein se rétrécit devant les immeubles roses. À droite, les portes des garages rythment une façade de près de 90 m. Le contour Microsoft a été recoupé avec les vues Carte.ma 2001757 à 2001761.','2001759'],
+  ['1gq','Du Nil','Boulevard du Nil','Sur la gauche, la clôture s’interrompt à l’entrée du parvis. À droite, les façades alternent enduit saumon et vitrages étroits. Les devantures sont moins animées que sur les vues Carte.ma 3003807 à 3003810.','3003808'],
+  ['1c5','Corniche','Boulevard de la Corniche','Sur la promenade, les bancs suivent les Washingtonias jusqu’à la traversée de briques. La hauteur des clubs s’inspire des vues Carte.ma de 2014. Les pentes vers la mer restent à reproduire.','1003341'],
+  ['11q','Oulfa','Boulevard Oued Tensift','Au carrefour, la halle basse et les commerces d’angle reprennent les proportions visibles dans les archives. Sur la droite, le mur blanc s’interrompt à l’entrée.','2001702'],
+  ['va','Bouziane','Boulevard Mohamed Bouziane','À gauche, la rangée de boutiques sous les logements remplace un entrepôt. Les jeunes palmiers et les voitures stationnées rythment la voie devant les trois pignons rouges.','3003705'],
+  ['1cz','Grande Ceinture','Boulevard de la Grande Ceinture','À gauche, regarde les fenêtres en arc et les travées roses derrière les palmiers. La bordure bicolore suit le contour du terre-plein. Les commerces restent une interprétation.','3001698'],
+  ['8t','Réda Guédira','Avenue Réda Guédira','À gauche, une façade saumon à balcons a remplacé le bardage métallique. OpenStreetMap identifie des appartements sur cette parcelle. La rangée de droite reste incomplète.','001630'],
+  ['17v','Bourgogne','Boulevard de Bourgogne','Le vélo part maintenant à droite de la double ligne blanche. À droite, les voitures sont garées le long du mur des jardins. Sur la vue de 2014, certaines sont en épi.','000163'],
+  ['1lz','Georges','Rond-point Georges','À droite, des bâtiments et des boutiques occupent les parcelles retrouvées. La courbe du rond-point et les espaces verts restent à reprendre.','2000887'],
+  ['nj','Chouhada','Boulevard Chouhada','Regarde le trottoir à droite du tram. Les nouvelles façades suivent les emprises Microsoft ajustées aux deux voies de circulation. Les hauteurs et les teintes s’inspirent des archives de Carte.ma.','3002336'],
+  ['wb','Zefzaf','Boulevard Mohamed Zefzaf','À gauche, les quais et les garde-corps du tram T1. À droite, du terrain sec et des arbustes d’après une prise de 2014. Les nouvelles voies de tram en périphérie sont statiques.','3002968'],
+  ['17z','Facultés','Boulevard de Bouskoura','Près des Facultés, observe la clôture du campus et la terre en bordure de la chaussée. Le bâti récent peut différer des archives.','2000315'],
+  ['wl','Zerktouni','Boulevard Mohamed Zerktouni','Les bâtiments en retrait laissent davantage de place au jardin et aux arbres qui bordent le boulevard.','1001156'],
+  ['1fe','Driss El Harti','Boulevard du Commandant Driss El Harti','Les alignements et les plantations proviennent d’une lecture des archives de rue. Les tracés du tram plus récents s’appuient sur OpenStreetMap.','3003522'],
+  ['1o9','Route de Rabat','Route de Rabat','Observe les plantations au bord de la chaussée et les volumes de l’entrée de ville.','3000323'],
   ['1n7','Azemmour','Route d’Azemmour','Les emprises individuelles disponibles sont rares ici. Les résidences et les clôtures sont des estimations à partir des zones résidentielles OpenStreetMap.']
 ];
 const $=q=>document.querySelector(q);
@@ -110,6 +126,10 @@ function choose(){
   $('#before').src='reseau/'+id+'-avant.jpg';$('#before').alt=name+' avant les modifications';
   $('#after').src='reseau/'+id+'.jpg';$('#after').alt=name+' après les modifications';
   $('#ride').href='../?place=route-'+id;$('#map').href='reseau.html#'+id;
+  const ref=views[index][4],source=$('#source');
+  source.hidden=!ref;
+  if(ref) source.href='https://media.carte.ma/panos/casablanca/releases/2026-07-14-a/'+ref+'/mobile_f.jpg';
+  else source.removeAttribute('href');
   $('.note').textContent=note;show('after');
 }
 for(const button of document.querySelectorAll('button[data-view]'))button.onclick=()=>show(button.dataset.view);
