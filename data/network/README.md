@@ -6,7 +6,7 @@
 
 [La grande traversée](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-atlantique) relie la route d’Azemmour à la route de Rabat sur 26,6 km. Depuis le plan, choisir l’une des 16 traversées, puis la balade libre dans le jeu. On peut pédaler ou laisser le vélo suivre le tracé avec G ou le menu. Un virage volontaire permet de reprendre le guidon.
 
-Les trajets totalisent 228,8 km, sections communes comprises. Le jeu charge les secteurs utiles au départ. Il conserve les rues dans une bande d’environ 265 m de part et d’autre de la ligne, élargie près des extrémités, avec des marges suivant les objets. Il n’y a aucun changement de carte à une limite de secteur le long de la ligne. Les excursions lointaines peuvent sortir du décor.
+Les trajets totalisent 228,9 km, sections communes comprises. Le jeu charge les secteurs utiles au départ. Il conserve les rues dans une bande d’environ 265 m de part et d’autre de la ligne, élargie près des extrémités, avec des marges suivant les objets. Il n’y a aucun changement de carte à une limite de secteur le long de la ligne. Les excursions lointaines peuvent sortir du décor.
 
 Les tracés ont été calculés sur les voies du jeu en tenant compte des sens uniques encodés, en privilégiant les grands axes et en évitant les autoroutes et trémies identifiées. Les lignes précises des fichiers traversee-*.json utilisent les décimètres. La carte présente une version simplifiée. Le test `node scripts/check-crossings.mjs --all` assemble chaque trajet séparément et vérifie tous les mètres la chaussée et le dégagement des bâtiments, murs et zones maritimes. Il ne simule ni chaque rencontre avec la circulation ni les changements de direction du joueur.
 
@@ -18,13 +18,19 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 Sur 2 772 points, 2 675 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
-Le fichier `routing.bin` encode 56 619 nœuds et 77 122 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+Le fichier `routing.bin` encode 56 618 nœuds et 77 121 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+
+## Sens de circulation sur les giratoires
+
+Le graphe central conserve les coordonnées de ses voies. Le fichier `src/roundabouts.js` rétablit le sens implicite de 141 tronçons sur 24 anneaux complets, en vérifiant les identifiants des deux nœuds avant application. Le sens correspond aux voies OpenStreetMap portant `junction=roundabout`. Les bretelles et les liaisons entre giratoires sont traitées séparément. Les données de circulation, sept traversées prédéfinies et le graphe du planificateur ont été mis en cohérence.
+
+Le contrôle `node scripts/check-roundabouts.mjs` examine les cycles, leurs raccordements et les segments de chaque parcours publié. En mode `--all`, il examine aussi les trajets aller et retour entre chaque point connecté et le centre du réseau.
 
 ## Suivre une rue
 
 Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-e3-e7) 1,98 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
 
-**374 sections** totalisent 502,875 km dans le jeu, tronçons communs compris. 93 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
+**374 sections** totalisent 503,629 km dans le jeu, tronçons communs compris. 93 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
 
 Le script `node scripts/check-axis-rides.mjs` examine les deux sens dans le graphe orienté. Il conserve les trajets d’au moins 240 m sans demi-tour brutal, avec un départ et une arrivée à moins de 20 m de leurs repères. Il échantillonne chaque segment tous les 5 m au maximum. L’écart d’orientation des tangentes doit rester sous 37° modulo 180°. Au moins 92 % du tracé doit suivre la rue à moins de 18 m, dont au moins 78 % à moins de 7 m. Aucun écart continu ne doit dépasser 80 m. Les noms voisins sont indicatifs et viennent du plan, dans un rayon de 55 m.
 
