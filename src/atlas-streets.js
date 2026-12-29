@@ -20,6 +20,8 @@ const treatments={
 const profiles={};
 for(const [id,[family,form,palette,planting]] of Object.entries(treatments))
   profiles[id]={id:'survey-'+id,family,finish:[form,palette.split(' ').map(h=>'#'+h)],planting};
+// A measured planting replaces only the automatic tree rows on this edge.
+for(const [id,p] of Object.entries(profiles))profiles[id+'-']={...p,planting:['-',1,'-',1]};
 export function observedStreets(city){
   const found=new Map();
   for(const [name,mode,edges] of surveyed){

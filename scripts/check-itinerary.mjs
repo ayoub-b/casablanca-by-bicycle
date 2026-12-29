@@ -42,7 +42,7 @@ for(const id of samples){
   const study=await crossing('traversee-'+id,read,plan);
   const {track,parts}=study;
   assert.equal(Math.round(track.length),plan(...id.split('-')).metres);
-  const count=parts.reduce((n,[r,h])=>n+r.length+h.length,0);
+  const count=parts.reduce((n,[r,h,,,,f=[]])=>n+r.length+h.length+f.length,0);
   peak=Math.max(peak,count);
   if(!full&&id!==samples[0])continue;
   const raw=get('data/city');

@@ -1,4 +1,5 @@
 import {identifyFront} from './front-records.js';
+import {observedHeight} from './observed-blocks.js';
 // FAR. The long bars and the short frontage lots stand in different rows.
 // Set a common eave for adjoining parts of one street wall. These heights
 // are visual estimates in 3.2 m storeys, not surveyed altitudes. Each run
@@ -28,6 +29,7 @@ export function axisHeight(b,index){
     b.originalEave=b.h;
     return (b.style===1?4.4:3.9) + 3.2*front[9];
   }
+  if(b.rings[0][0]>6700)return observedHeight(b)??b.h;
   const run=rises.get(index);
   if(!run||b.style!==1||b.color||b.bare||b.skip||b.h<=13||b.h>=run.h)return b.h;
   const r=b.rings[0];
@@ -76,6 +78,11 @@ export function streetFinish(city,b){
     const type=b.front[11], form={glass:3,ribbon:1,piers:2,arches:6,deco:6,flats:7,plain:7,loggia:5}[type];
     return {form,paint:b.front[12]};
   }
+  if(b.style===2&&city.atlas?.network){
+    const row=streetside.get(Math.round(r[0]*10));
+    if(row&&row[0]===Math.round(r[1]*10)&&row[1]===b.seed*256)
+      return {form:row[2],paint:row[3],market:true,street:row};
+  }
   let axis=city.axisAt(r[0],r[1],31);
   if(!axis&&r.length>=6){
     const j=r.length>>2<<1;
@@ -94,10 +101,28 @@ export function streetFinish(city,b){
 
 // On trading streets convert residential ground floors facing
 // the avenue, leaving side alleys, back courts and mapped addresses alone.
-export function retailFront(city,b,x,z,X,Z,length){
+export function retailFront(city,b,x,z,X,Z,length,street){
+  if(street)return length>=5.2 && (Z-z)*street[4]-(X-x)*street[5]>length*.72;
   if(length<5.2||b.h<5.5||b.seed*7%1>.35)return false;
   const a=(x+X)*.5,c=(z+Z)*.5;
   const edge=city.nearestStreet(a,c,e=>e.axis?.family==='market',30);
   if(!edge||edge.d<3)return false;
   return (edge.x-a)*(Z-z)-(edge.z-c)*(X-x)>edge.d*length*.72;
 }
+
+// Front elevations interpreted from the forward and lateral views at
+// 3001698 (Grande Ceinture), 001630 (Guédira) and 2000887 (Georges).
+// First vertex and seed identify the lot, final pair points to the road.
+// Keep the retail treatment off party walls and back courts.
+const streetside=new Map([
+  [57648,[13428,102,8,'#ede3ce',-.156,.988]],
+  [57485,[13537,54,8,'#d9c6ae',-.156,.988]],
+  [57350,[13462,143,7,'#eee8dc',-.156,.988]],
+  [57346,[13469,248,8,'#d3a18a',-.156,.988]],
+  [57218,[13472,157,8,'#ecddbe',-.156,.988]],
+  [57701,[13952,177,5,'#eddcc2',.156,-.988]],
+  [36238,[47903,114,8,'#cd9585',.588,.809]],
+  [-65074,[47340,63,8,'#f5ebdf',-.588,-.809]],
+  [-65408,[46884,25,5,'#f2ede8',.809,-.588]],
+  [-65252,[46875,128,8,'#eaddce',-.588,-.809]]
+]);

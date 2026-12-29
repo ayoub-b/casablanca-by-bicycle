@@ -1,3 +1,4 @@
+import {markCrossings} from './road-crossings.js';
 import {vergeDetail} from './verges.js';
 import {tramFronts} from './tram-fronts.js';
 import {roadCharacter} from './road-character.js';
@@ -77,6 +78,38 @@ export function linkDistrict(data,study){
     vergeDetail(data,study.verges);
     data.atlas.bareEnd=data.ground.dirt.length;
     tramFronts(data,study);
+    // Append after the original tile and bespoke frontages so their
+    // building identifiers stay stable across updates.
+    for(const tile of study.parts)if(tile[5])data.south.push(...tile[5]);
+  }
+}
+
+// The map marker stays on the surveyed centreline. For free street starts
+// only, look for a clear right-hand lane and four metres to get rolling.
+// Props already registered their collision shapes, including parked cars.
+function kerbStart(city,road,arrival){
+  const {x,z,yaw}=arrival,{edge}=road;
+  const s=Math.sin(yaw),c=Math.cos(yaw),t=edge.path.at(road.s);
+  const heading=s*t.dx-c*t.dz;
+  if((edge.one?heading:Math.abs(heading))<.92)return;
+  const half=edge.w*.5;
+  // Give wide streets a wider door zone. Leave the rider in the original
+  // position when no rightward move can retain the required clearance.
+  const target=Math.min(2.4,half-(half<2.8?1.2:1.6));
+  if(target<.55)return;
+  for(let trial=target;trial>.2;trial-=.35){
+    // Include the minimum even when the regular 35 cm steps skip over it.
+    const offset=Math.max(.55,trial);
+    const X=x+c*offset,Z=z+s*offset;
+    let safe=true;
+    for(let d=0;d<=4;d+=.5){
+      const u=X+s*d,v=Z-c*d;
+      if(city.clearance(u,v,1.3)<(d?1:1.2)||city.railed(u,v,2.1)||
+         city.roof(u,v)||city.inSea(u,v)||edge.path.project(u,v).d>half-1){
+        safe=false;break;
+      }
+    }
+    if(safe){arrival.x=X;arrival.z=Z;return}
   }
 }
 
@@ -91,6 +124,8 @@ export function studyStart(city,study){
     const road=city.nearestStreet(x,z,e=>e.kind<=4,30);
     if(!road||road.d>road.edge.w*.5)continue;
     const result={slug,kind:'point',fr,en:fr,ar:city.names[road.edge.name]?.[1]||fr,x,z,arrival:{x,z,yaw}};
+    if(!study.track&&!study.front&&/^route-[0-9a-z]{1,3}$/.test(slug))
+      kerbStart(city,road,result.arrival);
     if(study.front){
       // A street centreline can be several metres from the survey vehicle.
       // Keep pedalling along the road but face the centre of the actual wall.
@@ -107,6 +142,7 @@ export function studyStart(city,study){
 // indices. Never connect two pavements across an unverified junction.
 export function localWalks(city,data){
   if(!city.atlas)return data;
+  markCrossings(city,data);
   const {points,links}=data;
   let x=0,z=0,from=0;
   for(let i=0;i<points.length;i+=2){x+=points[i];z+=points[i+1]}

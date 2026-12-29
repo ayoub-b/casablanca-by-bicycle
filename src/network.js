@@ -43,13 +43,20 @@ export function clipTile(data,path) {
     }
     return false;
   };
-  const [roads,houses,parks,trees,places]=data;
+  const [roads,houses,parks,trees,places,recovered=[]]=data;
+  // Facades fitted back to the kerb use a tighter envelope. The first
+  // 320 m also cover the gaps between consecutive points on the same road.
+  function onStreet([,,,[p]]){
+    const x=p[0]/10,z=p[1]/10;
+    return path.some(([u,v])=>(x-u)**2+(z-v)**2<320**2);
+  }
   return [
     roads.filter(r=>close(r[4][0]/10,r[4][1]/10,r[0]<=2?325:125)),
     houses.filter(b=>close(b[3][0][0]/10,b[3][0][1]/10,60)),
     parks.filter(r=>close(r[0]/10,r[1]/10,220)),
     trees.filter(r=>close(r[0]/10,r[1]/10)),
-    places.filter(r=>close(r[1],r[2]))
+    places.filter(r=>close(r[1],r[2])),
+    recovered.filter(onStreet)
   ];
 }
 

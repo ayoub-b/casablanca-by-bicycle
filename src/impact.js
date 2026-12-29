@@ -16,6 +16,20 @@ const scooter=[.93,.38], saloon=[2.15,.88];
 const shape=c=>dimensions[c.model] || (c.half<1.2?scooter:saloon);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
+// A courier's circular clearance probes can miss the ends of the bike.
+// Check both oriented boxes before committing the proposed manoeuvre.
+export function courierOverlap(p,x,z,dx,dz) {
+  if(p.vehicle!=='bicycle' || Math.abs(x-p.x)>2.2 || Math.abs(z-p.z)>2.2)return false;
+  const [offset,length,width]=bodies.bicycle[0], [l,w]=scooter;
+  const fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+  const a=x-p.x-offset*fx,b=z-p.z-offset*fz;
+  const dot=Math.abs(fx*dx+fz*dz),cross=Math.abs(fx*dz-fz*dx);
+  return Math.abs(a*fx+b*fz)<length+l*dot+w*cross &&
+         Math.abs(b*fx-a*fz)<width+w*dot+l*cross &&
+         Math.abs(a*dx+b*dz)<l+length*dot+width*cross &&
+         Math.abs(b*dx-a*dz)<w+width*dot+length*cross;
+}
+
 // Hide a model only when the lens actually enters it. A circle the length
 // of a bus would hide it across most of the adjacent lane.
 export function insideTraffic(c,eye) {

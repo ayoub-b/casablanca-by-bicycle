@@ -1,3 +1,4 @@
+import {TRAM_SET as SET} from './tram-safety.js';
 import { oranges, fruitPose, weigh, leaveMarket, marketPavement } from './fruit-sale.js';
 import { customers, shopping } from './mall-walk.js';
 import { Contacts } from './contact.js';
@@ -12,13 +13,14 @@ import { hail, fareSpeed, board, cancelFare, cabPanel } from './petit-taxi.js';
 import { converse, giveWay, passShopper, jointAt } from './body-language.js';
 import { contact } from './foley.js';
 import { obstructed } from './soundscape.js';
-import { signalSpeed, bendSpeed, crossingSpeed, pullAway } from './traffic.js';
+import { signalSpeed, bendSpeed, crossingSpeed, pullAway, passSpeed, mergeOffset, scooterConflict } from './traffic.js';
 // Everything that moves on its own: traffic, trams, people, pigeons, gulls and the fountain.
 import * as THREE from '../vendor/three.module.js';
-import { Shape, paint, place, hiddenByWall } from './kit.js';
+import { Shape, paint, place, hiddenByWall, trimRigid } from './kit.js';
 import { FLEET, pick, mopedShape, mopedMat, helmet, MOPEDS } from './props.js';
 import { carShape, coachShape, carMat, underShade } from './cars.js';
 import { men, women } from './faces.js';
+import { placeWalker, part, together, walkingCapacity } from './strollers.js';
 import { Crowd } from './people.js';
 import { Grid, seeded } from './city.js';
 import { much, awake, VILLA, AVENUE, SHOPS, MEDINA } from './mood.js';
@@ -69,6 +71,11 @@ export class Life {
     const kinds = [...FLEET.map(([k, shape, tx]) => [k, [0, 1, 2].map(i => carShape(shape, i, tx)), {}]), ['bus', [0, 1, 1].map(i => coachShape({ L: 11.8, W: 2.5, H: 3.1, nose: .22, tail: .08, bogies: [-3.5, 3.2], R: .48, kind: 1, roof: [[-3.4, 2.6, .26], [1.4, 2.4, .2]], cover: '#3b3f42' }, i)), { ends: 1, front: 1 }]];
     this.headlamps = { value:0 };
     this.fleet = Object.fromEntries(kinds.map(([k, g, o]) => [k, g.map((q, i) => { const c = this.cars.filter(c => c.model === k).length + 1, m = add(q, carMat(q, this.headlamps, !i, {...o,drivers:!i && cast[0]?.atlas}), c); m.spin = new THREE.InstancedBufferAttribute(new Float32Array(c * 4), 4).setUsage(THREE.DynamicDrawUsage); q.setAttribute('aSpin', m.spin); m.setColorAt(0, BUS); return m; })]));
+    // Keep shadow casters, reflections, audio and physics active behind
+    // the rider. Only bound the draw for this camera. Allow clearance for
+    // front-wheel steering, axle rotation and the driver's head.
+    if(city.atlas?.network)for(const rows of Object.values(this.fleet))
+      for(const mesh of rows)trimRigid(mesh,.85);
     // Door local origin is the hinge on the B-pillar. One instanced
     // panel covers both red taxi models, with no draw when all are shut.
     const door=new Shape();
@@ -388,9 +395,10 @@ export class Life {
       }
     }
     if(q.notice>0) q.notice=Math.max(0,q.notice-dt);
-    if(q.attention || q.notice>0 || q.listener>0 || q.talking>0 || q.look || q.gaze || q.wait>0 || q.companion && d<15) {
-      const partner=q.listener>0 || q.talking>0 ? q.partner : q.companion;
-      const pair=partner?.here;
+    const friend=q.stroll&&d<16&&q.watch>this.time.value&&!q.stroll.off?q.stroll:null;
+    if(friend || q.attention || q.notice>0 || q.listener>0 || q.talking>0 || q.look || q.gaze || q.wait>0 || q.companion && d<15) {
+      const partner=q.listener>0 || q.talking>0 ? q.partner : q.companion||friend;
+      const pair=partner?.here || (!!friend && partner===friend);
       const scan=q.wait>0 && !q.notice ? .75*Math.sin(q.wait*3.1) : 0;
       const glance=q.attention || q.notice>0 && q.notice<1.68;
       // Follow the rider clear of the wheels and back to the saddle.
@@ -418,16 +426,24 @@ export class Life {
       const across=x*Math.cos(p.yaw)+z*Math.sin(p.yaw);
       const along=x*Math.sin(p.yaw)-z*Math.cos(p.yaw);
       const width=p.vehicle==='carrossa'?1.01:p.vehicle==='skateboard'?.48:.58;
-      if(Math.abs(across)<width && Math.abs(along-.26)<.5 && !obstructed(this.city,p,x,z)) {
+      // The sound occlusion sampler steps by 1.5 m, farther than a sleeve
+      // can reach. Test the actual short gap for walls and shop furniture.
+      if(Math.abs(across)<width && Math.abs(along-.26)<.5 &&
+          !(this.city.clearance?.(p.x+x*.5,p.z+z*.5,.24)<.22)) {
         q.brushed=true;
+        if(!q.notice){
+          q.notice=1.48;
+          q.makeRoom=(across<0?-1:1)*((q.dx||0)*Math.sin(p.yaw)-(q.dz||0)*Math.cos(p.yaw));
+        }
         this.news.push({k:'brush',person:q,v:Math.abs(p.v),X:q.X,Z:q.Z,f:q.f});
       }
     }
     // Only startle someone still in the path. Do not trigger a jump as a
     // rider passes safely alongside or pulls away.
-    const threat=d<1.9 && Math.abs(p.v)>4.2 && !q.sits &&
+    const threat=d<1.9 && Math.abs(p.v)>4.2 && !q.sits && !q.brushed && !fall && !p.onFoot &&
       (q.X-p.x)*Math.sin(p.yaw)-(q.Z-p.z)*Math.cos(p.yaw)>0 &&
-      Math.abs((q.X-p.x)*Math.cos(p.yaw)+(q.Z-p.z)*Math.sin(p.yaw))<.57;
+      Math.abs((q.X-p.x)*Math.cos(p.yaw)+(q.Z-p.z)*Math.sin(p.yaw))<.57 &&
+      !(this.city.clearance?.((q.X+p.x)*.5,(q.Z+p.z)*.5,.24)<.22);
     if (threat && !q.step && !q.hop) { q.hop = .45; if (!(this.scared > 0)) { this.scared = 3.5; this.news.push({ k: 'scare', person: q, X: q.X, Z: q.Z, f: q.f, who: q.who }); } } if (q.hop > 0) q.hop = Math.max(0, q.hop - dt); if (q.wave > 0) { q.wave = Math.max(0, q.wave - dt); const u = Math.min(1, (2.6 - q.wave) * 4, q.wave * 4); return u < 1 ? u : 1.5 + .5 * Math.sin(this.time.value * 11); } return -1;
   }
   stay(p, dt, bell, eye) {
@@ -549,7 +565,7 @@ export class Life {
       tab[2][AVENUE]*=1.10;
     }
     this.trafficCells.near(p.x, p.z, 215, e => { const x = e.mx - p.x, z = e.mz - p.z; if (x > 225 || x < -225 || z > 225 || z < -225) return; const d = Math.hypot(x, z), k = e.len / 100 * e.busy; if (d < 215 && road(e)) { const w = tab[0][e.mood] * k; a += w; L[0].push(e, w); if (main(e)) { const u = tab[1][e.mood] * k; b += u; L[1].push(e, u); } if (line(e)) L[2].push(e, w); } if (d < 105) { c += tab[2][e.mood] * k; top = Math.max(top, tab[2][e.mood]); } });
-    const some = v => v < 1 ? this.r() < v ? 1 : 0 : Math.round(v); q.cars = Math.min(this.cars.length, a * 1.15); q.mopeds = Math.min(this.mopeds.length, some(b * 1.2)); q.people = Math.min(this.people.length, some(c)); q.cars = some(q.cars); this.top = top || 1; this.sum = L.map(l => { let s = 0; for (let i = 1; i < l.length; i += 2) s += l[i]; return s; }); this.level = tab; this.calm = Math.max(0, 1 - c / 45);
+    const some = v => v < 1 ? this.r() < v ? 1 : 0 : Math.round(v); q.cars = Math.min(this.cars.length, a * 1.15); q.mopeds = Math.min(this.mopeds.length, some(b * 1.2)); q.people = walkingCapacity(this.city,p,Math.min(this.people.length,some(c))); q.cars = some(q.cars); this.top = top || 1; this.sum = L.map(l => { let s = 0; for (let i = 1; i < l.length; i += 2) s += l[i]; return s; }); this.level = tab; this.calm = Math.max(0, 1 - c / 45);
   }
   /** Is there one too many of them, and this one where nobody looks? Then it goes. */
   spare(o, n, want, p, near) { if (n <= want) return false; const x = o.X - p.x, z = o.Z - p.z, d = Math.hypot(x, z); return d > near || d > near * .4 && x * Math.sin(p.yaw) - z * Math.cos(p.yaw) < -d * .2; }
@@ -622,12 +638,17 @@ export class Life {
         c.checkFare=.22;
         hail(this,c,p);
       }
+      want=passSpeed(c,p,want);
       if(c.fare)want=fareSpeed(this,c,p,dt,want);
       want = c.impactBrake>0 ? 0 : pullAway(c,want,dt);
       // Limit acceleration on pull-away and hold the brake lights through short stops.
       c.braking = want < c.v - .35 || want < .35 ? .36 : Math.max(0, (c.braking || 0) - dt);
       const accel = c.model === 'bus' ? 1.4 : 2.2 + c.id * .1;
-      c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(accel * dt, want - c.v)); this.step(c, dt, c.v, (c.edge.one ? 0 : Math.min(c.edge.w * .22, 3.2)) + (c.dg = (c.dg || 0) + ((c.dodge || 0) - (c.dg || 0)) * Math.min(1, dt * 1.6))); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.cars--; return; } }
+      c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(accel * dt, want - c.v));
+      c.dg=(c.dg||0)+((c.dodge||0)-(c.dg||0))*Math.min(1,dt*1.6);
+      const offset=(c.edge.one?0:Math.min(c.edge.w*.22,3.2))+c.dg;
+      this.step(c,dt,c.v,mergeOffset(c,p,offset));
+      if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.cars--; return; } }
       if(c.fare)cabPanel(c,this.fleet[c.model][0].geometry.userData.car);
       resolveTraffic(p,c,dt,this.news);
       if (insideTraffic(c,eye)) return;
@@ -658,6 +679,7 @@ export class Life {
       } else {
         let want = this.wet ? 7.8 : 9.5, side = 0; if (c.X !== undefined) { const X = p.x - c.X, Z = p.z - c.Z, l = X * c.dx + Z * c.dz, s = X * -c.dz + Z * c.dx; if (l > -1.5 && l < 22 && Math.abs(s) < 1.65) side = s > .3 ? -1.7 : s < -.3 ? 1.2 : -1.7; const vx = Math.sin(p.yaw) * p.v - c.dx * c.v, vz = -Math.cos(p.yaw) * p.v - c.dz * c.v; for (let t = 0; t < 1.9 && l > -1; t += .15) if (Math.hypot(X + vx * t, Z + vz * t) < 1.35) { want = 0; if (c.v > want) c.v = Math.max(want, c.v - 6 * dt); break; } want = this.yields(c, this.slip(c, want)); }
         if(c.X!==undefined) want=followDelivery(c,this.mopeds,want,this.wet);
+        if(scooterConflict(p,c))want=0;
         want = this.approach(c, main, want);
         want = c.impactBrake>0 ? 0 : signalSpeed(c, this.time.value, want, this.wet);
         c.v += Math.max((this.wet ? -6.8 : -9) * dt, Math.min(3.4 * dt, want - c.v)); c.dg = (c.dg || 0) + (side - (c.dg || 0)) * Math.min(1, dt * 2); this.step(c, dt, c.v, Math.max(1, c.edge.w * (c.edge.one ? .32 : .5) - 1) + c.dg); if (c.s >= c.edge.len) { this.next(c); if (c.off) { this.on.mopeds--; return; } }
@@ -681,10 +703,35 @@ export class Life {
       this.show(q,eye,q.yaw,pose);
       return;
     }
-    const W = this.city.walks; if (!q.paid && !q.off && this.spare(q, this.on.people, this.want.people, p, 45)) { q.off = true; this.on.people--; return; } if (q.off || Math.hypot(q.X - p.x, q.Z - p.z) > 105) { if (!q.off) { q.off = true; this.on.people--; } if (this.on.people >= this.want.people) return; const a = this.r() * 6.28, l = first ? 8 : 42, d = l + this.r() * (95 - l), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, i = W.pick(x, z, () => this.r()); if (i < 0 || this.level[2][this.kind(i)] < this.top * this.r()) return; W.put(q, i, () => this.r()); const g = W.pts, X = g[q.from * 2] + q.dx * q.s, Z = g[q.from * 2 + 1] + q.dz * q.s, D = Math.hypot(X - p.x, Z - p.z); if (D > 100 || D < (first ? 5 : 38)) return; q.off = false; q.carry=false; q.passing=null; q.notice=q.gaze=q.look=q.avoid=0; q.voice = null; q.encounter=null; q.approachAt=-Infinity; q.brushed=false; this.on.people++; q.keep = .12 + this.r() * .3; q.X = X - q.dz * q.keep; q.Z = Z + q.dx * q.keep; q.yaw = Math.atan2(q.dx, -q.dz); }
-    const dx = q.X - p.x, dz = q.Z - p.z, d = Math.hypot(dx, dz), w = this.react(q, p, dt, d, bell), over = W.over[q.link], g = W.pts; let pose = w;
+    const W=this.city.walks;
+    if(!q.paid&&!q.off&&this.spare(q,this.on.people,this.want.people,p,45)){
+      part(q);q.off=true;this.on.people--;return;
+    }
+    if(q.off||(q.X-p.x)**2+(q.Z-p.z)**2>11025){
+      if(!q.off){part(q);q.off=true;this.on.people--}
+      if(this.on.people>=this.want.people||(!first&&q.retry>this.time.value))return;
+      const a=this.r()*6.28,l=first?8:42,r=l+this.r()*(95-l);
+      // Stagger retries on sparsely connected streets instead of sampling
+      // every vacant slot on every frame.
+      q.retry=this.time.value+.07+.14*(a/6.28);
+      const i=W.pick(p.x+Math.cos(a)*r,p.z+Math.sin(a)*r,()=>this.r());
+      if(i<0||this.level[2][this.kind(i)]<this.top*this.r())return;
+      W.put(q,i,()=>this.r());
+      const g=W.pts,X=g[q.from*2]+q.dx*q.s,Z=g[q.from*2+1]+q.dz*q.s;
+      const D=(X-p.x)**2+(Z-p.z)**2;
+      if(D>10000||D<(first?25:1444))return;
+      if(!placeWalker(this,q,X,Z)){q.retry=this.time.value+.24;return}
+      q.off=false;q.carry=false;q.passing=null;
+      q.notice=q.gaze=q.look=q.avoid=q.watch=q.hop=0;
+      q.voice=null;q.encounter=null;q.approachAt=-Infinity;q.brushed=false;
+      q.lastHeel=undefined;
+      this.on.people++;
+      q.yaw=Math.atan2(q.dx,-q.dz);
+    }
+    const dx = q.X - p.x, dz = q.Z - p.z, d = Math.sqrt(dx*dx+dz*dz), w = this.react(q, p, dt, d, bell), over = W.over[q.link], g = W.pts; let pose = w;
     if (over && q.wait > 0) { q.wait += dt; q.ask = (q.ask || 0) - dt; if (q.ask <= 0) { q.ask = .3; if (q.wait > .6 && this.gap(q, p, fx, fz)) q.wait = 0; else if (q.wait > 14) { q.tired = true; const t = q.from; q.from = q.to; q.to = t; q.dx *= -1; q.dz *= -1; W.next(q, () => this.r()); } } }
     let pace = this.wet && !q.umbrella ? 1.24 : 1, stepAside = 0, shopping=0, nearest=2;
+    if(q.stroll)pace*=together(q,over,this.time.value,d<16);
     if (d < 50) {
       const key = Math.floor(q.X / 2) * 65536 + Math.floor(q.Z / 2);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
@@ -708,7 +755,7 @@ export class Life {
           const together = other.dx * q.dx + other.dz * q.dz > .6;
           if (together && front > 0 && Math.abs(lateral) < .57) {
             const follow = other.wait > 0 || other.order ? 0 : other.pace / q.pace;
-            pace = Math.min(pace, Math.max(0, follow + (front - 1.08) * 1.8));
+            pace = Math.min(pace, Math.max(0, follow + (front - (q.spacing||1.08)) * 1.8));
           }
           // Oncoming walkers pass on the right, a queue fans out at the kerb.
           const side = together && lateral > 0 ? -1 : 1;
@@ -762,9 +809,12 @@ export class Life {
       if(Math.abs(desired)<=.05) desired=0;
     }
     // Change lateral direction over the next planted step.
-    const contactPhase=Math.abs(Math.sin((q.ph-.16)*Math.PI*2));
     q.avoid ??= 0;
-    q.avoid+=(desired-q.avoid)*Math.min(1,dt*(3.25+contactPhase*2.8));
+    if(desired||q.avoid){
+      const contactPhase=Math.abs(Math.sin((q.ph-.16)*Math.PI*2));
+      q.avoid+=(desired-q.avoid)*Math.min(1,dt*(3.25+contactPhase*2.8));
+      if(!desired&&Math.abs(q.avoid)<.0001)q.avoid=0;
+    }
     const k=1-Math.exp(-dt*4), s=Math.min(q.s,q.len);
     const offset=over && !hold ? q.keep*2.2 : q.keep+q.avoid;
     const mx=(g[q.from*2]+q.dx*s-q.dz*offset-q.X)*k;
@@ -793,7 +843,7 @@ export class Life {
     q.stepVZ=dt>0?stepZ/dt:0;
     const across=moving && !over ? q.dx*stepZ-q.dz*stepX : 0;
     const forward=q.dx*stepX+q.dz*stepZ;
-    const distance=Math.hypot(stepX,stepZ);
+    const distance=Math.sqrt(stepX*stepX+stepZ*stepZ);
     if(w<0 && distance>dt*.12) {
       q.ph+=distance/this.stride(q);
       pose=-1;
@@ -804,7 +854,8 @@ export class Life {
       const look=Math.atan2(-dx,dz)-q.yaw-turn;
       turn+=Math.max(-1,Math.min(1,Math.atan2(Math.sin(look),Math.cos(look))))*q.attention;
     }
-    q.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*7));
+    if(Math.abs(turn)>Math.PI)turn=Math.atan2(Math.sin(turn),Math.cos(turn));
+    q.yaw+=turn*(1-Math.exp(-dt*7));
     this.show(q,eye,w<0?q.yaw:Math.atan2(-dx,dz),pose,q.hop?Math.sin(q.hop/.45*Math.PI)*.16:0);
   }
   /** What kind of street a piece of pavement belongs to. */
@@ -848,6 +899,9 @@ export class Life {
     const cells = this.footways ||= new Map();
     cells.clear();
     for (const q of this.people) if (!q.off) {
+      // Slots leaving the spawn disc can be reused this frame. Keep their
+      // previous position out of the list to avoid linking the slot twice.
+      if((q.X-p.x)**2+(q.Z-p.z)**2>11025)continue;
       const key = Math.floor(q.X / 2) * 65536 + Math.floor(q.Z / 2);
       q.behind = cells.get(key);
       cells.set(key, q);
@@ -984,4 +1038,4 @@ export class Life {
 }
 const WOMEN = [1, 2, 4, 6]; // places in the cast
 const P = {}, P2 = {}, P3 = {};
-const BUS = new THREE.Color('#8f1216'), LEAD = new THREE.Color(0, 0, 0), REAR = new THREE.Color(1, 0, 0), SET = [[0, 1, 0], [-8.15, 0, 0], [-15.8, 0, 0], [-23.95, 1, 1], [-32.9, 1, 0], [-41.05, 0, 0], [-48.7, 0, 0], [-56.85, 1, 1]] /* two trams of four cars, coupled */, ONEM = new THREE.Matrix4(), ONE = ONEM.elements;
+const BUS = new THREE.Color('#8f1216'), LEAD = new THREE.Color(0, 0, 0), REAR = new THREE.Color(1, 0, 0), ONEM = new THREE.Matrix4(), ONE = ONEM.elements;

@@ -6,6 +6,7 @@ import {storefronts} from './fronts.js';
 import {destination} from './address-book.js';
 import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
 import { showRecovery } from './recovery.js';
+import { tramScan, tramAhead } from './tram-safety.js';
 import { clearApproach, pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
@@ -452,6 +453,8 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
   // looks three seconds ahead: a little to one side, a little slower, or a stop, whichever is safe with the least fuss
   if (--lookAt < 0) {
     lookAt=crossing?2:5;
+    const trains=crossing?tramScan(G.life,b):null;
+    const stopped=trains?tramAhead(trains,0,0):9;
     let best=1e9;
     const reach=Math.max(5,Math.hypot(p.x-b.x,p.z-b.z));
     // If even the centre candidate is blocked, brake instead of repeating
@@ -464,14 +467,20 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
       }else if(w && G.city.clearance(X,Z,1)<.8)continue;
       const yaw=b.yaw+d+Math.atan2(w,reach);
       for(const k of [1,.55,0]){
-        const t=G.life.ahead(b,yaw,Math.max(b.v*k,max*k));
+        const v=Math.max(b.v*k,max*k);
+        let t=G.life.ahead(b,yaw,v);
+        if(trains)t=v?tramAhead(trains,yaw,v,t):Math.min(t,stopped);
         const cost=Math.abs(w)*1.3+(1-k)*5+Math.abs(w-self.w)*.8+(t<3?5+(3-t)*5:0);
         if(cost<best){best=cost;self.next=w;self.k=k;self.t=t;}
       }
     }
     // A turn takes time. Brake for an imminent contact on the current
     // heading even if the preferred future heading is already clear.
-    if(crossing && b.v>1 && G.life.ahead(b,b.yaw,b.v)<.8)self.k=0;
+    if(crossing && b.v>1){
+      // A hard stop is unsafe if it strands the rider on the tracks.
+      const rail=trains && stopped>=1.2 && tramAhead(trains,b.yaw,b.v,1)<1;
+      if(rail || G.life.ahead(b,b.yaw,b.v)<.8)self.k=0;
+    }
     self.w=self.next;
     if(self.k<1 && self.t>2 && ++self.n%9===0 && !(rung>0))act.bell();
   }

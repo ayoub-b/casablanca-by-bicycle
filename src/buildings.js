@@ -1,4 +1,5 @@
 import {streetRelief} from './street-relief.js';
+import {observedWall} from './observed-blocks.js';
 import {streetFinish,retailFront} from './axis-height.js';
 import {wallCover} from './wall-cover.js';
 import {planElevations} from './elevations.js';
@@ -561,6 +562,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
         let [x1, z1, x2, z2] = [r[j], r[j + 1], r[i], r[i + 1]]; if (ccw === (ri > 0)) [x1, z1, x2, z2] = [x2, z2, x1, z1];
         const len = Math.hypot(x2 - x1, z2 - z1); if (len < .05) continue;
+        if(b.observed&&!ri&&observedWall(b,t,x1,z1,x2,z2,TOOLS,ledge))continue;
         const R = !ri && b.round, k0 = R ? i / 2 - R.i - 1 : -1; if (R && k0 >= 0 && k0 < R.n) { // one step of a rounded corner
           const flip = ccw === (ri > 0), k = flip ? R.n - 1 - k0 : k0; wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed, b.style, col, k * R.len / R.n, R.len);
           if (k === 0) { const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), full = form===4 || !office && (b.seed * 43) % 1 < .62; let pts = []; for (let q = 0; q <= R.n; q++) pts.push([r[(R.i + q) * 2], r[(R.i + q) * 2 + 1]]); if (flip) pts.reverse(); const out = d => pts.map(([x, z]) => [R.x + (x - R.x) * (1 + d / R.r), R.z + (z - R.z) * (1 + d / R.r)]); const tc = tone(col), along = (o, y, k) => { for (let q = 1; q < o.length; q++) { const [a, d] = o[q - 1], [e, h] = o[q], l = Math.hypot(e - a, h - d) || 1; set(k, { x: (a + e) / 2, z: (d + h) / 2, y, yaw: Math.atan2(h - d, e - a), s: l / 2, sy: 1, sz: 1, color: tc }); } };
@@ -602,7 +604,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
         // The normal construction path creates the fallback wall exactly once.
         // Keep streets, counter exclusions, occupied cells and cafe collisions.
         const firstBal=bal.length, firstAwn=awn.length;
-        const retail=!ri&&n>0&&finish?.market&&retailFront(city,b,x1,z1,x2,z2,len);
+        const retail=!ri&&n>0&&finish?.market&&retailFront(city,b,x1,z1,x2,z2,len,finish.street);
         const counter = !fine && !ri && n ? streets.add(city,b,x1,z1,x2,z2,len,n) : null;
         if(!fine && !counter && !ri && b.style===1 && arcadeFront(x1,z1,x2,z2,n)){
           const {top,depth}=passage(scene,city,sky,x1,z1,x2,z2,n);
