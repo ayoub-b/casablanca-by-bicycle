@@ -62,3 +62,52 @@ function controlled(c, distance) {
   return c.edge.signals?.some(line => line.dir===c.dir &&
     line.s >= c.s+distance-14 && line.s <= c.s+distance+2);
 }
+
+// A rider with a foot down can pivot a whole wheelbase into the lane.
+// Allow the turn even as the rider changes heading. If there is no room
+// to move away, slow before the bumper reaches the rider.
+export function passSpeed(c,p,want) {
+  if(c.X===undefined || p.vehicle!=='bicycle' || Math.abs(p.v)>=1.65)return want;
+  const x=p.x-c.X,z=p.z-c.Z,f=x*c.dx+z*c.dz,s=z*c.dx-x*c.dz;
+  const width=c.model==='bus'?1.25:.9;
+  const clearance=width+1.23;
+  if(f<=-c.half-1 || f>=26 || Math.abs(s)>=clearance)return want;
+  const lane=c.edge.one?0:Math.min(c.edge.w*.22,3.2);
+  const most=Math.max(0,c.edge.w*.5-width);
+  c.dodge=Math.max(-most-lane,Math.min(most-lane,(c.dg||0)+s-(s>=0?clearance:-clearance)));
+  return f>0 && Math.abs(s)<width+1.08?Math.min(want,Math.max(0,(f-c.half-1.6)*1.1)):want;
+}
+
+// On a new edge the nominal lane can move sideways by several metres.
+// Hold the passing side until the rear clears the bicycle. Constrain the
+// target on the road, before Life.step applies its normal movement limits.
+const lanePoint={};
+export function mergeOffset(c,p,offset) {
+  if(c.X===undefined || p.vehicle!=='bicycle')return offset;
+  const x=c.X-p.x,z=c.Z-p.z;
+  if(Math.abs(x)>14 || Math.abs(z)>14)return offset;
+  const e=c.edge,r=e.path.at(c.dir>0?c.s:e.len-c.s,lanePoint);
+  const dx=r.dx*c.dir,dz=r.dz*c.dir;
+  if(dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<.94)return offset;
+  const front=x*dx+z*dz,side=z*dx-x*dz;
+  if(Math.abs(front)>c.half+2.75 || Math.abs(side)<.95)return offset;
+  const line=(r.z-p.z)*dx-(r.x-p.x)*dz;
+  const margin=c.model==='bus'?2.25:2.05;
+  const target=side>0?Math.max(offset,margin-line):Math.min(offset,-margin-line);
+  if(target===offset)return offset;
+  const allowed=Math.max(0,e.w*.5-(c.model==='bus'?1.25:.9));
+  return Math.max(-allowed,Math.min(allowed,target));
+}
+
+// Perpendicular crossings can fall between the ordinary 150 ms samples.
+// Use the continuous closest approach and leave room for both wheelbases.
+export function scooterConflict(p,c) {
+  if(c.X===undefined || p.vehicle!=='bicycle')return false;
+  const x=p.x-c.X,z=p.z-c.Z,f=x*c.dx+z*c.dz;
+  if(f<1.6 || f>24 || Math.abs(x)>26 || Math.abs(z)>26)return false;
+  const fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+  if(Math.abs(fx*c.dx+fz*c.dz)>.7)return false;
+  const a=fx*p.v-c.dx*c.v,b=fz*p.v-c.dz*c.v;
+  const t=Math.max(0,Math.min(1.9,-(x*a+z*b)/(a*a+b*b||1)));
+  return (x+t*a)**2+(z+t*b)**2<2.65**2;
+}

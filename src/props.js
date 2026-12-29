@@ -132,7 +132,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     S(talls, fronds(44, 5, 13, 1, .62), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(talls, fronds(30, 3, 13, 1.2, .62), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(talls, fronds(PHONE?11:14, 2, 13, 1.8, .62, PHONE), leaf, { min: 240, max: 1500, cap: 3000 }), S(talls, palmTrunk(13, 10, .62), bark, { max: 150, cap: 500, shadow: true }), S(talls, palmTrunk(13, 5, .62, PHONE), bark, { min: 150, max: 1100, cap: 2500 }),
     S(benches, new Shape().box(1.7, .05, .13, { at: [0, .45, -.16], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, 0], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, .16], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .66, .26], rot: [.2, 0, 0], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .84, .30], rot: [.2, 0, 0], color: '#7a5230' }).box(.06, .45, .42, { at: [-.7, .22, .03], color: '#23282a' }).box(.06, .45, .42, { at: [.7, .22, .03], color: '#23282a' }).build(), plain, { max: 140, cap: 200, shadow: true }),
     ...[0, 1].flatMap(k => { const l = trees.filter((_, i) => i % 2 === k); return [S(l, ficus(330, .62, k), leaf, { max: 45, cap: 90, shadow: true, step: 8 }), S(l, ficus(110, 1.0, k), leaf, { min: 45, max: 170, cap: 450, shadow: true }), S(l, ficus(40, 1.5, k), leaf, { min: 170, max: 1200, cap: 2000 }), S(l, ficusTrunk(9, k), bark, { max: 42, cap: 90, shadow: true, step: 8 }), S(l, ficusTrunk(5, k, 3), bark, { min: 42, max: 140, cap: 300, shadow: true })]; }), S(flat, ficus(380, .56, 2), leaf, { max: 42, cap: 50, shadow: true, step: 8 }), S(flat, ficus(120, .95, 2), leaf, { min: 42, max: 160, cap: 200, shadow: true }), S(flat, ficus(44, 1.45, 2), leaf, { min: 160, max: 1100, cap: 900 }), S(flat, ficusTrunk(8, 2, 5), bark, { max: 34, cap: 40, shadow: true, step: 8 }), S(flat, ficusTrunk(4, 2, 2), bark, { min: 34, max: 260, cap: 300, shadow: true }), S(trees, new THREE.CylinderGeometry(.13, .2, 3, 5).translate(0, 1.5, 0), bark, { min: 120, max: 700, cap: 2000 }),
-    S(lamps, lamp, plain, { max: 320, cap: 900 }), S(lamps, head, headM, { max: 700, cap: 2500 }), S(lamps, pool, poolM, { max: 420, cap: 1200 }),
+    S(lamps, lamp, plain, { max: 320, cap: 900, rigid:city.atlas?.network }), S(lamps, head, headM, { max: 700, cap: 2500, rigid:city.atlas?.network }), S(lamps, pool, poolM, { max: 420, cap: 1200 }),
     S(beside(city.signals, .5), sig, lampsMaterial, { max: 260 }), S(beside(city.stops, 1.3), stop, plain, { max: 300, shadow: true }),
     ...models.flatMap(([k,g])=>{
       const l=cars.filter(c=>c.model===k);
@@ -146,7 +146,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.lowMax=mid.lowMin=26;
       near.step=mid.step=far.step=3;
       return [near,mid,far];
-    }), S(cars, ...underShade(1.75, 4.2), { max: 220, cap: 500 })];
+    }), S(cars.concat(covered), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
   if(city.atlas?.network){
     // Use the existing lighter crowns earlier on low settings. Link their
     // refreshes so a passing tree stays in exactly one detail band.

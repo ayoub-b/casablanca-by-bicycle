@@ -1,3 +1,4 @@
+import { courierOverlap } from './impact.js';
 import { cancelStop, offerStop, stopSpeed, nearRider } from './curbside.js';
 // Couriers use the same directed road graph and signals as the cars. Distances
 // are in metres, with positive offsets to the right of the direction of travel.
@@ -187,6 +188,7 @@ function safeSpeed(life,c,p,want) {
 // A planner can miss a newly occupied slot between two successive scans.
 export function clearDelivery(life,c,p,x,z,yaw) {
   const dx=Math.sin(yaw), dz=-Math.cos(yaw);
+  if(courierOverlap(p,x,z,dx,dz))return false;
   for(let n=-1;n<=1;n++) {
     const a=x+dx*n*.58,b=z+dz*n*.58;
     if(life.city.clearance(a,b,.49)<.46 || nearRider(p,a,b,p.vehicle==='carrossa'?.48:1.1)) return false;

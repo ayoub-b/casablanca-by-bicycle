@@ -39,12 +39,13 @@ function swath(track){
     }
     return false;
   }
-  const clip=([roads,plots,green,trees,names])=>[
+  const clip=([roads,plots,green,trees,names,recovered=[]])=>[
     roads.filter(keepRoad),
     plots.filter(b=>nearby(b[3][0][0]/10,b[3][0][1]/10,45)),
     green.filter(r=>nearby(r[0]/10,r[1]/10,105)),
     trees.filter(t=>nearby(t[0]/10,t[1]/10)),
-    names.filter(t=>nearby(t[1],t[2],-65))
+    names.filter(t=>nearby(t[1],t[2],-65)),
+    recovered.filter(b=>nearby(b[3][0][0]/10,b[3][0][1]/10,10))
   ];
   const touches=key=>{
     const [u,v]=key.split('_').map(q=>(Number(q)+.5)*tileSize);

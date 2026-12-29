@@ -16,11 +16,11 @@ function ids(mesh){
   return result.sort((a,b)=>a-b);
 }
 let clipped=0,all=0;
-for(const max of [24,135])for(const cap of [41,450])for(const reach of [.56,1]){
+for(const rigid of [false,true])for(const max of [24,135])for(const cap of [41,450])for(const reach of [.56,1]){
   Scatter.reach=reach;
-  const make=()=>new Scatter(scene,points,g,mat,{max,cap,shadow:true,cast:58});
-  const base=make(),test=make(),m=test.mesh;
-  test.trimLeaves();
+  const make=(rigid=false)=>new Scatter(scene,points,g,mat,{max,cap,rigid,shadow:true,cast:58});
+  const base=make(),test=make(rigid),m=test.mesh;
+  if(!rigid)test.trimLeaves();
   for(let i=0;i<80;i++){
     const yaw=.079*i,x=Math.cos(yaw)*6,z=Math.sin(yaw)*7;
     for(const s of [base,test])s.update(x,z,false,yaw,.73);
@@ -36,7 +36,7 @@ for(const max of [24,135])for(const cap of [41,450])for(const reach of [.56,1]){
     all+=full;clipped+=full-m.count;
     for(let j=m.count;j<full;j++){
       m.getMatrixAt(j,matrix);
-      sphere.copy(g.boundingSphere);sphere.radius+=.46;sphere.applyMatrix4(matrix);
+      sphere.copy(g.boundingSphere);if(!rigid)sphere.radius+=.46;sphere.applyMatrix4(matrix);
       assert(!frustum.intersectsSphere(sphere));
     }
     m.onAfterRender();

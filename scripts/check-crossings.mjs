@@ -26,7 +26,7 @@ for(const t of trips){
   const directions=new Directions(track);
   assert.ok(directions.turns.length>0);
   total+=track.length;
-  peak=Math.max(peak,parts.reduce((n,[r,h])=>n+r.length+h.length,0));
+  peak=Math.max(peak,parts.reduce((n,[r,h,,,,f=[]])=>n+r.length+h.length+f.length,0));
   if(!process.argv.includes('--all')&&t.id!=='atlantique')continue;
   const raw=json('data/city');
   linkDistrict(raw,study);

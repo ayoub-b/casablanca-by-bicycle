@@ -1,3 +1,4 @@
+import {TRAM_SET} from './tram-safety.js';
 // Pick a walking-speed line when normal steering has been stopped for a
 // few seconds. Only the assisted rider uses this. All motion still goes
 // through the usual bicycle model, braking, contacts and impact response.
@@ -27,10 +28,10 @@ function room(city,life,bike) {
   }
   for(const t of life.trams) {
     const k=t.path.at(t.s);
-    if(Math.hypot(k.x-bike.x,k.z-bike.z)>58)continue;
-    for(let i=0;i<32;i+=4){
-      const p=t.path.at(t.s-i);
-      close.push({...p,v:t.v,h:2.9,w:1.98});
+    if(Math.hypot(k.x-bike.x,k.z-bike.z)>90)continue;
+    for(const [offset] of TRAM_SET){
+      const p=t.path.at(t.s+offset);
+      close.push({...p,v:t.v,h:5.2,w:1.98});
     }
   }
   // Existing close contact may be cleared, never made deeper.

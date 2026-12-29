@@ -201,7 +201,8 @@ function queueRows(attribute,first,end){
 // of rows, no new uploads. Animated meshes need a local displacement bound.
 const rigidView=new THREE.Matrix4(), rigidFrustum=new THREE.Frustum();
 const rigidMatrix=new THREE.Matrix4(), rigidSphere=new THREE.Sphere();
-function trimRigid(mesh,padding=0){
+export function trimRigid(mesh,padding=0){
+  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
   let count;
   mesh.onBeforeRender=(renderer,scene,camera)=>{
     count=mesh.count;
@@ -259,10 +260,10 @@ export class Scatter {
     const max=K<=.6 ? this.lowMax ?? this.max : this.max;
     const c = this.cell, r = Math.max(this.floorRange || 0, max * K), lo = min * K, e = this.mesh.instanceMatrix.array, col = this.mesh.instanceColor?.array, S = this.caster.castShadow ? Math.min(this.cast,local) : 30, C = c * .71, short = this.short = r <= S && yaw !== null, fx = Math.sin(yaw), fz = -Math.cos(yaw), cone = Math.cos(half + (K<=.6?.245:.32)), late = this.late ||= []; let n = 0; late.length = 0;
     // A draw can only drop a contiguous suffix. Put likely off-axis
-    // facade ornaments there, preserving selection under a hard cap. The
+    // objects there, preserving selection under a hard cap. The
     // estimate never rejects anything: trimRigid checks the current camera
     // against every omitted instance, even mid-turn between update calls.
-    const fringe=(this.facade||this.plant) && yaw!==null && half<1.46 && this.fringe;
+    const fringe=yaw!==null && half<1.46 && this.fringe;
     const edge=fringe?Math.cos(half+.13):0;
     let limit=this.cap;
     const mobileTrim=this.facade && K<1;

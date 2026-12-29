@@ -44,11 +44,11 @@ Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orie
 
 Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 63 fiches comprennent environ 8,2 km de tunnels écartés et 8,5 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
 
-Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 989 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même endroit et à la même heure, avant et après les retouches de végétation et de clôtures.
+Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 989 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même départ à 14 h. Les versions récentes placent le vélo plus à droite si la voie est libre.
 
 ## Données et limites du rendu
 
-Les 57 mailles de 2 400 m contiennent 55 331 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 20 075 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
+Les 57 mailles de 2 400 m contiennent 55 331 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
 
 Au-delà de la carte de base, les rues sont retenues à proximité des axes, généralement dans les 300 m. Les bâtiments OSM sont sélectionnés jusqu’à 205 m et les emprises Microsoft jusqu’à 158 m après exclusion des conflits avec les rues, les parcs et les constructions existantes. La géométrie, les hauteurs absentes, les matériaux et les commerces restent des approximations. Le relief des échangeurs n’est pas reproduit.
 
@@ -57,6 +57,12 @@ Sur la route d’Azemmour, les emprises individuelles disponibles sont rares. Le
 Les liens de départ chargent seulement les mailles voisines. Un rayon de 1 050 m est conservé autour du départ et des bandes de 480 m autour de points voisins de la même rue, jusqu’à 4 km du départ. Des secteurs peuvent être isolés. Le plan permet de reprendre la balade sur un autre tronçon. Les géométries des mailles sont encodées par différences en décimètres depuis 33,595° N, 7,62° O, x vers l’est, z vers le sud. Les départs et les lieux utilisent des mètres. Les tableaux contiennent successivement rues, bâtiments, espaces verts, arbres et lieux.
 
 Depuis la racine, lancer `node scripts/check-network.mjs` pour contrôler les correspondances entre fiches et départs, la présence de la route dans la découpe locale et les dégagements sur le réseau assemblé. Ces tests ne remplacent pas une balade en 3D sur chaque rue.
+
+## Façades en bord de chaussée
+
+Parmi les emprises Microsoft, 4 669 volumes proches des axes sont conservés dans le sixième champ des mailles. Pour 4 528, on a retiré des parties en conflit avec le trottoir, une construction ou un autre obstacle en préservant au moins 70 % de la surface. Le jeu les charge à moins de 320 m des points du secteur en balade locale et au voisinage du tracé en traversée. Les 4 669 apparaissent dans les données chargées depuis au moins un départ. Les secteurs de 2 008 départs de 344 fiches en contiennent, parfois hors champ. Le script `node scripts/check-frontage-clearance.mjs` sonde les contours au maximum tous les deux mètres contre le reste de la ville.
+
+Une correction porte sur la typologie de 573 volumes. Les indications d’usage OSM guident directement 133 corrections. Les autres reposent sur le tissu urbain, les parcelles mitoyennes et la lecture de trois secteurs. Les vues frontales et latérales de Carte.ma 3001698, 001630 et 2000887 guident les teintes et les vitrines de la Grande Ceinture, de l’avenue Réda Guédira et du rond-point Georges. Les enseignes, les hauteurs estimées et l’activité commerciale ne constituent pas un relevé actuel des adresses.
 
 ## Tramway et bus
 
@@ -68,7 +74,7 @@ Les [Irizar](https://commons.wikimedia.org/wiki/File:Casabus-irizar-2020.jpg), l
 
 ## Le long des axes
 
-[Comparer sept rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les quatre autres paires proviennent des travaux antérieurs sur les grands axes.
+[Comparer douze rues avant et après](https://ayoub-b.github.io/casablanca-by-bicycle/facades/comparaisons.html). Les vues montrent deux étapes du travail à la même heure dans le jeu. Les comparaisons de Zefzaf, Chouhada et Facultés portent sur les aménagements du tram et de ses abords. Les prises de Bouziane, de Grande Ceinture, de Réda Guédira, de Bourgogne et du rond-point Georges montrent aussi le changement de position du vélo dans la voie.
 
 Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets retenus. Les 1 033 tronçons de mur et de clôture totalisent 47,06 km, après interruption aux accès, chaussées et constructions. Les 206 positions d’arbres sont déduites d’alignements cartographiés. Les 131 zones de végétation, 125 terrains de sport, 76 parkings et 142 surfaces de terre incluent des secteurs déjà représentés en vert dans les données de base. Les objets portant un identifiant négatif sont des détails interprétés d’après une prise Carte.ma. Le terrain sec et les 112 arbustes de Zefzaf se réfèrent à la vue 3002968. Sur 2 772 départs, 2 351 chargent au moins un de ces éléments dans le secteur, qui peut dépasser le champ de vision du joueur.
 
@@ -76,9 +82,21 @@ Le fichier `verges.json` conserve les identifiants OpenStreetMap des objets rete
 
 ## Pendant la balade
 
+En balade locale, le repère du plan reste fixe et la position du vélo se décale à droite si la chaussée, les rails et les obstacles le permettent. Le jeu vérifie les quatre premiers mètres. Une vue partagée conserve ses coordonnées. Les marcheurs alternent les déplacements seuls et en binômes. Le pilote anticipe le passage des rames en mouvement et la circulation tient compte du guidon pendant un virage.
+
+Contrôles de simulation avec `node scripts/check-road-starts.mjs`, `node scripts/check-tram-drive.mjs --full`, `node scripts/check-rider-clearance.mjs` et `node scripts/check-strollers.mjs`.
+
 Dans le menu d’une traversée, le guidage au sol propose **Carte**, **Virages** et **Continu**. Virages est le réglage de départ. Le bouton 360° indique la direction du vélo quand on regarde sur le côté. Les groupes de pigeons réagissent à l’approche et à la sonnette sur certains trottoirs de jour et par temps sec. Le guidage automatique teste le dégagement entre le guidon et plusieurs points de passage. La circulation reste simulée et des collisions restent possibles.
 
 Contrôles supplémentaires avec `node scripts/check-verges.mjs`, `node scripts/check-leaf-trim.mjs`, `node scripts/check-gap.mjs`, `node scripts/check-route-guide.mjs` et `node scripts/check-street-flock.mjs`.
+
+## Passages piétons et façades des boulevards de l’est
+
+Les départs du réseau ajoutent au total 848 passages piétons issus de nœuds OpenStreetMap. Pour 266, les attributs signalent explicitement un marquage. Pour les 582 autres, le tag historique `crossing=uncontrolled` est interprété comme un passage marqué sans feux. La peinture et son état actuel restent incertains. Les archives Carte.ma 2001702 et 1003341 montrent des bandes au sol, alors que le marquage est peu lisible sur la vue 3003320.
+
+La sélection écarte les nœuds éloignés de plus de 90 cm de l’axe, les changements de direction ambigus aux carrefours et les conflits avec le bâti, les clôtures ou le tram. Le jeu oriente les bandes selon la chaussée locale et ménage les bordures, sans ajouter de lien de circulation piétonne. Sur la carte assemblée, 2 091 départs ont au moins un passage dans leur secteur de chargement, parfois hors du champ de vision. Le contrôle `node scripts/check-road-crossings.mjs` teste neuf points par traversée et vérifie aussi les six volumes suivants.
+
+Sur le [boulevard Mohamed Bouziane](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-va), les archives 3003704 à 3003706 montrent une longue rangée de commerces sous les appartements et trois pignons rouges en face. Sur le [boulevard Ali Yata](https://ayoub-b.github.io/casablanca-by-bicycle/?place=route-k4), les vues 3002579 à 3002583 ont guidé le traitement de deux bâtiments industriels. Les emprises sont conservées. Les hauteurs, le découpage des devantures et les teintes restent estimés. Le talus à droite d’Ali Yata demeure plat dans le jeu.
 
 ## Crédits
 

@@ -19,12 +19,12 @@ for(const slug of ['route-01','route-zzz','route-','route-../','atlas-c1'])
 const raw=json('data/city'),parts=catalog.keys.map(read);
 const original=raw.edges.length;
 const lines=new Set();
-for(const [ways,plots] of parts){
+for(const [ways,plots,,,,fitted=[]] of parts){
   for(const [k,w,,,pts] of ways){
     assert.ok(k>=0&&k<=6&&w>0&&pts.length>=4&&pts.every(Number.isFinite));
     lines.add(pts);
   }
-  for(const [h,,,rings] of plots)assert.ok(h>0&&rings[0].length>=6&&rings[0].every(Number.isFinite));
+  for(const [h,,,rings] of [...plots,...fitted])assert.ok(h>0&&rings[0].length>=6&&rings[0].every(Number.isFinite));
 }
 // Assemble once for spatial queries. Keep the encoded polyline references
 // to check each actual local cut contains the road supporting the rider.
@@ -43,7 +43,7 @@ for(const [i,r] of roads.entries()){
     if(photo){assert.match(photo,/^[0-9]+$/);photos++}
     const ride=await networkStart(slug,read);
     assert.equal(ride.fr,r.name);
-    maxLocal=Math.max(maxLocal,ride.parts.reduce((n,[w,h])=>n+w.length+h.length,0));
+    maxLocal=Math.max(maxLocal,ride.parts.reduce((n,[w,h,,,,f=[]])=>n+w.length+h.length+f.length,0));
     const q=studyStart(city,ride);
     assert.ok(q&&Math.hypot(q.x-x,q.z-z)<=6,slug);
     assert.ok(city.clearance(q.x,q.z,2)>=1.2&&!city.roof(q.x,q.z)&&!city.inSea(q.x,q.z),slug);
