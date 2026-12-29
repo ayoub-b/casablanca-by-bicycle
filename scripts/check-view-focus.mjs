@@ -48,6 +48,6 @@ for(const sector of new Set(records.map(r=>r[6]))){
 
 
 assert.equal(counts.back,0);
-assert.ok(counts.selected>=99);
+assert.equal(counts.selected,records.length);
 console.log({counts,lost});
 process.exit(0);

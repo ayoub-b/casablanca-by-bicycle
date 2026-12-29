@@ -17,6 +17,34 @@ const landmarks=[
   key,x,z,height,radius,point:streetViews.find(s=>s.slug===key)||PLACES.find(s=>s.id===key)
 }));
 
+// The plain capped boundary in props.js reaches 2.33 m. Identify its
+// exact endpoints before looking over it. Other barriers (including those
+// with the same collision radius), garden gates and foliage stay opaque.
+// Keep this lazy index off the movement/collision path.
+const boundaries=new WeakMap();
+function aboveWall(city,s,t,height){
+  if(!city.walls||!Number.isFinite(height)||s[4]!==Math.fround(.15)||
+     1.6+t*(height-1.6)<2.57)return false;
+  let byX=boundaries.get(city);
+  if(!byX){
+    byX=new Map();
+    for(const w of city.walls){
+      if(w.hedge||w.gate||w.seed!==undefined)continue;
+      const p=w.pts;
+      for(let i=2;i<p.length;i+=2){
+        const x=p[i-2];
+        if(!byX.has(x))byX.set(x,[]);
+        byX.get(x).push(p[i-1],p[i],p[i+1]);
+      }
+    }
+    boundaries.set(city,byX);
+  }
+  const ends=byX.get(s[0]);
+  if(ends)for(let i=0;i<ends.length;i+=3)
+    if(ends[i]===s[1]&&ends[i+1]===s[2]&&ends[i+2]===s[3])return true;
+  return false;
+}
+
 // Test the whole sight line against the collision grid. A fixed number of
 // roof samples misses thin walls. A wall exactly at the focal point is the
 // storefront itself. Don't retain any of the grid's borrowed segment arrays.
@@ -29,7 +57,10 @@ export function openSight(city,b,p){
     const cross=dx*ez-dz*ex;
     if(Math.abs(cross)>.00001){
       const t=(ax*ez-az*ex)/cross,u=(ax*dz-az*dx)/cross;
-      if(u>=0&&u<=1&&t>0&&t<.99995){clear=false;return}
+      if(u>=0&&u<=1&&t>0&&t<.99995){
+        if(!aboveWall(city,s,t,p.height))clear=false;
+        return;
+      }
     }
     const a=dx*ax+dz*az,c=dx*az-dz*ax;
     if(Math.abs(cross)<.00001&&Math.abs(c)<.00001){
@@ -55,7 +86,7 @@ export function visible(city,b,p,active){
   const dx=b.x-p.x,dz=b.z-p.z,dd=dx*dx+dz*dz;
   if(dd>p.radius*p.radius||dd<9)return false;
   // Do not frame the reverse of a wall or an unreadable edge-on sign.
-  if((p.shop||p.elevation)&&dx*p.dz-dz*p.dx<.32*Math.sqrt(dd))return false;
+  if((p.shop||p.elevation||p.district)&&dx*p.dz-dz*p.dx<.32*Math.sqrt(dd))return false;
   return openSight(city,b,p);
 }
 // Include only elevations whose detailed mesh has actually been loaded.
@@ -76,6 +107,7 @@ export function nearbySight(city,b,active,yaw,previous,elevations){
     candidates.push({p,score});
   }
   for(const p of landmarks)add(p,24);
+  if(city.districtSights)for(const p of city.districtSights)add(p,10);
   if(elevations)for(const e of elevations){
     if(e.mesh)add(elevationTarget(e),e.row[14]?12:4);
   }

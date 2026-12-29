@@ -38,10 +38,27 @@ export function buildGardens(scene, city, { leaf, bloom, lit, clutter }) {
       if (l < .8) continue; const n = Math.max(1, Math.round(l / 1.9)); if (green) for (let k = 0; k < n; k++) { const p = at((k + .5) * l / n), q = hash(p[0], p[1]), d = low ? -.34 : 0; hedge.push({ x: p[0] + nx * d, z: p[1] + nz * d, y: w.tall - (low ? .1 : .12), yaw: yaw + 0, s: low ? .85 : .9 + q * .25, sy: (low ? .95 : .85) + q * .45, sz: l / n / 1.96 * 1.04, color: GREEN[Math.floor(f(7.7) * 5)] }); }
       if (low) for (let k = 0; k < n; k++) { const p = at((k + .5) * l / n); rail.push({ x: p[0], z: p[1], y: w.tall + .08, yaw, s: 1, sy: 1, sz: l / n / 2, color: DOOR[f(5.3) < .5 ? 0 : 3] }); }
       if (pink && l > 3) for (let u = 1.5 + h * 2; u < l - 1; u += 3.4 + hash(u, x) * 6) { const p = at(u); boug.push({ x: p[0], z: p[1], y: w.tall + (green ? .35 : .05), yaw, s: 1 + hash(z, u) * .35, sy: .85 + hash(u, z) * .5, sz: .9 + hash(u, x) * .4, color: hue }); } } }
+  // Lateral views 1004136r and 2001199r. Short runs of greenery
+  // spilling over the masonry above the gate lintels. These follow
+  // three existing walls only, without planters on the pavement.
+  for(const [x,z,X,Z,starts] of [
+    [-4197.7,2388,-4156.5,2364.7,[5.2,12.3,14.7,17.1,23.1]],
+    [-768.6,3575,-769.4,3581.1,[1.45,3.98]],
+    [-773,3581.3,-775.5,3589.9,[1.56,4.14,6.71]]
+  ]){
+    const L=Math.hypot(X-x,Z-z),dx=(X-x)/L,dz=(Z-z)/L;
+    for(const d of starts){
+      const a=x+d*dx,b=z+d*dz;
+      if(city.roof(a-dz,b+dx)<6||city.roof(a+dz,b-dx))continue;
+      hedge.push({x:a+.34*dz,z:b-.34*dx,y:2.59,yaw:Math.atan2(-dx,dz),
+        s:.89,sy:.85+hash(a,b)*.09,sz:1.32,color:GREEN[3]});
+    }
+  }
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), G = k => { const s = new Shape(); leafOf[k](s); return s.build(); }, fence = new Shape(); for (let i = 0; i < 16; i++) fence.box(.018, .86, .018, { at: [0, .43, -.94 + i * .125], tint: 1 }); for (const y of [.06, .80]) fence.box(.03, .035, 2, { at: [0, y, 0], tint: 1 });
-  return { guards, scatters: [
+  const arrivalHedges=[S(hedge, over(120), leaf, { max: 34, cap: 160, shadow: true, step: 6 }), S(hedge, over(34, .46), leaf, { min: 34, max: 120, cap: 700, shadow: true })];
+  return { guards, arrivalHedges, scatters: [
     ...porticos(scene,city),
-    S(hedge, over(120), leaf, { max: 34, cap: 160, shadow: true, step: 6 }), S(hedge, over(34, .46), leaf, { min: 34, max: 120, cap: 700, shadow: true }), S(hedge, over(12, .75), leaf, { min: 120, max: 460, cap: 2600 }),
+    ...arrivalHedges, S(hedge, over(12, .75), leaf, { min: 120, max: 460, cap: 2600 }),
     S(boug, falls(120), bloom, { max: 36, cap: 90, shadow: true, step: 6 }), S(boug, falls(30, .42), bloom, { min: 36, max: 420, cap: 900, shadow: true }),
     S(sets[0], norfolk(17, 7), leaf, { max: 90, cap: 60, shadow: true }), S(sets[0], norfolk(9, 5), leaf, { min: 90, max: 1300, cap: 700 }), S(sets[1], ficus(230, .34, CYPRESS), leaf, { max: 50, cap: 60, shadow: true, step: 8 }), S(sets[1], ficus(50, .62, CYPRESS), leaf, { min: 50, max: 700, cap: 700 }),
     S(sets[2], ficus(170, .34, CITRUS), leaf, { max: 40, cap: 70, shadow: true, step: 8 }), S(sets[2], ficus(34, .7, CITRUS), leaf, { min: 40, max: 420, cap: 900 }), S(sets[3], ficus(110, .28, SHRUB), leaf, { max: 32, cap: 120, step: 8 }), S(sets[3], ficus(22, .58, SHRUB), leaf, { min: 32, max: 230, cap: 1200 }),

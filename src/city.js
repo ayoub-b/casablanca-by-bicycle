@@ -99,15 +99,19 @@ function footprint(points,x,z,angle) {
 }
 
 export class City {
-  constructor(d) {
+  // Only the live loader can transfer ownership of the encoded buffers.
+  // Keep the input intact for tools and tests that reuse a city snapshot.
+  constructor(d,consume=false) {
     this.southStart=d.southStart||{}; this.bounds = d.bounds; this.areas = d.areas || [d.bounds]; this.names = d.names.map(([fr, ar]) => [fr, (ar || '').replace(/[A-Za-zÀ-ÿ'’.-]+/g, '').trim()]); this.nodes = decode(d.nodes);
     this.edges = d.edges.map(([a, b, kind, w, side, one, name, pts], id) => { const path = new Path(decode(pts)); return { id, a, b, kind, w: w / 10, side: side / 10, one, name, path, pts: path.pts, len: path.length }; });
+    if(consume)d.nodes=d.names=d.edges=null;
     closeOumRabia(this,Path);
     restoreDistrictLinks(this,Path);
     applyCircles(this.edges);
     this.adj = Array.from({ length: this.nodes.length / 2 }, () => []);
     for (const e of this.edges) { this.adj[e.a].push(e); this.adj[e.b].push(e); }
     this.buildings = d.buildings.concat(d.infill || [],d.south || []).map(([h, style, seed, rings]) => ({ h: h / 10, style, seed: seed / 256, rings: rings.map(decode) })); for (const b of this.buildings) if (b.style === 5) { const r = b.rings[0]; let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; a = Math.abs(a / 2); if (a > 560) b.style = 2; else b.h = a < 45 ? 3.3 : a > 260 && Math.floor(b.seed * 256 + .5) / 256 * 3 % 1 > .75 ? 9.6 : 6.4; } // villas have one floor over the ground floor
+    if(consume)d.buildings=d.south=d.infill=null;
     { const f = this.buildings.find(b => b.h > 118 && b.rings[0].length === 8 && Math.hypot(b.rings[0][0] + 3798, b.rings[0][1] - 3485) < 45); if (f) f.bare = f.cfc = true; } // src/anfa.js draws the tower of Casablanca Finance City
     for (const [ids, o] of SPECIAL) for (const i of ids) Object.assign(this.buildings[i], o);
     // Approximate roof levels inferred from the visible storey counts.
@@ -178,6 +182,7 @@ export class City {
     { let x = 0, z = 0; this.garden = (d.garden || []).map(l => { const o = new Float32Array(l.length); for (let i = 0; i < l.length; i += 2) { o[i] = (x += l[i]) / 2; o[i + 1] = (z += l[i + 1]) / 2; } return o; }); }
     this.trams = d.trams.map(l => new Path(decode(l))); this.rails = d.rails.map(l => new Path(decode(l)));
 
+    if(consume)d.ground=d.walls=d.garden=d.trees=d.trams=d.rails=null;
     { // the white city turns its corners in a curve: some houses at a crossing get a rounded one
       const near = new Map(), key = (x, z) => Math.floor(x / 20) * 4096 + Math.floor(z / 20); this.adj.forEach((l, i) => { if (l.length > 2 && l.some(e => e.kind < 5)) { const k = key(this.nodes[i * 2], this.nodes[i * 2 + 1]); near.has(k) ? near.get(k).push(i) : near.set(k, [i]); } }); const crossing = (x, z) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of near.get(key(x + i * 20, z + j * 20)) || []) if (Math.hypot(this.nodes[n * 2] - x, this.nodes[n * 2 + 1] - z) < 19) return true; return false; };
       for (const b of this.buildings) { const q = b.rings[0], n = q.length / 2; if (b.skip || b.h < 10 || b.style !== 1 && b.style !== 2 || n < 4 || n > 14 || (b.seed * 61) % 1 > (b.style === 1 ? .8 : .45)) continue; let a = 0; for (let i = 0, j = n - 1; i < n; j = i++) a += q[j * 2] * q[i * 2 + 1] - q[i * 2] * q[j * 2 + 1]; const way = Math.sign(a);

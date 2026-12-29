@@ -30,6 +30,14 @@ for(const street of streetViews){
  glance(g,p);preset(g,'rear',true);assert.equal(g.glance,null);assert.equal(g.yaw,Math.PI);
 }
 const fake=s=>({solid:{near(x,z,r,f){f(s)}}}),b={x:0,z:0},p={x:10,z:1};
+{
+  const pts=Float32Array.of(6,-1,6,2),seg=[...pts,Math.fround(.15)];
+  const test={...fake(seg),walls:[{pts}]};
+  assert.ok(openSight(test,b,{...p,height:4}));
+  assert.ok(!openSight(test,b,{...p,height:2}));
+  for(const field of [{hedge:true},{gate:true},{seed:0},{pts:Float32Array.of(6,-1,6,3)}])
+    assert.ok(!openSight({...fake(seg),walls:[{pts,...field}]},b,{...p,height:6}));
+}
 assert.ok(!openSight(fake([1,-.5,1,.6,0]),b,p));
 assert.ok(!openSight(fake([9.7,.96,9.7,.98,0]),b,p));
 assert.ok(openSight(fake([10,-2,10,2,0]),b,p));

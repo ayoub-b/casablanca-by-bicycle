@@ -1102,7 +1102,7 @@ async function boot() {
   await wait(.45);
   const raw=JSON.parse(await new Blob(parts).text());
   if(study)atlas.linkDistrict(raw,study);
-  const city=new City(raw);
+  const city=new City(raw,!!raw.atlas?.network);
   // Crossings wholly inside the original map may not need any extension.
   if(study?.track&&!city.atlas)city.centralTrack=study.track.whole||study.track;
   parts.length=0;
