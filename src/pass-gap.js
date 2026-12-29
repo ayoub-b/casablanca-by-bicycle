@@ -7,13 +7,23 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const N=37,mid=(N*N-1)/2;
 const open=new Int16Array(N*N),prev=new Int16Array(N*N);
 const directions=[1,1+N,1-N,N,-N,N-1,-N-1,-1];
-function room(city,life,bike) {
+function room(city,life,bike,bound) {
   const close=[];
   // Leave the same side clearance around the wider motorbike and cart.
   const radius=bike.vehicle==='carrossa'?.91:bike.vehicle==='motorbike'?.62:bike.vehicle==='skateboard'?.44:.53;
   const extra=radius-.53;
   for(const list of [life.cars,life.mopeds])for(const c of list) {
     if(c.off || !(Math.hypot(c.X-bike.x,c.Z-bike.z)<12+c.v*1.6))continue;
+    // A stopped vehicle may still face across its new lane. At walking
+    // speed use the body heading and a margin over the actual body width.
+    if(bound && c.v<1.6 && Number.isFinite(c.yaw) && !bound.physical) {
+      close.push({x:c.X,z:c.Z,dx:Math.sin(c.yaw),dz:-Math.cos(c.yaw),v:c.v,h:c.half+.98,w:list===life.mopeds?.94:c.half>3?1.9:1.55});
+      continue;
+    }
+    if(bound?.physical && c.v<.35 && Number.isFinite(c.yaw)) {
+      close.push({x:c.X,z:c.Z,dx:Math.sin(c.yaw),dz:-Math.cos(c.yaw),v:c.v,h:c.half+.62,w:list===life.mopeds?.83:c.half>3?1.71:1.37});
+      continue;
+    }
     close.push({x:c.X,z:c.Z,dx:c.dx,dz:c.dz,v:c.v,h:c.half+.7,w:list===life.mopeds?.86:c.half>3?1.86:1.47});
   }
   for(const c of life.cars) {
@@ -40,6 +50,8 @@ function room(city,life,bike) {
     o.d=separation(o,bike.x,bike.z,0);
   }
   return (x,z,t)=>{
+    if(bound && (bound.segments?!insideTube(bound,x,z):
+      Math.abs((x-bound.x)*bound.dz-(z-bound.z)*bound.dx)>bound.width))return false;
     if(city.clearance(x,z,radius+.05)<radius)return false;
     for(const o of close) {
       const d=separation(o,x,z,t);
@@ -55,8 +67,8 @@ function separation(o,x,z,t) {
 
 // Look beyond a stopped queue. A forward ray can only see the first
 // scooter, so search both ways around the obstruction before committing.
-export function gapHeading(city,life,bike,goal) {
-  const clear=room(city,life,bike), stride=.56;
+export function gapHeading(city,life,bike,goal,stride=.56,bound=null) {
+  const clear=room(city,life,bike,bound);
   const desired=Math.atan2(goal.x-bike.x,bike.z-goal.z);
   const ax=Math.sin(desired)*stride, az=-Math.cos(desired)*stride;
   const X=(x,z)=>bike.x+ax*x-az*z,Z=(x,z)=>bike.z+az*x+ax*z;
@@ -96,10 +108,108 @@ export function gapHeading(city,life,bike,goal) {
   }
   return null;
 }
-export function pushBike(state,city,life,bike,goal,dt) {
+// A short forward/backward shuffle can keep the wheel turning without
+// moving past the queue. Pick a temporary escape on one side at a time,
+// holding that objective across several steering decisions.
+function detour(state,bike,dt,s) {
+  if(state.best===undefined || s>state.best+1.5){
+    state.best=s;
+    state.stale=0;
+    state.attempt=0;
+    state.via=null;
+  }
+  state.stale+=dt;
+  if(state.stale>6 && !state.bound){
+    state.stale=0;
+    const k=state.attempt++;
+    const p=state.route.at(state.s+(k%4<2?6:11));
+    const side=(k%2?1:-1)*4.7;
+    state.via={x:p.x-p.dz*side,z:p.z+p.dx*side};
+    state.next=0;
+  }
+  if(state.via && Math.hypot(bike.x-state.via.x,bike.z-state.via.z)<1.1)state.via=null;
+  return state.via;
+}
+// Do not use the whole adjacent street as a temporary bypass of a queue.
+// Route-centred allowance also limits detours on a bend. Precompute this
+// once per push, never reproject every position along a 26 km route.
+function routeTube(state,bike) {
+  const segments=[],route=state.route;
+  const radius=Math.max(3.35,route.project(bike.x,bike.z).d+.18);
+  let p=route.at(state.s-9);
+  for(let offset=-6;offset<=18;offset+=3) {
+    const q=route.at(state.s+offset),dx=q.x-p.x,dz=q.z-p.z,len2=dx*dx+dz*dz;
+    if(len2>.01)segments.push({x:p.x,z:p.z,dx,dz,inv:1/len2});
+    p=q;
+  }
+  return segments.length?{segments,limit:radius*radius}:null;
+}
+// Only borrow pavement-free road width from actual route edges. Use the
+// physical distance to the centreline instead of widening all detours.
+function laneRoom(city,state){
+  const lanes=[];
+  for(let n=-6;n<=12;n+=2){
+    const p=state.route.at(state.s+n);
+    const q=city.nearestStreet?.(p.x,p.z,e=>e.kind<=3,30);
+    if(q?.edge && q.d<.8 && !lanes.includes(q.edge))lanes.push(q.edge);
+  }
+  return lanes;
+}
+function insideTube(t,x,z){
+  let apron=false;
+  for(const a of t.segments) {
+    const u=x-a.x,v=z-a.z,k=Math.max(0,Math.min(1,(u*a.dx+v*a.dz)*a.inv));
+    const d=(u-k*a.dx)**2+(v-k*a.dz)**2;
+    if(d<=t.limit)return true;
+    if(t.physical && d<=6*6)apron=true;
+  }
+  if(t.lanes && (!t.physical || apron))for(const e of t.lanes) {
+    if((t.physical || e.w>7.5) && e.path.project(x,z).d<Math.min(5.25,e.w*.5-.60))return true;
+  }
+  return false;
+}
+export function pushBike(state,city,life,bike,goal,dt,progress) {
+  // On straight crossing approaches, keep the full wheelbase and a
+  // shoulder margin within the lane group. In a queue, wait for a real
+  // opening instead of targeting alternating sides of a stopped bus.
+  if(state.crossing && state.bound===undefined){
+    const p=state.route.at(state.s),a=state.route.at(state.s-8),b=state.route.at(state.s+11);
+    const q=city.nearestStreet?.(p.x,p.z,e=>e.kind<=3,30);
+    state.bound=null;
+    if(q?.edge && q.d<.4 && q.edge.w>=8 && [a,b].every(t=>t.dx*p.dx+t.dz*p.dz>.991)){
+      const r=q.edge.path.at(q.s);
+      if(Math.abs(r.dx*p.dx+r.dz*p.dz)>.99){
+        const width=q.edge.w*.5-.85;
+        if(Math.abs((bike.x-p.x)*p.dz-(bike.z-p.z)*p.dx)<width)state.bound={...p,width};
+      }
+    }
+    state.bound??=routeTube(state,bike);
+  }
+  // Only a prolonged standstill may open the adjoining approaches to
+  // a junction. Cap the detour at six metres from the intended path,
+  // keep clear of the kerb, and retain every normal contact check.
+  if(state.crossing && state.stale>=8 && !state.opened) {
+    state.opened=true;
+    state.bound=routeTube(state,bike);
+    if(state.bound){
+      const roads=laneRoom(city,state);
+      for(const b of [...roads])for(const key of [b.a,b.b]){
+        const node=city.adj?.[key];
+        for(const e of node||[])if(!e.rail && e.path && e.kind<=3 && !roads.includes(e))roads.push(e);
+      }
+      state.bound.lanes=roads;
+      state.bound.physical=true;
+    }
+  }
+  if(state.bound?.segments && !state.bound.lanes && state.stale>=5)
+    state.bound.lanes=laneRoom(city,state);
+  const via=state.crossing?detour(state,bike,dt,progress??state.route.project(bike.x,bike.z).s):null;
   if((state.next-=dt)<=0) {
     state.next=.33;
-    state.angle=gapHeading(city,life,bike,goal);
+    state.angle=gapHeading(city,life,bike,via||goal,.56,state.bound);
+    if(state.crossing && state.angle===null && state.stale>=2)
+      state.angle=gapHeading(city,life,bike,via||goal,.32,state.bound);
+    if(via && state.angle===null)state.angle=gapHeading(city,life,bike,goal);
     // A queue across a bend can make every safe step point away from
     // the original goal. Try a heading along the exit after five waits.
     // The usual search still checks the entire walking-speed manoeuvre.
@@ -107,7 +217,7 @@ export function pushBike(state,city,life,bike,goal,dt) {
       state.waits=(state.waits||0)+1;
       if(state.waits>=5){
         const exit=state.route.at(state.s+16);
-        state.angle=gapHeading(city,life,bike,exit);
+        state.angle=gapHeading(city,life,bike,exit,.56,state.bound);
       }
     }else state.waits=0;
   }

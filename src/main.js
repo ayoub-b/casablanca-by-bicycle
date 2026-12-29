@@ -7,6 +7,7 @@ import {storefronts} from './fronts.js';
 import {destination} from './address-book.js';
 import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
 import { showRecovery } from './recovery.js';
+import { scanTurns, turnAhead } from './road-turn.js';
 import { tramScan, tramAhead } from './tram-safety.js';
 import { clearApproach, pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
@@ -535,11 +536,19 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
     if(held>5){held=0;heldX=b.x;heldZ=b.z;}
     if((jam>3.1 || stuck) && !b.impact)pushing={route,s:q.s,next:0,goal:route.at(q.s+9),crossing};
   }
-  if(pushing)return pushBike(pushing,G.city,G.life,b,pushing.goal,dt);
+  // At walking speed the car may already be stationary across
+  // the route. Stop before contact and look for a real opening.
+  if(!pushing && crossing && b.vehicle==='bicycle' && !b.impact && b.v>=0 && b.v<2.3 && noseBlocked(G.life,b)){
+    if(b.v>.12)return {go:-.75,turn:0};
+    pushing={route,s:q.s,next:0,goal:route.at(q.s+9),crossing};
+  }
+  if(pushing)return pushBike(pushing,G.city,G.life,b,pushing.goal,dt,q.s);
   const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path || target?.sequence ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
   // looks three seconds ahead: a little to one side, a little slower, or a stop, whichever is safe with the least fuss
   if (--lookAt < 0) {
     lookAt=crossing?2:5;
+    const nearby=G.life.aheadList?.(b);
+    const turns=crossing?scanTurns(G.life,b):0;
     const trains=crossing?tramScan(G.life,b):null;
     const stopped=trains?tramAhead(trains,0,0):9;
     let best=1e9;
@@ -555,7 +564,8 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
       const yaw=b.yaw+d+Math.atan2(w,reach);
       for(const k of [1,.55,0]){
         const v=Math.max(b.v*k,max*k);
-        let t=G.life.ahead(b,yaw,v);
+        let t=G.life.ahead(b,yaw,v,nearby);
+        if(turns)t=turnAhead(turns,yaw,v,t);
         if(trains)t=v?tramAhead(trains,yaw,v,t):Math.min(t,stopped);
         const cost=Math.abs(w)*1.3+(1-k)*5+Math.abs(w-self.w)*.8+(t<3?5+(3-t)*5:0);
         if(cost<best){best=cost;self.next=w;self.k=k;self.t=t;}
@@ -566,12 +576,64 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
     if(crossing && b.v>1){
       // A hard stop is unsafe if it strands the rider on the tracks.
       const rail=trains && stopped>=1.2 && tramAhead(trains,b.yaw,b.v,1)<1;
-      if(rail || G.life.ahead(b,b.yaw,b.v)<.8)self.k=0;
+      const cutting=turns && turnAhead(turns,b.yaw,b.v,1.05)<1.05 && turnAhead(turns,b.yaw,0,1.2)>=1.2;
+      if(cutting || rail || G.life.ahead(b,b.yaw,b.v,nearby)<.8 || brakeCrossing(G.life,b))self.k=0;
     }
     self.w=self.next;
     if(self.k<1 && self.t>2 && ++self.n%9===0 && !(rung>0))act.bell();
   }
   const top = max * self.k, side = Math.atan2(self.w, Math.max(5, Math.hypot(p.x - b.x, p.z - b.z))); return { go: b.v < top - .2 ? .9 : b.v > top + (self.k < 1 ? .3 : 1.2) ? self.k < .3 ? -1 : -.7 : 0, turn: Math.max(-1, Math.min(1, (d + side) * 2.6)) };
+}
+// A driver crossing the rider's line can brake while passing through it.
+// Test that short interval with normal road braking, using the envelope
+// of both bodies. The ordinary controller still chooses the steering.
+function brakeCrossing(life,b) {
+  if(b.v<2.1 || !life.cars?.length)return false;
+  const fx=Math.sin(b.yaw),fz=-Math.cos(b.yaw);
+  for(let l=0;l<2;l++)for(const c of l?life.mopeds:life.cars) {
+    if(l && !c.delivery)continue;
+    if(c.off || c.v<2 || c.X===undefined)continue;
+    const x=c.X-b.x,z=c.Z-b.z;
+    if(Math.abs(x)>23 || Math.abs(z)>23 || x*fx+z*fz<1.6)continue;
+    const cx=Math.sin(c.yaw),cz=-Math.cos(c.yaw);
+    const dot=fx*cx+fz*cz,cross=fz*cx-fx*cz;
+    if(Math.abs(dot)>.75)continue;
+    const a=x*cx+z*cz,w=z*cx-x*cz;
+    const half=c.half+.95*Math.abs(dot)+.35*Math.abs(cross)+.20;
+    const width=(l?.38:c.half>3?1.25:.9)+.95*Math.abs(cross)+.35*Math.abs(dot)+.20;
+    if(Math.abs(w)<width || a>half)continue;
+    const brake=life.wet?2.8:3.8;
+    for(let i=1;i<=10;i++) {
+      const t=i*.1;
+      if(Math.abs(w-cross*b.v*t)>width)continue;
+      const duration=Math.min(t,c.v/brake);
+      if(Math.abs(a-dot*b.v*t+c.v*duration-.5*brake*duration*duration)<half)return true;
+    }
+  }
+  return false;
+}
+// A short sweep of the bicycle against nearly stopped vehicles.
+// Check their body heading, including during a slow turn across the lane.
+function noseBlocked(life,b) {
+  const fx=Math.sin(b.yaw),fz=-Math.cos(b.yaw);
+  const reach=.17+b.v*.18+b.v*b.v*.12;
+  for(let k=0;k<2;k++)for(const c of k?life.mopeds:life.cars) {
+    if(c.off || c.v>.55 || c.X===undefined)continue;
+    const x=c.X-b.x,z=c.Z-b.z;
+    if(Math.abs(x)>9 || Math.abs(z)>9)continue;
+    const dx=Math.sin(c.yaw),dz=-Math.cos(c.yaw);
+    const dot=dx*fx+dz*fz,cross=dx*fz-dz*fx;
+    const a=Math.abs(dot),s=Math.abs(cross);
+    const l=c.half,w=k?.38:l>3?1.25:.9;
+    const f=x*fx+z*fz;
+    if(f<.25 || f>l*a+w*s+.99+reach || Math.abs(z*fx-x*fz)>w*a+l*s+.41)continue;
+    const fore=x*dx+z*dz,side=z*dx-x*dz;
+    const length=l+.95*a+.35*s+.05,width=w+.95*s+.35*a+.05;
+    const g=Math.max(Math.abs(fore)-length,Math.abs(side)-width,f-l*a-w*s-.99);
+    const h=Math.max(Math.abs(fore-reach*dot)-length,Math.abs(side-reach*cross)-width,f-l*a-w*s-.99-reach);
+    if(h<0 && h<g-.001)return true;
+  }
+  return false;
 }
 // Briefly frame the marquee or balcony on a deliberate map jump. A look
 // gesture overrides it immediately, and moving off returns eyes to the road.
