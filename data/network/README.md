@@ -20,6 +20,16 @@ Sur 2 772 points, 2 675 rejoignent la même composante dans les deux sens. Les 9
 
 Le fichier `routing.bin` encode 56 619 nœuds et 77 122 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
+## Suivre une rue
+
+Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-e3-e7) 1,98 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
+
+**374 sections** totalisent 502,875 km dans le jeu, tronçons communs compris. 93 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
+
+Le script `node scripts/check-axis-rides.mjs` examine les deux sens dans le graphe orienté. Il conserve les trajets d’au moins 240 m sans demi-tour brutal, avec un départ et une arrivée à moins de 20 m de leurs repères. Il échantillonne chaque segment tous les 5 m au maximum. L’écart d’orientation des tangentes doit rester sous 37° modulo 180°. Au moins 92 % du tracé doit suivre la rue à moins de 18 m, dont au moins 78 % à moins de 7 m. Aucun écart continu ne doit dépasser 80 m. Les noms voisins sont indicatifs et viennent du plan, dans un rayon de 55 m.
+
+Après un changement du graphe, régénérer les suggestions avec `node scripts/check-axis-rides.mjs --write`. Seuls deux identifiants et une distance s’ajoutent aux fiches concernées. Le navigateur charge le graphe à la demande. Les liens de reprise conservent le trajet aussi dans le centre, où le jeu peut se passer des tuiles supplémentaires.
+
 ## Ce que couvre le plan
 
 Le périmètre suit le contour extérieur de la [commune de Casablanca](https://www.openstreetmap.org/relation/4072985) et présente ses 16 arrondissements. Il comprend l’enclave du Méchouar. Le plan s’arrête aux limites communales, même si une route continue dans les communes voisines.

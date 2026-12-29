@@ -193,7 +193,7 @@ const act = {
     const b=G.bike, [lat,lon]=toGeo(b.x,b.z);
     const url=new URL(location.pathname,location.origin);
     const place=new URLSearchParams(location.search).get('place');
-    if(G.city.atlas && place)url.searchParams.set('place',place);
+    if((G.city.atlas||G.city.centralTrack) && place)url.searchParams.set('place',place);
     url.hash=viewFragment(lat,lon,b.yaw,gaze,set.cam);
     return url.href;
   },
@@ -1030,6 +1030,8 @@ async function boot() {
   const raw=JSON.parse(await new Blob(parts).text());
   if(study)atlas.linkDistrict(raw,study);
   const city=new City(raw);
+  // Crossings wholly inside the original map may not need any extension.
+  if(study?.track&&!city.atlas)city.centralTrack=study.track;
   parts.length=0;
   city.walks=city.atlas?new Walks(atlas.localWalks(city,await ways)):await ways;
   await wait(.55);
