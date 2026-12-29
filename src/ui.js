@@ -14,6 +14,46 @@ GLYPH.motorbike='<circle cx="6" cy="17" r="4"/><circle cx="20" cy="17" r="4"/><p
 GLYPH.skateboard='<path d="M2 12q2 3 6 3h10q4 0 6-3"/><circle cx="7" cy="19" r="1.5"/><circle cx="19" cy="19" r="1.5"/>';
 GLYPH.worship = GLYPH.mosque; GLYPH.culture = GLYPH.place;
 const G = k => ICON(GLYPH[k] || GLYPH.point), km = d => d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km', TIMES = [['dawn', 7], ['noon', 13], ['dusk', 17.7], ['night', 21.5]];
+// Capture once per click. A moving rider can travel several metres while
+// the browser asks for clipboard permission. Only a new request or closing
+// the panel should invalidate the link the player is trying to copy.
+function bindViewCopy(panel,copy,field,status,ui) {
+  const hint={
+    fr:'Copiez manuellement le lien de cette vue.',
+    en:'Copy this view link manually.',
+    ar:'انسخ رابط هذا المنظر يدويًا.'
+  }[ui.set.lang];
+  let request=0,timer;
+  function reset(){
+    request++;
+    clearTimeout(timer);
+    copy.textContent=ui.f.share;
+    status.textContent='';
+    field.hidden=true;
+    field.value='';
+  }
+  field.onclick=()=>field.select();
+  copy.onclick=async()=>{
+    reset();
+    const id=request, link=ui.act.viewLink();
+    const current=()=>id===request && panel.isConnected && !panel.hidden;
+    try {
+      await navigator.clipboard.writeText(link);
+      if(!current())return;
+      status.textContent=copy.textContent=ui.f.copied;
+      timer=setTimeout(reset,2000);
+    } catch {
+      if(!current())return;
+      field.value=link;
+      field.hidden=false;
+      status.textContent=hint;
+      field.focus({preventScroll:true});
+      field.select();
+    }
+  };
+  return reset;
+}
+
 export class UI {
   constructor(set, act) { this.set = set; this.act = act; this.touch = PHONE; this.held = { turn: 0 }; document.body.classList.toggle('touch', this.touch); this.lang(set.lang); }
   get t() { return W[this.set.lang]; } get f() { return F[this.set.lang]; }
@@ -47,30 +87,9 @@ export class UI {
     const glyphs = ['←','↑','→','↶','↓','⊙'];
     const buttons = directions.map((name,i) =>
       `<button data-gaze="${name}" title="${t.orbit[i]}" aria-label="${t.orbit[i]}">${glyphs[i]}</button>`).join('');
-    const compass = el(`<div id="compass"><button class="tool" id="b360" aria-controls="pan" aria-expanded="false" title="${t.look}">360°</button><div id="pan" dir="ltr" hidden>${buttons}<button id="copyView">${this.f.share}</button><input id="viewURL" aria-label="${this.f.share}" readonly hidden></div></div>`, $('hud'));
+    const compass = el(`<div id="compass"><button class="tool" id="b360" aria-controls="pan" aria-expanded="false" title="${t.look}">360°</button><div id="pan" dir="ltr" hidden>${buttons}<button id="copyView" dir="auto">${this.f.share}</button><input id="viewURL" dir="ltr" aria-label="${this.f.share}" aria-describedby="viewStatus" readonly hidden><span id="viewStatus" dir="auto" role="status" aria-live="polite" aria-atomic="true"></span></div></div>`, $('hud'));
     const toggle = $('b360'), pan = $('pan');
-    const copy=$('copyView'), field=$('viewURL');
-    let snapshot;
-    const resetCopy=()=>{
-      snapshot=null;
-      copy.textContent=this.f.share;
-      field.hidden=true;
-    };
-    this.refreshView=()=>{
-      if(snapshot && snapshot!==this.act.viewLink())resetCopy();
-    };
-    copy.onclick=async()=>{
-      const link=snapshot=this.act.viewLink();
-      try {
-        await navigator.clipboard.writeText(link);
-        if(snapshot===link)copy.textContent=this.f.copied;
-      } catch {
-        if(snapshot!==link)return;
-        field.value=link;
-        field.hidden=false;
-        field.select();
-      }
-    };
+    const resetCopy=bindViewCopy(pan,$('copyView'),$('viewURL'),$('viewStatus'),this);
     toggle.onclick = () => {
       resetCopy();
       pan.hidden = !pan.hidden;
@@ -101,7 +120,7 @@ export class UI {
       $('toast').className='plaque';
     }
   }
-  tick(kmh, name) { if (!$('hud')) return; this.refreshView?.(); $('hud').classList.toggle('moving', kmh > 12); $('speed').firstChild.textContent = Math.round(kmh); const k = name ? name.join('|') : ''; if (k !== this.lastName) { this.lastName = k; const s = $('street'); s.style.opacity = k ? 1 : 0; if (k) { s.children[0].textContent = name[1]; s.children[1].textContent = name[0]; s.children[0].hidden = !name[1]; s.children[1].hidden = !name[0]; } } }
+  tick(kmh, name) { if (!$('hud')) return; $('hud').classList.toggle('moving', kmh > 12); $('speed').firstChild.textContent = Math.round(kmh); const k = name ? name.join('|') : ''; if (k !== this.lastName) { this.lastName = k; const s = $('street'); s.style.opacity = k ? 1 : 0; if (k) { s.children[0].textContent = name[1]; s.children[1].textContent = name[0]; s.children[0].hidden = !name[1]; s.children[1].hidden = !name[0]; } } }
   ring() {
     // A visible cue even when the speaker is muted or vibration is unavailable.
     const bell = document.querySelector('.p-bell');
@@ -250,6 +269,7 @@ export class UI {
       <button class="go big" data-a="close">${t.resume}</button>
       ${st.racing?'':`<div class="rides" role="group" aria-label="${t.rides[0]}">${['bicycle','motorbike','skateboard'].map((id,i)=>`<button data-ride="${id}" aria-pressed="${s.vehicle===id}">${G(i?id:'bike')}<b>${t.rides[i+1]}</b></button>`).join('')}</div>`}
       ${s.game ? `<div class="row"><button class="ask" data-a="${st.racing ? 'startRun' : 'brief'}">${G('tour')}<b>${st.racing ? t.retryRun : t.cup}</b></button>${st.racing ? `<button class="alt" data-a="quitRun">${t.quitRun}</button>` : ''}</div>` : ''}
+      <a class="ask network" href="facades/reseau.html${location.search.match(/[?&]place=route-([a-z0-9]+)(?:&|$)/)?.[1]?.replace(/^/,'#')||''}">${G('road')}<b>${{fr:'Grands axes de Casablanca',en:'Main roads of Casablanca',ar:'المحاور الرئيسية للدار البيضاء'}[s.lang]}</b></a>
       <button class="ask" data-a="search">${G('find')}<span><b>${f.goto}</b>${f.ask}</span></button>
       ${st.racing?'':st.coastal ?
         `<div class="row"><button class="ask" data-a="coastFollow">${G('road')}<b>${coast[st.auto?3:2]}</b></button><button class="alt" data-a="coastEnd">${coast[4]}</button></div>` :

@@ -1,3 +1,4 @@
+import {dressRoutes} from './network-scenes.js';
 // Optional OSM strips are loaded only for a ride chosen from the atlas.
 // Keep the originally indexed nodes, edges, buildings and shop IDs stable.
 import {grab} from './kit.js';
@@ -12,6 +13,7 @@ export async function district(slug,read=json){
 }
 
 export function linkDistrict(data,study){
+  if(study?.profiles)data.streetProfiles=study.profiles;
   if(!study?.parts.length)return;
   const origin=data.nodes.length/2,ids=new Map(),names=new Map(data.names.map((n,i)=>[n.join('|'),i]));
   let lastX=0,lastZ=0;
@@ -52,6 +54,21 @@ export function linkDistrict(data,study){
     data.ground.sea.push([r]);
   }
   data.atlas={origin,edgeStart,styles,places};
+  if(study.path){
+    data.atlas.network=true;
+    data.atlas.path=study.path;
+    dressRoutes(data,study);
+    // In the far west the mapped residential blocks have few individual
+    // footprints. These interpreted gardens are kept apart from survey data.
+    if(study.estates){
+      const [homes,walls,trees,fields]=study.estates;
+      const nearby=([u,v])=>study.path.some(([x,z,r])=>(x-u/10)**2+(z-v/10)**2<(r+80)**2);
+      for(const h of homes)if(nearby(h[3][0]))data.south.push(h);
+      for(const w of walls)if(nearby(w[1]))data.walls.push(w);
+      for(const t of trees)if(nearby(t))data.trees.push(t);
+      for(const ring of fields)data.ground.dirt.push([ring]);
+    }
+  }
 }
 
 // Centreline coordinates are checked after all benches, railings and posts

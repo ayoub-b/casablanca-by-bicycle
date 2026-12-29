@@ -1,0 +1,45 @@
+# Casablanca à vélo · Les grands axes
+
+[Ouvrir le plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html) · [Zerktouni](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#wl) · [Driss El Harti](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1fe) · [Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1o9) · [Route d’Azemmour](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1n7)
+
+## Ce que couvre le plan
+
+Le périmètre suit le contour extérieur de la [commune de Casablanca](https://www.openstreetmap.org/relation/4072985) et présente ses 16 arrondissements. Il comprend l’enclave du Méchouar. Le plan s’arrête aux limites communales, même si une route continue dans les communes voisines.
+
+Sur l’extrait Maroc du 28 décembre 2026, 5 547 tronçons de plus d’un mètre répondent aux critères suivants.
+
+- 1 725 tronçons OSM de classes motorway, trunk ou primary, 1 405 secondary et 1 943 tertiary. Même les voies sans nom sont prises en compte.
+- 474 tronçons résidentiels, non classés, partagés ou piétonniers dont le nom latin commence par Boulevard, Bd, Avenue, Av, Route, Corniche ou Rocade.
+- Les bretelles, accès privés ou interdits et voies en construction ne constituent pas des axes du répertoire.
+
+Les 549 fiches regroupent 507 noms ou références et 42 groupes sans nom classés par catégorie et arrondissement. Les accents, espaces, apostrophes, points et traits d’union sont ignorés pour regrouper les noms. Une fiche peut réunir des homonymes, un boulevard peut aussi changer de nom. On compte les deux chaussées séparément lorsqu’elles sont cartographiées comme telles. Ces données servent exclusivement au jeu.
+
+## Comment lire les deux pourcentages
+
+Chaque tracé est divisé en intervalles d’au plus 30 m. Le milieu et l’orientation locale de chaque intervalle servent au rapprochement. Les longueurs sont pondérées par la taille des intervalles puis arrondies au mètre par fiche.
+
+| Indicateur | Longueur | Mesure |
+|---|---:|---|
+| Réseau de référence | 1 164,0 km | Ensemble des tronçons retenus |
+| Voie proche dans le jeu | 1 147,4 km | 98,6 % des tracés, tous secteurs assemblés |
+| Position photo compatible | 430,9 km | 37,0 % des tracés, dans les deux sens |
+
+Une voie du jeu doit se trouver dans une demi-largeur de chaussée plus 5 m, plafonnée à 13 m, avec un écart de direction d’environ 33° au maximum. Deux sens uniques explicitement opposés sont exclus. Les intervalles en pointillé violet sur 63 fiches comprennent environ 8,2 km de tunnels écartés et 8,5 km sans correspondance suffisante. Ils sont localisés à la précision de l’échantillonnage. Cette mesure compare des géométries souvent issues de la même source. Elle ne mesure ni la fidélité des façades ni la possibilité de tout parcourir en continu.
+
+Les 9 570 positions de [Carte.ma](https://carte.ma/) d’août 2014 servent à rechercher les images à moins de 26 m, orientées à environ 32° près dans l’un des deux sens. La mesure porte uniquement sur ce relevé archivé. Un rapprochement peut confondre deux chaussées parallèles. Le plan permet aussi de sélectionner directement les 989 départs avec une image orientée dans le sens de la balade, sur 219 fiches. Les images restent hébergées par Carte.ma. Le jeu ne télécharge aucune de ces photos. Les comparaisons avant/après montrent des captures du jeu prises au même endroit et à la même heure, avant et après les retouches de végétation et de clôtures.
+
+## Données et limites du rendu
+
+Les 57 mailles de 2 400 m contiennent 55 331 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 20 075 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
+
+Au-delà de la carte de base, les rues sont retenues à proximité des axes, généralement dans les 300 m. Les bâtiments OSM sont sélectionnés jusqu’à 205 m et les emprises Microsoft jusqu’à 158 m après exclusion des conflits avec les rues, les parcs et les constructions existantes. La géométrie, les hauteurs absentes, les matériaux et les commerces restent des approximations. Le relief des échangeurs n’est pas reproduit.
+
+Sur la route d’Azemmour, les emprises individuelles disponibles sont rares. Le fichier west.json contient 202 volumes résidentiels, 349 éléments de clôture et 681 arbres **interprétés** à partir de l’occupation des sols OSM, ainsi que 12 surfaces de terrain. Les alignements et les jardins de trois autres vues sont estimés d’après les archives 3003522, 3000323 et 1001156. Six façades générées du boulevard Zerktouni ont été reculées pour le jardin.
+
+Les liens de départ chargent seulement les mailles voisines. Un rayon de 1 050 m est conservé autour du départ et des bandes de 480 m autour de points voisins de la même rue, jusqu’à 4 km du départ. Des secteurs peuvent être isolés. Le plan permet de reprendre la balade sur un autre tronçon. Les géométries des mailles sont encodées par différences en décimètres depuis 33,595° N, 7,62° O, x vers l’est, z vers le sud. Les départs et les lieux utilisent des mètres. Les tableaux contiennent successivement rues, bâtiments, espaces verts, arbres et lieux.
+
+Depuis la racine, lancer `node scripts/check-network.mjs` pour contrôler les correspondances entre fiches et départs, la présence de la route dans la découpe locale et les dégagements sur le réseau assemblé. Ces tests ne remplacent pas une balade en 3D sur chaque rue.
+
+## Crédits
+
+© [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
