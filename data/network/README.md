@@ -2,6 +2,16 @@
 
 [Ouvrir le plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html) · [Zerktouni](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#wl) · [Driss El Harti](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1fe) · [Route de Rabat](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1o9) · [Route d’Azemmour](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#1n7)
 
+## Traverser la ville
+
+[La grande traversée](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-atlantique) relie la route d’Azemmour à la route de Rabat sur 26,6 km. Depuis le plan, choisir l’une des 16 traversées, puis la balade libre dans le jeu. On peut pédaler ou laisser le vélo suivre le tracé avec G ou le menu. Un virage volontaire permet de reprendre le guidon.
+
+Les trajets totalisent 228,8 km, sections communes comprises. Le jeu charge les secteurs utiles au départ. Il conserve les rues dans une bande d’environ 265 m de part et d’autre de la ligne, élargie près des extrémités, avec des marges suivant les objets. Il n’y a aucun changement de carte à une limite de secteur le long de la ligne. Les excursions lointaines peuvent sortir du décor.
+
+Les tracés ont été calculés sur les voies du jeu en tenant compte des sens uniques encodés, en privilégiant les grands axes et en évitant les autoroutes et trémies identifiées. Les lignes précises des fichiers traversee-*.json utilisent les décimètres. La carte présente une version simplifiée. Le test `node scripts/check-crossings.mjs --all` assemble chaque trajet séparément et vérifie tous les mètres la chaussée et le dégagement des bâtiments, murs et zones maritimes. Il ne simule ni chaque rencontre avec la circulation ni les changements de direction du joueur.
+
+Sur 100 sites, des alignements, clôtures et accotements sont interprétés à partir des vues de référence de Carte.ma et des emprises disponibles. Les identifiants des vues sont consignés dans `src/road-observations.js`. Les 882 arbres, 52 murs et 19 bandes de terre de ce relevé artistique sont distincts des éléments cartographiés ci-dessous. Le chargement est limité aux sites proches du parcours.
+
 ## Ce que couvre le plan
 
 Le périmètre suit le contour extérieur de la [commune de Casablanca](https://www.openstreetmap.org/relation/4072985) et présente ses 16 arrondissements. Il comprend l’enclave du Méchouar. Le plan s’arrête aux limites communales, même si une route continue dans les communes voisines.

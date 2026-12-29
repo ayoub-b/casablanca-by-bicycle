@@ -46,6 +46,8 @@ function missingSections(gaps=[]){
   }
   return sections.map(line=>trace([line]));
 }
+const distanceLabel=m=>m<1000?num(Math.round(m))+' m':
+  (m/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
 function initialise(data){
   const districts=data.districts.map(([name,ring],id)=>({name,id,...trace([ring]),center:centroid(ring)}));
   const city=bounds(),byStart=new Map();
@@ -60,6 +62,8 @@ function initialise(data){
   const initials=roads.find(r=>words(r.name).includes('zerktouni')&&r.starts.length)||hierarchy.find(r=>r.starts.length);
   const canvas=$('map'), c=canvas.getContext('2d');
   const search=$('search'),district=$('district'),pick=$('pick'),photosOnly=$('photosOnly');
+  const journeys=new Map(),main=document.querySelector('main');
+  let trip=null,previousFrame=null;
   let gap=-1,chosen,at=0,filtered,scope,frame=0,shareId=0;
   let width=0,height=0,pixel=1,cx=0,cz=0,zoom=1,minimum=1;
   const maximum=1.6;
@@ -140,12 +144,15 @@ function initialise(data){
     const thick=Math.max(.82,Math.min(3.2,Math.pow(zoom/.035,.35)));
     const block=hierarchy.filter(r=>visible(r.box));
     for(let i=block.length-1;i>=0;i--){
-      const r=block[i],active=filtered.has(r);
+      const r=block[i],active=trip?r.kind<=1:filtered.has(r);
       c.strokeStyle=active?['#296267','#508082','#7d9e97','#9cb0a5'][r.kind]:'#cfd6cc';
       c.lineWidth=(active?[1.85,1.35,1,.88][r.kind]:.8)*thick/zoom;
       c.stroke(r.path);
     }
-    if(chosen){
+    if(trip){
+      c.lineWidth=9/zoom;c.strokeStyle='#fff9ed';c.stroke(trip.path);
+      c.lineWidth=5/zoom;c.strokeStyle='#c44819';c.stroke(trip.path);
+    }else if(chosen){
       c.lineWidth=(3.9+thick*2.35)/zoom;c.strokeStyle='#fff9ed';c.stroke(chosen.path);
       c.lineWidth=(2.2+thick*1.9)/zoom;c.strokeStyle='#cd5023';c.stroke(chosen.path);
       if(chosen.missing){
@@ -160,7 +167,8 @@ function initialise(data){
       const box=chosen.sections[gap].box;
       used.push([X(box.l)-22,Y(box.t)-22,X(box.r)+22,Y(box.b)+22]);
     }
-    const selected=chosen?.starts[at];
+    const selected=!trip&&chosen?.starts[at];
+    if(trip)for(const [x,z] of trip.ends)used.push([X(x)-19,Y(z)-19,X(x)+19,Y(z)+19]);
     if(selected){
       const x=X(selected[1]),y=Y(selected[2]);
       used.push([x-17,y-17,x+17,y+17]);
@@ -184,7 +192,29 @@ function initialise(data){
         if(label(name,X(path[i]),Y(path[i+1]),'500 11px system-ui','#345b5e'))break;
       }
     }
-    if(chosen){
+    if(trip){
+      // A few arrowheads show the direction even when a zoom hides both ends.
+      const a=trip.points;
+      let next=62;
+      for(let i=2;i<a.length;i+=2){
+        const x=X(a[i-2]),y=Y(a[i-1]),dx=X(a[i])-x,dy=Y(a[i+1])-y;
+        const length=Math.hypot(dx,dy);
+        for(;next<length;next+=95){
+          const u=x+dx*next/length,v=y+dy*next/length;
+          if(u<0||u>width||v<0||v>height)continue;
+          c.save();c.translate(u,v);c.rotate(Math.atan2(dy,dx));
+          c.beginPath();c.moveTo(-3,-3);c.lineTo(1,0);c.lineTo(-3,3);
+          c.lineWidth=2;c.strokeStyle='#fff';c.stroke();c.restore();
+        }
+        next-=length;
+      }
+      trip.ends.forEach(([x,z],i)=>{
+        c.beginPath();c.arc(X(x),Y(z),13,0,Math.PI*2);
+        c.fillStyle=i?'#155e61':'#a43f1b';c.fill();
+        c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke();
+        c.fillStyle='#fff';c.font='bold 14px system-ui';c.fillText(i?'B':'A',X(x),Y(z));
+      });
+    }else if(chosen){
       const seen=[];
       for(const s of chosen.starts){
         const x=X(s[1]),y=Y(s[2]);
@@ -238,8 +268,66 @@ function initialise(data){
     }
     return Math.max(0,r.starts.findIndex(s=>s[4]));
   }
+  function tripMode(t){
+    trip=t;
+    main.classList.toggle('trip',!!t);
+    $('details').classList.toggle('trip',!!t);
+    $('details').setAttribute('aria-label',t?'Traversée choisie':'Départ choisi');
+    $('tripInfo').hidden=$('tripBack').hidden=$('tripNote').hidden=!t;
+    $('fit').title=t?'Cadrer la traversée':'Cadrer la voie';
+    $('fit').setAttribute('aria-label',$('fit').title);
+    document.querySelector('.legend .selected').parentNode.lastChild.nodeValue=t?'Itinéraire conseillé':'Voie choisie';
+    for(const entry of journeys.values())entry.button.setAttribute('aria-pressed',String(entry===t));
+    $('play').firstChild.nodeValue=t?'Lancer la traversée ':'Rouler ici ';
+    if(t)hint.textContent='A · Départ   →   B · Arrivée. Touche le tracé pour zoomer.';
+    else hint.innerHTML=standardHint;
+  }
+  function showTrip(t){
+    if(!trip)previousFrame={cx,cz,zoom};
+    tripMode(t);
+    gap=-1;shareId++;
+    tip.hidden=$('gapNav').hidden=$('manual').hidden=true;
+    $('details').hidden=$('play').parentElement.hidden=$('fit').disabled=false;
+    $('message').textContent='';
+    $('category').textContent='Traversée · '+distanceLabel(t.metres);
+    $('name').textContent=t.fr;
+    $('arabic').textContent=t.ar||'';
+    $('tripFrom').textContent=t.from;
+    $('tripVia').textContent=t.via.length?'Via '+t.via.join(' · '):'';
+    $('tripVia').hidden=!t.via.length;
+    $('tripTo').textContent=t.to;
+    $('play').href='../?place=traversee-'+encodeURIComponent(t.id);
+    document.title=t.fr+' · Casablanca à vélo';
+    history.replaceState(null,'','#traversee-'+encodeURIComponent(t.id));
+    const list=$('tripList');
+    list.scrollLeft=t.button.offsetLeft-list.offsetLeft-(list.clientWidth-t.button.offsetWidth)/2;
+    fit(t.box);
+  }
+  $('tripBack').onclick=()=>{
+    if(!trip)return;
+    const frame=previousFrame;
+    selectRoad(chosen,at);
+    if(frame){({cx,cz,zoom}=frame);repaint()}
+    $('pick').focus({preventScroll:true});
+  };
+  function addTrips(rows){
+    if(!Array.isArray(rows))return;
+    for(const row of rows){
+      const a=row?.points;
+      if(!row?.id||!row.fr||!(row.metres>0)||!Array.isArray(a)||a.length<4||a.length%2||
+        !a.every(Number.isFinite)||!Array.isArray(row.via)||journeys.has(row.id))continue;
+      const button=document.createElement('button'),km=document.createElement('small');
+      km.textContent=distanceLabel(row.metres);
+      button.append(row.fr,km);button.setAttribute('aria-pressed','false');
+      const t={...row,...trace([a]),button,ends:[a.slice(0,2),a.slice(-2)]};
+      journeys.set(t.id,t);button.onclick=()=>showTrip(t);
+      $('tripList').append(button);
+    }
+    $('journeys').hidden=!journeys.size;
+  }
   function selectRoad(r,i,view){
     tip.hidden=true;
+    if(trip){tripMode(null);previousFrame=null}
     chosen=r;at=i;shareId++;
     if(gap>=0){
       $('play').firstChild.nodeValue='Rouler ici ';
@@ -325,6 +413,8 @@ function initialise(data){
   }
   function showLink(){
     const hash=location.hash.slice(1);
+    const t=hash.startsWith('traversee-')&&journeys.get(hash.slice(10));
+    if(t){showTrip(t);return}
     search.value=district.value='';photosOnly.checked=false;
     options();
     const [r,i]=byStart.get(hash)||[roads.find(q=>'voie-'+q.id===hash)||initials];
@@ -349,7 +439,7 @@ function initialise(data){
   };
   $('gapReturn').onclick=()=>selectRoad(chosen,at,'stop');
   search.oninput=filter;district.onchange=photosOnly.onchange=filter;
-  search.onkeydown=e=>{if(e.key==='Enter'&&chosen)fit(chosen.box)};
+  search.onkeydown=e=>{if(e.key==='Enter'&&(trip||chosen))fit((trip||chosen).box)};
   $('reset').onclick=()=>{search.value=district.value='';photosOnly.checked=false;filter()};
   pick.onchange=()=>{
     const r=roads.find(q=>q.id===pick.value);
@@ -370,7 +460,7 @@ function initialise(data){
     }
   };
   $('manual').onclick=e=>e.target.select();
-  $('all').onclick=()=>fit(city);$('fit').onclick=()=>fit(chosen.box);
+  $('all').onclick=()=>fit(city);$('fit').onclick=()=>fit((trip||chosen).box);
   $('plus').onclick=()=>scaleAt(1.7);$('minus').onclick=()=>scaleAt(1/1.7);
   addEventListener('hashchange',showLink);
 
@@ -410,6 +500,7 @@ function initialise(data){
     const [x,y]=local(e);
     if(!pointer.has(e.pointerId)){
       if(pointer.size||e.pointerType!=='mouse')return;
+      if(trip){canvas.style.cursor='zoom-in';return}
       const r=hit(x,y,7);
       canvas.style.cursor=r?'pointer':'grab';tip.hidden=!r;
       if(r){
@@ -433,6 +524,7 @@ function initialise(data){
     canvas.style.cursor='grab';
     if(e.type!=='pointerup'||dragged)return;
     const [px,py]=local(e),[x,z]=coord(px,py);
+    if(trip){scaleAt(1.7,px,py);return}
     const tap=e.pointerType==='touch';
     const j=chosen?closestStart(chosen,x,z):0,s=chosen?.starts[j];
     if(s&&Math.hypot(px-X(s[1]),py-Y(s[2]))<(tap?12:7)){
@@ -462,7 +554,17 @@ function initialise(data){
     }
     e.preventDefault();repaint();
   };
+  // The main plan stays usable if the optional tour catalogue is absent.
+  const requested=location.hash;
   resize();showLink();
+  const fallback=location.hash;
+  fetch('traversees.json').then(r=>r.ok?r.json():null).then(rows=>{
+    addTrips(rows);
+    if(location.hash===fallback&&requested.startsWith('#traversee-')){
+      const t=journeys.get(requested.slice(11));
+      if(t)showTrip(t);
+    }
+  }).catch(()=>{});
   new ResizeObserver(resize).observe(canvas);
   $('loader').hidden=true;
 }

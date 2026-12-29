@@ -269,7 +269,7 @@ export class UI {
       <button class="go big" data-a="close">${t.resume}</button>
       ${st.racing?'':`<div class="rides" role="group" aria-label="${t.rides[0]}">${['bicycle','motorbike','skateboard'].map((id,i)=>`<button data-ride="${id}" aria-pressed="${s.vehicle===id}">${G(i?id:'bike')}<b>${t.rides[i+1]}</b></button>`).join('')}</div>`}
       ${s.game ? `<div class="row"><button class="ask" data-a="${st.racing ? 'startRun' : 'brief'}">${G('tour')}<b>${st.racing ? t.retryRun : t.cup}</b></button>${st.racing ? `<button class="alt" data-a="quitRun">${t.quitRun}</button>` : ''}</div>` : ''}
-      <a class="ask network" href="facades/reseau.html${location.search.match(/[?&]place=route-([a-z0-9]+)(?:&|$)/)?.[1]?.replace(/^/,'#')||''}">${G('road')}<b>${{fr:'Grands axes de Casablanca',en:'Main roads of Casablanca',ar:'المحاور الرئيسية للدار البيضاء'}[s.lang]}</b></a>
+      <a class="ask network" href="facades/reseau.html${location.search.match(/[?&]place=(?:route-([a-z0-9]+)|(traversee-[a-z0-9-]+))(?:&|$)/)?.slice(1).find(Boolean)?.replace(/^/,'#')||''}">${G('road')}<b>${{fr:'Grands axes de Casablanca',en:'Main roads of Casablanca',ar:'المحاور الرئيسية للدار البيضاء'}[s.lang]}</b></a>
       <button class="ask" data-a="search">${G('find')}<span><b>${f.goto}</b>${f.ask}</span></button>
       ${st.racing?'':st.coastal ?
         `<div class="row"><button class="ask" data-a="coastFollow">${G('road')}<b>${coast[st.auto?3:2]}</b></button><button class="alt" data-a="coastEnd">${coast[4]}</button></div>` :
