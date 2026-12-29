@@ -878,13 +878,38 @@ async function boot() {
   const studyId=new URLSearchParams(location.search).get('place');
   const record=viewRecord(studyId);
   const sector=record?.[6]?'atlas-'+record[6]:studyId;
-  const atlas=record || /^atlas-[ce]\d{1,3}$/.test(sector)?await import('./atlas.js'):null;
-  const study=record && !record[6] ? {parts:[]} : atlas?await atlas.district(sector):null;
-  if (record && study) {
-    const [,,fr,x,z,bearing]=record;
-    Object.assign(study,{fr,x,z,bearing,slug:studyId,front:record[8]});
-  }
-  const ways = grab('data/walks.json').then(r => r.json()).then(data=>study?.parts.length?data:new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
+  const network=/^route-[0-9a-z]{1,3}$/.test(sector);
+  // Drain the city stream while the network corridor loads. Waiting for all
+  // tiles before reading the response can exhaust grab's body timeout.
+  let cancelled=false;
+  const readCity=async()=>{
+    const res=await grab('data/city.json'), reader=res.body.getReader(), chunks=[];
+    let got=0;
+    for(;;){
+      if(cancelled){await reader.cancel();return;}
+      const {done,value}=await reader.read();
+      if(done)return chunks;
+      chunks.push(value);
+      got+=value.length;
+      if(!cancelled)ui.progress(.04+.4*Math.min(1,got/6750000));
+    }
+  };
+  const readDistrict=async()=>{
+    const atlas=network || record || /^atlas-[ce]\d{1,3}$/.test(sector)?await import('./atlas.js'):null;
+    const study=network ? await (await import('./network.js')).networkStart(sector) :
+      record && !record[6] ? {parts:[]} : atlas?await atlas.district(sector):null;
+    if (record && study) {
+      const [,,fr,x,z,bearing]=record;
+      Object.assign(study,{fr,x,z,bearing,slug:studyId,front:record[8]});
+    }
+    if(cancelled)return;
+    const ways=grab('data/walks.json').then(r=>r.json()).then(data=>study?.parts.length?data:new Walks(data));
+    ways.catch(()=>0);
+    return {atlas,study,ways};
+  };
+  const [{atlas,study,ways},parts]=network ?
+    await Promise.all([readDistrict(),readCity()]).catch(error=>{cancelled=true;throw error;}) :
+    [await readDistrict(),await readCity()];
   const wait = async f => {
     phase=f>=.99?'first-frame':f>=.97?'shaders':f>=.95?'riders':
       f>=.88?'street-life':f>=.8?'landmarks':f>=.68?'buildings':f>=.55?'terrain':'street-graph';

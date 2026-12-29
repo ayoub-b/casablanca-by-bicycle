@@ -1,0 +1,63 @@
+// The overview and its photographs stay out of the game. Load only tiles
+// intersecting this ride, then discard geometry away from its corridor.
+import {grab} from './kit.js';
+const get=async key=>(await grab('data/network/'+key+'.json')).json();
+const size=2400;
+export function corridor(catalog,slug) {
+  if(!/^route-[0-9a-z]{1,3}$/.test(slug))return;
+  const id=parseInt(slug.slice(6),36);
+  const start=catalog.starts[id];
+  if(!start||id.toString(36)!==slug.slice(6))return;
+  const [street,x,z,bearing]=start;
+  const fr=catalog.names[street];
+  // Samples can be on opposite carriageways. Follow neighbours of this
+  // street, but avoid distant namesakes and unrelated unnamed stretches.
+  const path=[[x,z,1050]];
+  if(!fr.startsWith('Voies ')){
+    const remaining=catalog.starts.filter(s=>s!==start && s[0]===street && (s[1]-x)**2+(s[2]-z)**2<4000**2);
+    for(let i=0;i<path.length && path.length<34;i++){
+      const [u,v]=path[i];
+      for(let j=remaining.length-1;j>=0;j--){
+        const [,a,b]=remaining[j];
+        if((u-a)**2+(v-b)**2<590**2){
+          path.push([a,b,480]);remaining.splice(j,1);
+        }
+      }
+    }
+  }
+  const keys=catalog.keys.filter(key=>{
+    const [a,b]=key.split('_').map(n=>(Number(n)+.5)*size);
+    return path.some(([u,v,r])=>Math.max(0,Math.abs(a-u)-size/2)**2+
+      Math.max(0,Math.abs(b-v)-size/2)**2<(r+195)**2);
+  });
+  return {x,z,bearing,fr,slug,path,keys};
+}
+
+export function clipTile(data,path) {
+  const close=(x,z,margin=0)=>{
+    for(let i=0;i<path.length;i++){
+      const p=path[i];
+      if((x-p[0])**2+(z-p[1])**2<(p[2]+margin)**2)return true;
+    }
+    return false;
+  };
+  const [roads,houses,parks,trees,places]=data;
+  return [
+    roads.filter(r=>close(r[4][0]/10,r[4][1]/10,r[0]<=2?325:125)),
+    houses.filter(b=>close(b[3][0][0]/10,b[3][0][1]/10,60)),
+    parks.filter(r=>close(r[0]/10,r[1]/10,220)),
+    trees.filter(r=>close(r[0]/10,r[1]/10)),
+    places.filter(r=>close(r[1],r[2]))
+  ];
+}
+
+export async function networkStart(slug,read=get) {
+  const ride=corridor(await read('starts'),slug);
+  if(!ride)return null;
+  const west=ride.path.some(([x,z,r])=>x-r < -8340 && z+r>2450 && z-r<7100);
+  const [parts,shore,profiles,estates]=await Promise.all([
+    Promise.all(ride.keys.map(async key=>clipTile(await read(key),ride.path))),
+    ride.keys.length?read('shore'):[],read('profiles'),west?read('west'):null
+  ]);
+  return {...ride,parts:parts.filter(t=>t[0].length),shore,profiles,estates};
+}

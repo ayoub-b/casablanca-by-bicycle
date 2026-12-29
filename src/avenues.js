@@ -25,8 +25,12 @@ export const avenues=[
   ["sidi-abderrahmane", "garden", "Boulevard Sidi Abderrahmane"],
 ];
 
-export function indexAvenues(city,Grid){
+export function indexAvenues(city,Grid,additional){
   const grid=new Grid(64),extra=observedStreets(city);
+  // The explicitly surveyed profiles take precedence over inferred road types.
+  if(additional)for(const [id,mode]of additional){
+    if(!extra.has(id))extra.set(id,outerProfile(mode));
+  }
   const names=new Map(avenues.map(([id,family,name])=>[name,{id,family,name}]));
   const lookup=city.names.map(([name],key)=>{
     const row=names.get(name);

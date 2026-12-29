@@ -2,6 +2,8 @@
 
 **Play it: https://ayoub-b.github.io/casablanca-by-bicycle/**
 
+[Explore major roads across Casablanca’s 16 districts](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html). Search in Arabic or French, filter for archival street views and choose among 2,772 ride starts. [Coverage, data credits and limitations](data/network/README.md).
+
 [Explore 154 Carte.ma route entries, including the optional OSM sectors](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atlas.html). See [data credits and limits](data/atlas/README.md).
 
 [Compare 20 major avenues with Carte.ma and start a ride on any of them](https://ayoub-b.github.io/casablanca-by-bicycle/facades/axes.html). The street photos and comparison sheets load only in the separate gallery.

@@ -141,6 +141,19 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.step=mid.step=far.step=3;
       return [near,mid,far];
     }), S(cars, ...underShade(1.75, 4.2), { max: 220, cap: 500 })];
+  if(city.atlas?.network){
+    // Use the existing lighter crowns earlier on low settings. Link their
+    // refreshes so a passing tree stays in exactly one detail band.
+    for(let i=0;i<list.length-2;i++){
+      const a=list[i],b=list[i+1],c=list[i+2];
+      if(a.mesh.material!==leaf || a.min || b.min!==a.max || c.min!==b.max ||
+         a.packs.get(0)!==b.packs.get(0) || a.packs.get(0)!==c.packs.get(0))continue;
+      a.lowMax=b.lowMin=a.max===60?34:27;
+      b.lowMax=c.lowMin=b.max===240?142:108;
+      a.nextDetail=b;b.nextDetail=c;b.follows=c.follows=true;
+      b.step=c.step=a.step;
+    }
+  }
   if(!PHONE&&roots.length)list.push(S(roots,...trunkContact(),{max:78,cap:84,step:4}));
   const wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));

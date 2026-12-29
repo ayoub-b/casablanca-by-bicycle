@@ -158,7 +158,11 @@ export function buildGround(scene, city, time, dark, wet) {
   const land = new THREE.Mesh(base, groundMat('#ffffff', 'land')); land.renderOrder = next(); land.receiveShadow = true; g.add(land);
   const sea = new Flat(9e9); for (const p of city.ground.sea) sea.poly(p);
   // beyond the northern edge there is only the Atlantic
+  // On extended rides the real coastline continues both east and west
+  // beyond the original rectangular sea caps.
+  if(!city.atlas?.network){
   const [bx0, bz0, bx1] = city.bounds; let shore = -1110; for (const p of city.ground.sea) for (let i = 0; i < p[0].length; i += 2) if (p[0][i] < bx0 + 2) shore = Math.max(shore, p[0][i + 1]); sea.poly([[-9500, -9000, 7000, -9000, 7000, bz0 + 1, -9500, bz0 + 1]]); sea.poly([[-9500, bz0, bx0 + 1, bz0, bx0 + 1, shore, -9500, shore + 900]]); sea.poly([[bx1 - 1, bz0, 7000, bz0, 7000, -2000, bx1 - 1, -2000]]);
+  }
   put(sea, seaMat(time));
   const area = (k, color, det) => { const f = new Flat(); for (const p of city.ground[k] || []) f.poly(p); put(f, groundMat(color, det)); };
   area('dirt', '#ffffff', 'dirt'); area('plaza', '#ffffff', 'plaza'); area('green', '#ffffff', 'green'); area('pitch', '#e8ffe8', 'pitch'); area('parking', '#ffffff', 'asphalt'); area('pool', '#3aa9c4', 'plain');

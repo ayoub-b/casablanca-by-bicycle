@@ -184,4 +184,13 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}.hr{d
 #pan button:is(:hover,:active,:focus-visible),#pan button[data-gaze=center]{background:#faf8ee;color:var(--blue)}
 @media(max-height:470px){#compass{display:flex;flex-direction:row-reverse;align-items:start}}
 #pan #copyView,#pan #viewURL{grid-column:1/-1;width:100%;font:600 14px/1.2 system-ui,sans-serif}
-#pan #viewURL{padding:8px;max-width:136px}
+#pan #viewURL{padding:8px;min-height:44px;font-size:16px;background:#fff;color:var(--ink);border:0;border-radius:8px;touch-action:auto;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#viewStatus{grid-column:1/-1;color:white;font-size:13px;line-height:1.4;padding:4px;text-align:center}
+#viewURL[hidden]+#viewStatus{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;padding:0}
+@media(max-height:470px) and (min-width:520px){
+  #pan:not([hidden]){grid-template-columns:repeat(3,44px) 136px}
+  #pan #copyView{grid-column:4;grid-row:1}
+  #pan #viewURL{grid-column:4;grid-row:2}
+}
+
+.ask.network{color:inherit;text-decoration:none;min-height:44px}

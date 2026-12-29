@@ -171,7 +171,7 @@ export class City {
     for (const w of this.walls) for (let i = 2; i < w.pts.length; i += 2) this.addSolid(w.pts[i - 2], w.pts[i - 1], w.pts[i], w.pts[i + 1], .15);
     for (const e of this.edges) for (let i = 2; i < e.pts.length; i += 2) this.streets.addSegment(e.pts[i - 2], e.pts[i - 1], e.pts[i], e.pts[i + 1], [e, i], 0);
     this.atlas=d.atlas;
-    this.avenues=indexAvenues(this,Grid);
+    this.avenues=indexAvenues(this,Grid,d.streetProfiles);
     for(let i=0;i<this.buildings.length;i++)
       this.buildings[i].h=axisHeight(this.buildings[i],i);
     this.findMainland();
