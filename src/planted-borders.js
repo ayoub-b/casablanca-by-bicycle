@@ -137,6 +137,63 @@ export function plantBorders(raw,plants){
       [167,2,222,[[57468,13860,10,65,-222,35,-12,-77]]],
       [135,2,223,[[57244,13883,12,77,-304,49,-15,-94]]]);
   }
+  // 3002813–15. Palms on the wide, paved industrial setback. The
+  // narrower median has little clearance beside the present third lane.
+  const loghlam=site(11165.5,-421.1,106,[[110679,-4498],[112229,-4134]]);
+  if(loghlam){
+    loghlam.bed('plaza',[-48,4.7],[54,5.3],[57,22],[-47,22]);
+    for(const u of [-42,-30,-18,-6,6,18,30,42,54])loghlam.grow(1,[u,9+u*.012]);
+    loghlam.wall([-45,-19],[37,-18]);
+    loghlam.wall([-47,22],[-10,22]);
+    loghlam.wall([-3,22],[55,22]);
+    loghlam.grow(0,[-35,-22],[-22,-22],[5,-21],[21,-21]);
+  }
+  // 3000258–61. Street-facing piece of Microsoft outline 79279.
+  // Leave the eastern construction plot and both junctions open.
+  const chafii=site(11959.8,-2276.4,9,[]);
+  if(chafii){
+    raw.south.push([135,2,214,[[119384,-22788,16,-123,118,13,-16,124]]]);
+    chafii.wall([-22,9],[18,10],[66,10.5]);
+    chafii.bed('dirt',[-22,6.6],[70,6.8],[70,9.9],[-22,8.9]);
+  }
+  // 2001827–30. Low palms on the median. Preserve the turn at 35 m.
+  const salamat=site(-6046,5696,150,[[-60939,56124],[-60284,57265],[-60213,57374]]);
+  if(salamat){
+    for(const u of [-21,-7,7,21,46,57,68,79,90,101])
+      salamat.grow(1,[u,u>35?-6.1:-5.75]);
+    salamat.grow(5,[41,-16.3],[50,-16.3]);
+  }
+  // Mekdad Lahrizi 3003327–30. Preserve the observed palms and trees
+  // from road-observations. Remove only the double generated rows.
+  site(4813.4,6065.8,234,[[48693,60249],[47996,60759],[47660,60995],[47256,61507],[48097,60887]]);
+  // Bouchaib Doukkali 001001–04. Pale grass in the median and an open
+  // cross connection after the facing blue balconies.
+  const doukkali=site(3392.5,2862.8,52,[[34493,27959],[33137,29237],[34212,28406]]);
+  if(doukkali){
+    doukkali.bed('green',[-47,-12],[77,-12],[77,-5.5],[-47,-6.1]);
+    for(const u of [-43,-31,-19,-7,5,17,29,41,53,65,75])doukkali.grow(2,[u,-8.8]);
+  }
+  // 2000825–27. Only the frontage inside footprint 131180. Leave the
+  // entrances of the surveyed shops and the back of the lot untouched.
+  const boucetta=site(-5923.6,3110.7,155,[[-58751,31943],[-59080,31196],[-59322,30919]]);
+  if(boucetta){
+    raw.south.push([103,2,211,[[-59311,31235,33,123,-9,26,7,23,31,13,26,103,-73,30,-116,-274]]]);
+    for(const u of [-14,-3,8,19,30,41,52,63,74,85])
+      boucetta.grow(1,[u,-5.35+.019*u]);
+    boucetta.grow(5,[12,8],[24,8.5],[35,9.2],[51,9],[69,10]);
+  }
+  // 3000313–15. The low white campus opens onto a paved forecourt.
+  const walili=site(12276.4,-2899.4,329,[[122957,-28669],[122314,-29586]]);
+  if(walili){
+    walili.bed('plaza',[2,7],[49,10],[55,15],[3,15]);
+    walili.grow(5,[6,10],[29,14],[46,12]);
+    walili.grow(1,[-23,-6.5],[-12,-6.3],[0,-6.1],[12,-5.8],[24,-5.6],[36,-5],[48,-4.6]);
+  }
+  // Guédira 001665–67. Small trimmed ficus in front of the shop row.
+  const guedira=site(4312.1,4368,54,[[42789,43921],[43477,43423]]);
+  if(guedira){
+    guedira.grow(5,[-16,-6.5],[9,-7],[25,-7],[40,-7.2],[-7,7],[10,7.8],[20,8],[33,8]);
+  }
   if(!replace.size)return;
   // Share the ordinary profile and its facade colours. Suppress the
   // random second row only on the corresponding survey edges.

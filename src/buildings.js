@@ -112,6 +112,11 @@ void facade(inout vec3 c){
   // High bits of the wall style select a specific counter on the centre bay.
   float business=floor(max(0.,st)/16.)-1.;
   st-=16.*(business+1.);
+  // Single bays on the measured shopfronts. Draw their own neutral
+  // lintels outside the opening and reuse the existing stock and lights.
+  bool displayBay=st==12.||st==13.||st==14.;
+  bool shutterBay=st==13.,teaBay=st==14.;
+  if(displayBay){st=2.;retail=true;}
   // Style 11 is the actual back wall of the covered shopping passage.
   bool gallery=st==11.;
   if(gallery)st=1.;
@@ -180,7 +185,7 @@ void facade(inout vec3 c){
   bool villa=st>4.5&&st<5.5;float vk=fract(sd*37.3);
   bool medina=st<.5,deco=st>.5&&st<1.5,flats=st>1.5&&st<2.5,glass=st>2.5&&st<3.5;
   float bw=medina?3.9:deco?3.2:flats?3.4:glass?1.6:vk<.40?4.3:vk<.56?2.7:vk<.68?4.0:vk<.87?3.1:3.7,g=gallery?3.9:deco?4.4:flats?3.9:glass?4.5:3.2;
-  float n=floor(L/bw);float top=floor((H-g)/3.2+.1);
+  float n=displayBay?1.:floor(L/bw);float top=floor((H-g)/3.2+.1);
   float fl=v<g?0.:1.+floor((v-g)/3.2),y=v<g?v:mod(v-g,3.2),fh=v<g?g:3.2;
   if(!villa){float cor=bx(v,H-.55,H-.2,wv);c*=1.+.05*cor;c*=1.-.40*bx(v,H-1.1,H-.55,wv);}
   else{c*=1.10;if(vk<.40&&fract(sd*71.)>.45||vk>.87){float ph=vk<.40?.95:step(.5,fract(sd*61.))*3.2,cl=bx(v,-1.,ph,wv),cy=floor(v/.17),cx=u/.5+hh(vec2(cy,sd*7.))*3.,q=hh(vec2(floor(cx),cy)+sd*31.),k=1.-smoothstep(.02,.09,fv);vec3 so=mix(vec3(.46,.41,.34),vec3(.68,.62,.53),q)*(.85+.3*hn(vF*8.));so*=1.-.45*k*max(step(.42,abs(fract(v/.17)-.5)),step(.47,abs(fract(cx)-.5)));c=mix(c,so,cl);} // a foot of rubble stone
@@ -366,6 +371,15 @@ void facade(inout vec3 c){
       float sequence=retail?fract(sd+floor(L*10.)*.381966):sd;
       float kd=trade(co,sequence),va=floor(fract(r*37.)*4.);
       float row=kd,raised=shut?0.:1.,wares=-1.;
+      if(displayBay){
+        // No fictitious business or lettering. A workshop door stays shut.
+        // Pull the other shutters down with the surrounding neighbourhood.
+        kd=teaBay?4.:mod(kd,6.);
+        if(kd==2.)kd=0.;
+        shut=shutterBay||r*.78>uOpen;
+        raised=shut?0.:1.;
+        sg=0.;
+      }
       if(gallery){
         // No repeated signs along the row. The café and bookshop use the
         // same hours as their staff, chairs, counter and displays.
@@ -387,7 +401,7 @@ void facade(inout vec3 c){
       if(op>.0){vec3 o;recess=op*.68;
         if(shut){vec4 h=hole(vec2(x,y),b,.16);float rib=(y-raised*b.w)*11.,k=1.-smoothstep(.15,.6,fv*11.);vec3 sh=mix(paintOf(fract(r*15.3)),vec3(.40,.41,.41),.55)*(.85+.3*hn(vec2(u*.9,v*.9)));sh*=1.-k*.35*smoothstep(.75,1.,fract(rib));sh=mix(sh,sh*vec3(.62,.45,.32),smoothstep(.55,.8,hn(vec2(u*3.,v*.8)+sd*20.))*.8);
           o=h.w<.5?sh*sunAt(h.xy,.16,b):base*.62;if(h.w<.5)facN=vec3(0.,k*.7*cos(rib*6.283),1.);ro=.5;}
-        else{float setback=2.4+1.6*fract(r*19.);vec4 h=hole(vec2(x,y),b,setback);vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);float W=b.z-b.x;vec2 sc=vec2(1./W,1./b.w);
+        else{float setback=displayBay?.79+.77*fract(r*19.):2.4+1.6*fract(r*19.);vec4 h=hole(vec2(x,y),b,setback);vec4 cell=vec4(mod(kd,4.)*.25,kd<4.?.5:0.,.25,.5);float W=b.z-b.x;vec2 sc=vec2(1./W,1./b.w);
           if(h.w<.5)o=pic(tShop,vec2((h.x-b.x)/W,h.y/b.w),cell,sc);
           else if(h.w<1.5)o=pic(tShop,vec2(mix(.05,.95,h.z/setback),h.y/b.w),cell,sc)*.62;
           else if(h.w<2.5){vec2 f=floor(vec2(h.x,h.z)/.33);o=mix(vec3(.42,.38,.32),vec3(.20,.17,.15),mod(f.x+f.y,2.)*(1.-smoothstep(.05,.3,fu)));}
@@ -762,7 +776,7 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     }
   };
   /** What src/villas.js builds with. */
-  const TOOLS = { free: (x, z) => city.roof(x, z), wall, roof, flat: (p, n, c, seed) => flat4(fine, p, n, 0, seed, c), colour: (l => c => l[c] ||= new THREE.Color(c))({}),
+  const TOOLS = { get fine(){return !!fine}, free: (x, z) => city.roof(x, z), wall, roof, flat: (p, n, c, seed) => flat4(fine, p, n, 0, seed, c), colour: (l => c => l[c] ||= new THREE.Color(c))({}),
     lid: (t, r, y, c, seed, up) => { if (fine) return; const v = r.map(q => new THREE.Vector2(q[0], q[1])), cw = THREE.ShapeUtils.isClockWise(v); if (cw) v.reverse(); t.room(v.length, v.length * 3); const o = t.n; for (const q of v) put(t, q.x, y, q.y, 0, up, 0, c, q.x - t.ox, q.y - t.oz, y + 9, seed, 8, 1); for (const f of THREE.ShapeUtils.triangulateShape(v, [])) up > 0 ? t.tri(o + f[0], o + f[2], o + f[1]) : t.tri(o + f[0], o + f[1], o + f[2]); },
     slope: (t, a, b, e, f, y0, y1, c, seed, near) => { if (!fine !== !near) return; if (fine) t = fine; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = uz, nz = -ux, run = Math.abs((e[0] - b[0]) * nx + (e[1] - b[1]) * nz) || .1, h = y1 - y0, k = Math.hypot(run, h), N = [nx * h / k, run / k, nz * h / k], U = p => (p[0] - a[0]) * ux + (p[1] - a[1]) * uz + 20; t.room(4, 6); for (const [p, y, v] of [[a, y0, 0], [b, y0, 0], [e, y1, k], [f, y1, k]]) put(t, p[0], y, p[1], ...N, c, U(p), v, y1, seed, 9, l); t.quad(); } };
   // the walls round the gardens: two faces and a coping

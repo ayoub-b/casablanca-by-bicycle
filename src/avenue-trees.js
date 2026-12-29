@@ -156,6 +156,30 @@ export function palmRows(trees,palms,talls){
   for(const row of [talls,palms,trees]){
     for(let i=row.length-1;i>=0;i--){
       const t=row[i],x=t.x-6892.9,z=t.z-2832.6;
+      // Ahl Loghlam (3002813–14), Mustapha Salamat (2001827–29)
+      // and Mhamed Boucetta (2000825–27). Only the three surveyed
+      // planting strips use the shorter fan palms. Do not shift roots.
+      if(row===palms){
+        let young=false,wide=false;
+        if(t.x>11115&&t.x<11220){
+          const X=t.x-11165.5,Z=t.z+421.1,u=.96126*X+.27564*Z,v=-.27564*X+.96126*Z;
+          young=wide=u>=-43&&u<=55&&Math.abs(v-9-u*.012)<.5;
+        }else if(t.x> -6060&&t.x< -5985){
+          const X=t.x+6046,Z=t.z-5696,u=.5*X+.86603*Z,v=-.86603*X+.5*Z;
+          young=u>=-22&&u<=102&&Math.abs(v+(u>35?6.1:5.75))<.5;
+        }else if(t.x> -5930&&t.x< -5879){
+          const X=t.x+5923.6,Z=t.z-3110.7,u=.42262*X+.90631*Z,v=-.90631*X+.42262*Z;
+          young=u>=-15&&u<=86&&Math.abs(v+5.35-u*.019)<.5;
+        }
+        if(young){
+          row.splice(i,1);talls.push(t);
+          t.s=t.sz=wide?.64:.52;
+          t.crownScale=wide?.58:.46;
+          // Lowest leaf of the 44-frond mesh lies 3.1 local metres below the joint.
+          t.sy=(wide?.179:.134)+.026*Math.abs(Math.sin(t.yaw*41));
+          continue;
+        }
+      }
       // 3001785–88. Short fan palms on the narrow Tachafine median.
       if(row===palms&&t.x>4315&&t.x<4450){
         const X=t.x-4431.1,Z=t.z-1179.4;
@@ -186,7 +210,7 @@ export function fanHeads(stems){
   if(!stems.some(t=>t.sy<.72))return stems;
   return stems.map(t=>{
     if(!(t.sy<.72))return t;
-    const sy=Math.max(.72,(t.s||1)*.86);
+    const sy=t.crownScale??Math.max(.72,(t.s||1)*.86);
     return {...t,sy,y:(t.y||0)+13*(t.sy-sy)};
   });
 }

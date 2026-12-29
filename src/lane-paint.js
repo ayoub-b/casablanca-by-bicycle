@@ -1,3 +1,12 @@
+// Use one surface decision for paint, tyre noise and roughness. The three
+// narrow carriageways are asphalt (Carte.ma 2000315, 3002336, 001702–06).
+const narrowAsphalt=new Set(['Boulevard de Bouskoura','Boulevard Chouhada','Boulevard Al Joulane']);
+export function cobbled(city,e){
+  if(e.kind>=5)return e.kind===5;
+  return e.w<4.6&&!(e.w===4.5&&e.one&&e.kind<=2&&city.atlas?.network&&
+    narrowAsphalt.has(city.names[e.name][0]));
+}
+
 // OSM carriageway samples by corridor. The map has simplified widths and
 // no per-edge lane count. On mixed streets, only use three lanes where the
 // pavement actually fits them. A divided boulevard has one edge per side.

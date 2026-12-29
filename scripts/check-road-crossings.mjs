@@ -1,3 +1,4 @@
+import {cobbled} from '../src/lane-paint.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {City} from '../src/city.js';
@@ -86,8 +87,20 @@ for(const b of blocks){
   }else assert.ok(faces.some(f=>f.lo===0&&f.hi===2.4&&f.length>70));
 }
 assert.deepEqual(observed,{row:9,corner:2,hall:3,arches:1,ribbon:1,flats:1,sandstone:2,rose:1,club:5,
-  slats:2,archedgate:1,cornermarket:1,strip:8,rosebay:5,gallery:1,roses:1,brick:3,plain:7,civic:1,office:1});
+  slats:2,archedgate:1,cornermarket:1,strip:18,rosebay:7,gallery:1,roses:1,brick:3,
+  plain:15,civic:1,office:1,lintels:4,loges:1,works:3,stall:5,towers:1,
+  oriel:5,florist:1,salon:2,redwings:1,bank:1,piers:1,frames:1,bazaar:1,campus:1,
+  squares:8,courses:4,arcade:6,gableEnd:1});
 assert.ok(streetMetres>1500);
 console.log({paint:paint.length,explicit:marked.zebra.length,starts,max,blocks:blocks.length,
   streetMetres:Math.round(streetMetres),panels,bands});
 process.exit(0);
+
+const asphalt=new Set();
+for(const e of city.edges)if(e.w<4.6&&e.kind<5&&!cobbled(city,e)){
+  assert.ok(e.one&&e.w===4.5&&e.kind<=2);
+  asphalt.add(city.names[e.name][0]);
+}
+assert.deepEqual([...asphalt].sort(),['Boulevard Al Joulane','Boulevard Chouhada','Boulevard de Bouskoura']);
+assert.ok(cobbled(city,{kind:5,w:6}));
+assert.ok(cobbled(city,{kind:3,w:4.5,one:1}));

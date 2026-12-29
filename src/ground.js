@@ -1,5 +1,5 @@
 import {surveyedPaving,apronLine,apronStone} from './street-plaza.js';
-import {paintLanes} from './lane-paint.js';
+import {cobbled,paintLanes} from './lane-paint.js';
 import {paintParking} from './parking.js';
 import {trackPaint} from './static-tram.js';
 import {WetMirror} from './reflection.js';
@@ -178,11 +178,7 @@ export function buildGround(scene, city, time, dark, wet) {
   const kerbs={market:-4096,garden:-8192,mixed:-12288};
   for (const e of city.edges) {
     const finish=e.axis?.id==='anfa'?-16384:kerbs[e.axis?.family]||0;
-    // The single car lanes alongside T1 at Facultés and Chouhada are
-    // asphalt even at 4.5 m wide (Carte.ma 2000315 and 3002336).
-    const tramLane=e.w===4.5&&e.one&&e.kind<=2&&city.atlas?.network&&
-      ['Boulevard de Bouskoura','Boulevard Chouhada'].includes(city.names[e.name][0]);
-    const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : e.w < 4.6&&!tramLane ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
+    const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : cobbled(city,e) ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
     if (e.side > .3) { L.side.ribbon(e.pts, e.w / 2 + e.side); L.kerb.ribbon(e.pts, e.w / 2 + .18, e.w / 2 + .18,finish); }
     for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : lay === 'lane' ? 4 : 0); }
     paintLanes(L,e,deg);

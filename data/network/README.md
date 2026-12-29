@@ -152,6 +152,29 @@ Les [comparaisons en jeu](../../facades/comparaisons.html#15y) gardent la même 
 - **Grande Ceinture** — Vues 3001698 à 3001701. Trois façades imbriquées dans le contour Microsoft 30523 et deux immeubles bas en face. La bordure suit la forme de l’îlot central.
 - **Corniche** — Vues 1003341 et 1003342. Bancs, corbeilles, bornes, fosses de plantation et passage de briques sous le marquage existant. Les cheminements OSM restent dégagés.
 
+## Onze séquences de rue supplémentaires
+
+Les numéros de vues renvoient aux archives Carte.ma. La lecture des vues sert à estimer les niveaux, les retraits, les travées, les couleurs des murs et les alignements de végétation. Les commerces ont pu changer depuis la prise de vue. Les 66 emprises de cette étude sont recoupées avec les contours OpenStreetMap et Microsoft. MS désigne le numéro de ligne, compté à partir de zéro, du fichier Microsoft Global ML Building Footprints `033112303.gz`. Les alignements de parcelle permettent de situer les volumes. Ils ne donnent pas la hauteur exacte des fenêtres ou des enseignes.
+
+| parcours | référence | emprises recoupées | interprétation |
+| --- | --- | --- | --- |
+| 7a | 3003327–30 | OSM 483129747, 483129754, 483114527, 483969559, 483969539, 483969491, 483880219 et MS 35397, 111544 | 9 volumes, enduits clairs ou abricot sur boutiques. Linteaux filants et loggias. |
+| gp | 3002812–15 | OSM 401298416, 483717451 et MS 316 | 3 volumes industriels, baies hautes, neuf palmiers et quatre arbres en retrait. La largeur actuelle du terre-plein ne permet pas de planter les ficus médians du cliché. |
+| iv | 001702–06 | OSM 589978304 et MS 119160, 172585, 55612, 133669 | 5 volumes. Échoppes basses face au terrain nu, haut bâtiment d'angle bicolore. Emprises MS locales fragmentées. |
+| ij | 3000257–61 | MS 110330, 40057, 79279, 9047, 143984, 114152, 178095, 174237 | 8 volumes, maisons sur garages et angle à bandeaux colorés. Une insertion de 147,9 m² à l'intérieur de MS 79279. Mur côté terrain en chantier OSM 768558105. |
+| za | 2001827–30 | OSM 1562102520, 1562102507 à 1562102511, 1562102506, 1562101704, 1562101990 et MS 58895 | 10 volumes, vitrages en mezzanine, blanc cassé et portes d'ateliers. Dix palmiers sur le terre-plein et deux arbres. |
+
+| Parcours | Référence | Parcelles | Éléments identifiés |
+| --- | --- | --- | --- |
+| 9u – Avenue de Nice | 000113–15 | OSM 415872429, 415872573, 415872578, 415872592, 415872603 | Bureau blanc avec deux ailes vitrées encadrées de rouge, baies verticales et porche central. Guichets vitrés en face. |
+| lz – Bouchaib Doukkali | 001001–04 | OSM 420362301, 420362328, 420362339, 420390252 et 483492432 | Immeubles alignés, bandeaux blancs à liserés rouges, piédroits bleus et terre-plein engazonné avec onze palmiers. |
+| uk – Mhamed Boucetta | 2000825–27 | OSM 594720510–13, 1110929735, 1110929736, 1110929740, 1110929742, MS 131180 | Bâtiments bas, balcons, deux agences et un laboratoire en face d’une rangée de grands immeubles. Dix palmiers et cinq arbres. |
+| 8r – Réda Guédira | 001665–67 | OSM 483136850, 483136853, 483136864, MS 74742 | Encadrements rouges face aux devantures colorées et stores en saillie. Huit arbres à couronne taillée. |
+| 86 – Moulay Mohamed Baamrani | 3001057–59 | OSM 1111848692–95, 1111848705 et 1296582319 | Façades planes sur ateliers, angle saumon et petits vitrages clairs en retrait. |
+| sb – Imam Elayt Ibn Saad | 3000313–15 | OSM 1571217565 et MS 37032 | Travées pêche face au bâtiment bas et à son parvis. Sept palmiers et trois arbres. |
+
+Deux volumes complètent les lots existants sur les parcours ij et uk. Les murs de clôture sur gp et ij couvrent environ 265 m. Les 29 palmiers de gp, za et uk ont une silhouette plus basse que les grands sujets sur les autres avenues. Sur les chaussées étroites de Bouskoura, Chouhada et Al Joulane, le roulement et le revêtement asphalté utilisent le même critère.
+
 ## Crédits
 
 © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/africa/morocco.html). © [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Maroc, dalle 033112303 publiée le 23 février 2026. Aucune emprise supplémentaire n’a été retenue dans la dalle 033112302. La carte de base utilise aussi Overture Maps. Les données géographiques dérivées sont publiées sous [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
