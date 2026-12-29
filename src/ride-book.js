@@ -1,3 +1,4 @@
+import {makeShutter} from './shutter.js';
 import {referenceLabel,shotName,chapter,studied,startWalk} from './promenade.js';
 // Optional photo notebook. The module loads at pause, and the road survey
 // loads only on first opening the notebook. Never capture from the ride loop.
@@ -110,7 +111,41 @@ function distance(d,lang){
   const ar=lang==='ar';
   return d<1000?Math.round(d)+(ar?' م':' m'):(d/1000).toFixed(1)+(ar?' كم':' km');
 }
-export function mountBook(menu,language,getView,capture){
+function record(view,fragment,slug,road,capture,language){
+  const t=words[language];
+  if(!viewPattern.test(fragment)||view.valid===false)return null;
+  const entry={title:road?shotName(road,language):view.street||t[2],url:fragment,
+    id:road?.id||null};
+  if(road?.key){
+    entry.walk=slug+'/'+road.key;
+    entry.metres=Math.round(road.s);
+    entry.angle=road.yaw;
+    if(!road.id)Object.assign(entry,{prompt:road.prompt,fr:road.fr,ar:road.ar});
+  }
+  try{
+    const source=capture();
+    entry.image=thumbnail(source);
+    entry.portrait=source.height>source.width;
+  }catch{}
+  const next=[entry,...readEntries().filter(r=>r.url!==fragment)];
+  let ok=writeEntries(next);
+  if(!ok&&entry.image){delete entry.image;ok=writeEntries(next)}
+  return ok?{entry,next}:null;
+}
+// This closure retains the game view accessors, never a detached pause menu.
+function attachShutter(path,slug,head,getView,capture){
+  const journal=path.journal;
+  journal.shutter=makeShutter(head,(shot,lang)=>{
+    const view=getView(),url=new URL(view.url);
+    if(view.path!==path||journal!==path.journal||slug!==url.searchParams.get('place')||
+      !journal.pending.includes(shot)||!hint([shot],new Set(),view)?.ready)return 6;
+    const saved=record(view,url.search+url.hash,slug,shot,capture,lang);
+    if(!saved)return 6;
+    journal.pending=journal.shots.filter(p=>!studied(p,saved.next,slug));
+    return saved.entry.image?5:7;
+  });
+}
+export function mountBook(menu,language,getView,capture,head){
   if(!menu?.isConnected||menu.querySelector('.rideBook'))return;
   if(!words[language])language='fr';
   const t=words[language];
@@ -142,9 +177,9 @@ export function mountBook(menu,language,getView,capture){
   const walk=el('div',sheet);
   walk.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0';
   const w={
-    fr:['Promenade photo','Suivre ces cadrages','Ne plus afficher les repères','Proposer la suite','À retrouver','En mémoire','À revoir en repassant','Cadrage personnel','Reprendre la traversée ici','Série conservée dans Mes vues','À proximité, cherche l’appareil sur la mini-carte. Arrête-toi puis ouvre le carnet pour cadrer.','Reprendre la série','Cadrage retrouvé','depuis le départ','Mes vues','Référence sur le plan'],
-    en:['Photo ride','Follow these shots','Hide photo markers','Explore further','To find','Saved','On a return visit','Personal shot','Resume the crossing here','Series saved in My views','Look for the camera on the mini-map. Stop nearby and open the journal to frame a shot.','Resume series','Shot matched','from the start','My views','Reference on map'],
-    ar:['جولة بالصور','تتبّع هذه اللقطات','إخفاء مواقع الصور','اكتشف المزيد','ابحث عنها','محفوظة','في الجولة القادمة','لقطة شخصية','تابع عبور المدينة من هنا','تم حفظ السلسلة في مشاهدي','ابحث عن الكاميرا على الخريطة المصغرة. توقّف قربها وافتح الدفتر لاختيار زاوية التصوير.','تابع السلسلة','تم ضبط اللقطة','من البداية','مشاهدي','المرجع على الخريطة']
+    fr:['Promenade photo','Suivre ces cadrages','Ne plus afficher les repères','Proposer la suite','À retrouver','En mémoire','À revoir en repassant','Cadrage personnel','Reprendre la traversée ici','Série conservée dans Mes vues','Arrête-toi près de l’appareil. Oriente le regard vers l’arc doré avec la vue 360°. Touche le déclencheur vert sur la mini-carte ou appuie sur X.','Reprendre la série','Cadrage retrouvé','depuis le départ','Mes vues','Référence sur le plan'],
+    en:['Photo ride','Follow these shots','Hide photo markers','Explore further','To find','Saved','On a return visit','Personal shot','Resume the crossing here','Series saved in My views','Stop near the camera. Use 360° to aim at the gold arc on the mini-map. Tap the green shutter on the mini-map or press X.','Resume series','Shot matched','from the start','My views','Reference on map'],
+    ar:['جولة بالصور','تتبّع هذه اللقطات','إخفاء مواقع الصور','اكتشف المزيد','ابحث عنها','محفوظة','في الجولة القادمة','لقطة شخصية','تابع عبور المدينة من هنا','تم حفظ السلسلة في مشاهدي','توقّف قرب الكاميرا. وجّه نظرك إلى القوس الذهبي على الخريطة عبر وضع 360°. اضغط زر الالتقاط الأخضر على الخريطة أو اضغط X.','تابع السلسلة','تم ضبط اللقطة','من البداية','مشاهدي','المرجع على الخريطة']
   }[language];
   const status=el('span',sheet);status.setAttribute('role','status');
   status.style.cssText='color:#105852;font-size:14px;line-height:1.5';
@@ -225,6 +260,7 @@ export function mountBook(menu,language,getView,capture){
           const begin=stops=>{
             if(!stops.length){status.textContent=t[18];return}
             startWalk(path,stops,rows,slug);
+            if(head)attachShutter(path,slug,head,getView,capture);
             refresh();summary.focus({preventScroll:true});
           };
           if(!album){
@@ -241,7 +277,7 @@ export function mountBook(menu,language,getView,capture){
               back.setAttribute('data-a','close');
               back.style.cssText+=';background:#10655c;color:#fff';
             }
-            action(walk,w[2],()=>{delete path.journal;expanded=false;refresh();summary.focus({preventScroll:true})});
+            action(walk,w[2],()=>{path.journal.shutter?.hide();delete path.journal;expanded=false;refresh();summary.focus({preventScroll:true})});
           }
         }else el('small',walk,t[18]);
       }
@@ -263,24 +299,9 @@ export function mountBook(menu,language,getView,capture){
     saveSlot.style.order=distant||duplicate?'-1':'1';
     reference.hidden=duplicate&&!road&&view.valid!==false&&loaded&&points.length>0;
     const save=action(saveSlot,duplicate?'✓  '+t[17]:t[1],()=>{
-      const entry={title:suggestion?.ready?roadName:view.street||t[2],url:fragment,
-        id:suggestion?.ready?road.id:null};
-      if(suggestion?.ready&&road.key){
-        entry.walk=slug+'/'+road.key;
-        entry.metres=Math.round(road.s);
-        entry.angle=road.yaw;
-        if(!road.id)Object.assign(entry,{prompt:road.prompt,fr:road.fr,ar:road.ar});
-      }
-      try{
-        const source=capture();
-        entry.image=thumbnail(source);
-        entry.portrait=source.height>source.width;
-      }catch{}
-      const next=[entry,...readEntries().filter(r=>r.url!==fragment)];
-      let ok=writeEntries(next);
-      if(!ok&&entry.image){delete entry.image;ok=writeEntries(next)}
-      if(!ok){status.textContent=t[16];return}
-      page=0;refresh();status.textContent=t[entry.image?14:19];summary.focus({preventScroll:true});
+      const result=record(view,fragment,slug,suggestion?.ready?road:null,capture,language);
+      if(!result){status.textContent=t[16];return}
+      page=0;refresh();status.textContent=t[result.entry.image?14:19];summary.focus({preventScroll:true});
     });
     save.className='go';save.disabled=!loaded||view.valid===false||duplicate||!viewPattern.test(fragment);
     save.style.cssText+=duplicate?

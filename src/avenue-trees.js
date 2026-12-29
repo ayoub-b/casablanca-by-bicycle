@@ -156,6 +156,17 @@ export function palmRows(trees,palms,talls){
   for(const row of [talls,palms,trees]){
     for(let i=row.length-1;i>=0;i--){
       const t=row[i],x=t.x-6892.9,z=t.z-2832.6;
+      // 3001785–88. Short fan palms on the narrow Tachafine median.
+      if(row===palms&&t.x>4315&&t.x<4450){
+        const X=t.x-4431.1,Z=t.z-1179.4;
+        const along=-.89101*X-.45399*Z,side=.45399*X-.89101*Z;
+        if(along>=-14&&along<=119&&Math.abs(side+6.32+.016*along)<.85){
+          row.splice(i,1);talls.push(t);
+          t.s=t.sz=.68;
+          t.sy=.176+.037*Math.abs(Math.sin(t.yaw*41));
+          continue;
+        }
+      }
       if(x< -135||x>76||z< -54||z>81)continue;
       const along=-.88295*x+.46947*z,side=-.46947*x-.88295*z;
       if(along< -64||along>146)continue;

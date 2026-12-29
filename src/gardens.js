@@ -17,9 +17,20 @@ function banana() { // broad leaves on long stalks
 /** guards: where somebody watches a gate. */
 export function buildGardens(scene, city, { leaf, bloom, lit, clutter }) {
   const plain = paint(), leafy = paint({ side: THREE.DoubleSide, roughness: .55 }), metal = paint({ roughness: .5, metalness: .25 }), hedge = [], boug = [], rail = [], posts = [], slabs = [], globes = [], gates = [[], [], []], guards = [], sets = [[], [], [], [], []];
+  if(city.atlas?.studs?.length){
+    const lime=new THREE.Color('#d6d2c8');
+    for(const seat of city.atlas.studs)posts.push({...seat,color:lime});
+  }
   const [, , , pine, cyp, cit, shrub, flower, bana] = city.garden;
   const GREEN = col(['#ffffff', '#dfeacb', '#f3e9c6', '#cfe0d2', '#c4d8b4']), fill = (l, o, lo, hi, tint) => { for (let i = 0; i < (l?.length || 0); i += 2) { const x = l[i], z = l[i + 1], h = hash(x, z), s = lo + (hi - lo) * h; o.push({ x, z, yaw: h * 40, s, sy: s * (.88 + hash(z, x) * .3), sz: s, color: tint[Math.floor(hash(x + 3, z) * tint.length)] }); } };
   const PINE = col(['#cedac8', '#e4e6d2', '#c4d2bf']), CYP = col(['#93ab76', '#a5bd86']); fill(pine, sets[0], .72, 1.12, PINE); fill(cyp, sets[1], .8, 1.25, CYP); fill(cit, sets[2], .9, 1.35, GREEN); fill(shrub, sets[3], .9, 1.9, GREEN); fill(flower, sets[4], .9, 1.7, PINK); const ban = []; fill(bana, ban, .9, 1.5, col(['#ffffff', '#e8f0cc', '#d2e4c0']));
+  // Oued Daoura, 2001759. The low plants of the median leave gaps
+  // between crowns and a clear view of the opposite carriageway.
+  for(const t of sets[3]){
+    if(t.x< -6083||t.x> -6031||Math.abs(-.43837*(t.x+6062.9)+.89879*(t.z-5122.8)-4.3)>1)continue;
+    t.s=t.sz=.61+.22*hash(t.x,t.z);
+    t.sy=.46+.23*hash(t.z,t.x);
+  }
   for (const w of city.walls) { if (w.seed === undefined) continue; const f = k => (w.seed * k) % 1, lime = new THREE.Color(tone(w.seed)), low = w.tall < 1.2, green = low || f(29.3) < .64, pink = f(31.7) < (green ? .30 : .52), hue = PINK[Math.floor(f(43.1) * 6)];
     for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z), yaw = Math.atan2(X - x, -(Z - z)), nx = Math.cos(yaw), nz = Math.sin(yaw), at = u => [x + (X - x) * u / l, z + (Z - z) * u / l], h = hash(x, z);
       if (w.gate) { const wide = l > 2.4, m = at(l / 2), c = DOOR[Math.floor(f(17.9) * 10)]; gates[Math.floor(f(61.3) * 3)].push({ x: m[0], z: m[1], yaw, s: 1, sy: wide ? 1 : 1.04, sz: l - .1, color: c }); const roofed = f(23.3) < (wide ? .38 : .6); for (const u of [-.13, l + .13]) { const p = at(u); posts.push({ x: p[0], z: p[1], yaw, s: 1, sy: roofed ? 1.1 : 1, sz: 1, color: lime }); if (!roofed && wide && f(47.7) < .6) globes.push({ x: p[0], y: 2.5, z: p[1], yaw: 0, s: 1 }); } if (roofed) slabs.push({ x: m[0], y: 2.52, z: m[1], yaw, s: 1, sy: 1, sz: l + 1, color: lime });

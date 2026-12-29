@@ -24,7 +24,19 @@ function safe(city,p){
 // A clear street axis, a side street opening up, a facade set back from the
 // rider, or a gap looking out towards the shore. Only inspect the loaded city
 // when the rider opens the preview. Never invent names or photographic sources.
-function frame(path,city,s,preferred){
+// Compare the centre of the frame with the shoulders of the view. A wall
+// close beside the camera is fine if it frames a deeper perspective.
+function depth(city,x,z,yaw){
+  if(!city)return 40;
+  const dx=Math.sin(yaw),dz=-Math.cos(yaw);
+  let far=0;
+  for(let i=2;i<=40;i+=i<12?2:4){
+    if(city.clearance(x+i*dx,z+i*dz,1.3)<1.1)break;
+    far=i;
+  }
+  return far;
+}
+function frame(path,city,s,preferred,previous){
   const at=path.at(s),{x,z}=at;
   if(!safe(city,at))return null;
   const forward=Math.atan2(at.dx,-at.dz);
@@ -34,19 +46,21 @@ function frame(path,city,s,preferred){
   for(let prompt=0;prompt<3;prompt++){
     const yaw=wrap(forward+(prompt===1?-1:prompt===2?1:0)*Math.PI/2);
     const dx=Math.sin(yaw),dz=-Math.cos(yaw);
-    let far=0;
-    for(let i=2;i<=40;i+=2){
-      if(city&&city.clearance(x+i*dx,z+i*dz,1.1)<.9)break;
-      far=i;
-    }
-    if(far<12)continue;
+    const far=depth(city,x,z,yaw);
+    if(far<16)continue;
+    const left=depth(city,x,z,yaw-.4),right=depth(city,x,z,yaw+.4);
+    if(Math.max(left,right)<12)continue;
     const sea=far>=30&&city?.inSea(x+dx*90,z+dz*90);
     const cross=prompt&&far>=24&&city?.nearestStreet(x+dx*18,z+dz*18,e=>e.kind<=5&&e.name!==road?.edge.name,30);
     const plaza=cross&&cross.d<=6;
-    const value=(sea?110:plaza?75:0)+(prompt===preferred?52:0)+far;
+    const relief=Math.max(left,right,far)-Math.min(left,right,far);
+    const open=left>=16&&right>=16;
+    const repeat=previous&&Math.abs(wrap(yaw-previous.yaw))<.8;
+    const value=(sea?110:plaza?70:0)+(prompt===preferred?38:0)+
+      far+(open?15:0)+Math.min(26,relief)*1.25-(repeat?80:0);
     if(value>score){
       score=value;
-      best={x,z,s,yaw,prompt,far,score,fr:street?.[0],ar:street?.[1]};
+      best={x,z,s,yaw,prompt,far,left,right,score,fr:street?.[0],ar:street?.[1]};
     }
   }
   return best;
@@ -79,7 +93,7 @@ export function chapter(path,refs,offset=0,city){
         const d=lo+40+(hi-lo-80)*(j+1)/8;
         if(shots.length&&d-shots.at(-1).s<135)continue;
         const a=path.at(d-24),b=path.at(d+24);
-        const shot=frame(path,city,d,preferred);
+        const shot=frame(path,city,d,preferred,shots.at(-1));
         if(!shot)continue;
         const cost=Math.abs(d-anchor)*.32+(1-a.dx*b.dx-a.dz*b.dz)*420-shot.score;
         if(cost<score){score=cost;best=shot}
@@ -101,6 +115,7 @@ function mark(g,b,u){
     const p=this.pending[i],dx=b.x-p.x,dz=b.z-p.z,v=dx*dx+dz*dz;
     if(v<r){nearest=p;r=v}
   }
+  if(this.shutter?.draw(g,b,u,r<=400?nearest:null))return;
   if(!nearest)return;
   g.save();
   g.translate(nearest.x,nearest.z);

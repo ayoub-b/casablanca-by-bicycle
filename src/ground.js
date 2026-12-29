@@ -1,3 +1,4 @@
+import {surveyedPaving,apronLine,apronStone} from './street-plaza.js';
 import {paintLanes} from './lane-paint.js';
 import {paintParking} from './parking.js';
 import {trackPaint} from './static-tram.js';
@@ -110,18 +111,18 @@ const water = `if(uRain>.5){
 }`;
 let rain, seconds, night = { value: 0 }; const flat = { depthWrite: false };
 
-export function groundMat(color, detail, extra = {}) {
+export function groundMat(color, detail, extra = {}, treatment = '') {
   const [pic, size, code] = LOOK[detail], m = new THREE.MeshStandardMaterial({ color, roughness: 1, envMapIntensity: .35, ...flat, ...extra }), u = { tC: { value: picture(detail==='paving'?'terrazzo.webp':pic + '_c.webp', true) }, tN: { value: picture(pic + '_n.webp') }, uNight: night, uRain: rain, tPool: { value:pools }, seconds };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vW;attribute vec2 aS;varying vec2 vS;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_BATCHING\nvW=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;\n#else\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\nvS=aS;');
     s.fragmentShader = 'varying vec3 vW;varying vec2 vS;uniform sampler2D tC,tN,tPool;uniform float uNight,uRain,seconds;float gRough,gGlow;vec2 gBump;' + NOISE + poolGLSL + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `{vec2 w=vW.xz,q=vec2(w.x,-w.y)/${size.toFixed(1)};vec4 t=texture2D(tC,q);vec3 c=t.rgb;gRough=t.a;gBump=(texture2D(tN,q).xy*2.-1.)*exp(-length(cameraPosition-vW)*.012);${code}${['street','asphalt','paving','line','setts','plaza'].includes(detail) ? water : 'c*=1.-.23*uRain;'}diffuseColor.rgb*=c;gGlow=.05+.22*pow(gn(w*.045+5.),2.);}`)
+      .replace('#include <color_fragment>', `{vec2 w=vW.xz,q=vec2(w.x,-w.y)/${size.toFixed(1)};vec4 t=texture2D(tC,q);vec3 c=t.rgb;gRough=t.a;gBump=(texture2D(tN,q).xy*2.-1.)*exp(-length(cameraPosition-vW)*.012);${code}${treatment}${['street','asphalt','paving','line','setts','plaza'].includes(detail) ? water : 'c*=1.-.23*uRain;'}diffuseColor.rgb*=c;gGlow=.05+.22*pow(gn(w*.045+5.),2.);}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gRough,.2,1.);')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gBump.x,1.,-gBump.y,0.)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.36)*uNight*gGlow*3.;');
   };
   m.userData.pools=['street','asphalt','paving','line','setts','plaza'].includes(detail);
-  m.customProgramCacheKey = () => 'ground' + detail; if (/vS/.test(code)) m.userData.lay = 'along'; return m;
+  m.customProgramCacheKey = () => 'ground' + detail + (treatment?'Survey':''); if (treatment||/vS/.test(code)) m.userData.lay = 'along'; return m;
 }
 
 function seaMat(time) {
@@ -197,6 +198,7 @@ export function buildGround(scene, city, time, dark, wet) {
     const l = Math.hypot(X - x, Z - z), dx = (X - x) / l, dz = (Z - z) / l; for (let o = .55; o < l - .3; o += 1) { const cx = x + dx * o, cz = z + dz * o; L.zebra.ribbon([cx - dz * 1.5, cz + dx * 1.5, cx + dz * 1.5, cz - dx * 1.5], .25); }
   }
   paintParking(city,L);
+  surveyedPaving(city,L);
   trackPaint(city.atlas?.trackwork,L);
   for (const t of city.trams) { L.edge.ribbon(t.pts, 2.0); L.bed.ribbon(t.pts, 1.72); for (const o of [-.75, .75]) { L.slot.ribbon(t.pts, .06 - o, .06 + o); L.rail.ribbon(t.pts, .028 - o, .028 + o); } }
   const steel = new Flat(); for (const t of city.rails) { L.bed.ribbon(t.pts, 1.9); for (const o of [-.75, .75]) steel.ribbon(t.pts, .06 - o, .06 + o); }
@@ -205,8 +207,8 @@ export function buildGround(scene, city, time, dark, wet) {
     g.add(edges.lawn.build(groundMat('#e8eed8','green'),next()));
     g.add(edges.side.build(groundMat('#fff8ee','paving'),order+.1));
   } else put(L.lawn, groundMat('#e8eed8', 'green'), 0, 800);
-  put(L.side, groundMat('#fff8ee', 'paving'), 0, 800); put(L.foot, groundMat('#fff4e4', 'paving'), 0, 800); put(L.ped, groundMat('#fff0dc', 'setts'), 0, 1100); put(L.kerb, groundMat('#ffffff', 'kerb'), 0, 400);
-  put(L.lane, groundMat('#f4ece0', 'setts')); put(L.road, groundMat('#ffffff', 'street')); put(L.line, groundMat('#ffffff', 'line'), 0, 330); put(L.zebra, groundMat('#ffffff', 'line'), 0, 260);
+  put(L.side, groundMat('#fff8ee', 'paving'), 0, 800); put(L.foot, groundMat('#fff4e4', 'paving'), 0, 800); put(L.ped, groundMat('#fff0dc', 'setts'), 0, 1100); put(L.kerb, groundMat('#ffffff', 'kerb',{},L.kerb.apron?apronStone:''), 0, 400);
+  put(L.lane, groundMat('#f4ece0', 'setts')); put(L.road, groundMat('#ffffff', 'street')); put(L.line, groundMat('#ffffff', 'line',{},L.line.apron?apronLine:''), 0, 330); put(L.zebra, groundMat('#ffffff', 'line'), 0, 260);
   put(L.edge, groundMat('#c9c8c6', 'kerb')); put(L.bed, groundMat('#d2c6b6', 'bed')); put(L.slot, groundMat('#2c2a29', 'plain')); put(L.rail, groundMat('#c9c9cc', 'plain', { metalness: .9 })); put(steel, groundMat('#c9c9cc', 'plain', { metalness: .9 }));
 
   // a soft dark hem where walls meet the ground

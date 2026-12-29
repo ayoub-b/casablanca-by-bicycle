@@ -562,6 +562,13 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
       for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
         let [x1, z1, x2, z2] = [r[j], r[j + 1], r[i], r[i + 1]]; if (ccw === (ri > 0)) [x1, z1, x2, z2] = [x2, z2, x1, z1];
         const len = Math.hypot(x2 - x1, z2 - z1); if (len < .05) continue;
+        // 3001698r–99r, Grande Ceinture. This short return faces the
+        // adjoining building across a gap, not the public shopping street.
+        if(!ri&&finish?.street&&b.seed*256===54&&Math.round(x1*10)===57634&&
+          Math.round(z1*10)===13406&&Math.round(x2*10)===57646&&Math.round(z2*10)===13520){
+          wall(t,x1,z1,x2,z2,0,H+par,H+.5,b.seed,8,col);
+          continue;
+        }
         if(b.observed&&!ri&&observedWall(b,t,x1,z1,x2,z2,TOOLS,ledge))continue;
         const R = !ri && b.round, k0 = R ? i / 2 - R.i - 1 : -1; if (R && k0 >= 0 && k0 < R.n) { // one step of a rounded corner
           const flip = ccw === (ri > 0), k = flip ? R.n - 1 - k0 : k0; wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed, b.style, col, k * R.len / R.n, R.len);
