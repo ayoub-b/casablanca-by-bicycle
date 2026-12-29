@@ -2,6 +2,8 @@
 
 **Play it: https://ayoub-b.github.io/casablanca-by-bicycle/**
 
+[Explore 154 Carte.ma route entries, including the optional OSM sectors](https://ayoub-b.github.io/casablanca-by-bicycle/facades/atlas.html). See [data credits and limits](data/atlas/README.md).
+
 [Compare 20 major avenues with Carte.ma and start a ride on any of them](https://ayoub-b.github.io/casablanca-by-bicycle/facades/axes.html). The street photos and comparison sheets load only in the separate gallery.
 
 A bicycle ride through the real streets of central Casablanca, in the browser. No build step and no server code: the city is made from open map data when the page loads.
@@ -12,7 +14,7 @@ A bicycle ride through the real streets of central Casablanca, in the browser. N
 
 The ride includes 864 named entrances across 35 sectors, including adjacent streets. Of these, 459 have custom upper floors. The [3D viewer](https://ayoub-b.github.io/casablanca-by-bicycle/facades/visite.html#45-model) uses the current game geometry. Drag to turn a building, switch between day and night, or zoom into an entrance. The older contact sheets are archives. The viewer is loaded separately from the game.
 
-The [reference register](facades/sources.json) identifies 47 clear storefront views, 50 partial views, two building views, two archives and 26 brand references. The other 737 have no verified photo. A reference can cover only one part of a building. The other details and unseen elevations are interpretations. The street index matches the nearest usable bay to a mapped point within 30 m. It does not establish a cadastral match or prove that a business remains open.
+The [reference register](facades/sources.json) identifies 49 clear storefront views, 55 partial views, two building views, two archives and 27 brand references. The other 729 have no verified photo. A reference can cover only one part of a building. The other details and unseen elevations are interpretations. The street index matches the nearest usable bay to a mapped point within 30 m. It does not establish a cadastral match or prove that a business remains open.
 
 ### Three stops by bike
 

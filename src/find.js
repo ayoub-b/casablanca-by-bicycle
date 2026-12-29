@@ -39,6 +39,8 @@ export class Finder {
   inside(x, z, m = 30) { return this.city.areas.some(([a, b, c, d]) => x > a + m && z > b + m && x < c - m && z < d - m); }
   build() {
     const C = this.city, L = this.items = [], add = (o, ...n) => { o.keys = n.filter(Boolean).map(key); L.push(o); };
+    for(const [name,x,z] of C.atlas?.places||[])
+      add({kind:'point',x,z,fr:name,en:name,ar:name,w:.88},name);
     for (const p of streetViews) add({...p},p.fr,p.ar,...p.aliases);
     for (const p of south) add({...p},p.fr,p.ar,...p.aliases);
     for (const p of PLACES) add({ kind: 'place', id: p.id, x: p.x, z: p.z, fr: p.fr, en: p.en, ar: p.ar, w: 1.3 }, p.fr, p.en, p.ar, ALSO[p.en]);

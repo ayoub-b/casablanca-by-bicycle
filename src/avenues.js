@@ -1,3 +1,4 @@
+import {observedStreets,outerProfile} from './atlas-streets.js';
 // Match by street name rather than relying on a particular OSM export's indices.
 // Five street types, with local overrides keyed by corridor, shared by greenery,
 // paving and architecture. The lookup is used at build time only.
@@ -25,14 +26,15 @@ export const avenues=[
 ];
 
 export function indexAvenues(city,Grid){
-  const grid=new Grid(64);
+  const grid=new Grid(64),extra=observedStreets(city);
   const names=new Map(avenues.map(([id,family,name])=>[name,{id,family,name}]));
   const lookup=city.names.map(([name],key)=>{
     const row=names.get(name);
     return row?{...row,key}:null;
   });
   for(const e of city.edges){
-    const profile=lookup[e.name];
+    const mode=city.atlas?.styles[e.id-city.atlas.edgeStart];
+    const profile=lookup[e.name]||extra.get(e.id)||(mode&&outerProfile(mode));
     if(!profile)continue;
     e.axis=profile;
     const p=e.pts;
