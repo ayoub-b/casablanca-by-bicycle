@@ -28,7 +28,7 @@ for(const [ways,plots] of parts){
 }
 // Assemble once for spatial queries. Keep the encoded polyline references
 // to check each actual local cut contains the road supporting the rider.
-linkDistrict(raw,{parts,shore:read('shore'),profiles:read('profiles'),estates:read('west'),path:[[0,0,24000]]});
+linkDistrict(raw,{parts,shore:read('shore'),profiles:read('profiles'),estates:read('west'),verges:read('verges'),path:[[0,0,24000]]});
 const city=new City(raw),seen=new Set(),areas=new Set();
 let photos=0,metres=0,mapped=0,archive=0,maxLocal=0,segments=0;
 for(const [i,r] of roads.entries()){

@@ -26,3 +26,4 @@ for(const lod of [0,1]){
   console.log('City bus',lod,mesh.index.count/3,'triangles, one batch');
 }
 assert.ok(!coachShape({L:7,pan:1},0).userData.bus);
+process.exit(0);

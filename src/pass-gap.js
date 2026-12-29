@@ -99,6 +99,16 @@ export function pushBike(state,city,life,bike,goal,dt) {
   if((state.next-=dt)<=0) {
     state.next=.33;
     state.angle=gapHeading(city,life,bike,goal);
+    // A queue across a bend can make every safe step point away from
+    // the original goal. Try a heading along the exit after five waits.
+    // The usual search still checks the entire walking-speed manoeuvre.
+    if(state.crossing && state.angle===null){
+      state.waits=(state.waits||0)+1;
+      if(state.waits>=5){
+        const exit=state.route.at(state.s+16);
+        state.angle=gapHeading(city,life,bike,exit);
+      }
+    }else state.waits=0;
   }
   const d=state.angle==null?0:wrap(state.angle-bike.yaw);
   // Foot planted, the rider can pivot at a stop before pushing off.
@@ -106,4 +116,15 @@ export function pushBike(state,city,life,bike,goal,dt) {
   const stop=state.angle==null || Math.abs(d)>.53;
   const go=stop ? (bike.v>.08?-.85:0) : bike.v<1.17?.55:bike.v>1.56?-.38:0;
   return {go,turn:Math.max(-1,Math.min(1,d*1.8))};
+}
+
+// Sample the entire approach, not only its endpoint. Retain the normal
+// contact model and let pushBike find a walking-speed detour when blocked.
+export function clearApproach(city,b,x,z){
+  const n=Math.ceil(Math.hypot(x-b.x,z-b.z)/.55);
+  const radius=b.vehicle==='carrossa'?1.02:b.vehicle==='motorbike'?.76:.68;
+  for(let i=1;i<=n;i++){
+    if(city.clearance(b.x+(x-b.x)*i/n,b.z+(z-b.z)*i/n,radius)<radius)return false;
+  }
+  return true;
 }

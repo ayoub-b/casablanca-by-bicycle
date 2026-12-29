@@ -6,7 +6,7 @@ import {storefronts} from './fronts.js';
 import {destination} from './address-book.js';
 import { RideLog, clientInfo, faultInfo, downloadReport } from './diagnostics.js';
 import { showRecovery } from './recovery.js';
-import { pushBike } from './pass-gap.js';
+import { clearApproach, pushBike } from './pass-gap.js';
 import { beamBlockers } from './headlamp.js';
 import { carShadow } from './silhouette.js';
 import { coastRide, rejoin, coastWords } from './coast-ride.js';
@@ -14,6 +14,7 @@ import { malls } from './marjane.js';
 import { southernPlace } from './south.js';
 import { shopView } from './commerce.js';
 import { Spray } from './spray.js';
+import { RouteGuide, guideOptions } from './route-guide.js';
 import { Directions, raceLine } from './directions.js';
 import { showers } from './weather.js';
 import { RoadDetails } from './road.js';
@@ -43,7 +44,7 @@ import { Maps } from './map.js';
 import { Finder, streetViews, toGeo } from './find.js';
 import { UI } from './ui.js';
 import { PLACES, W } from './words.js';
-import { streetHorizon, Flat, Scatter, release, rest, near, grab, batch, early } from './kit.js';
+import { streetHorizon, Scatter, release, rest, near, grab, batch, early } from './kit.js';
 import { waiting, stream, later, bitmap, fill } from './surface.js';
 import { rgbe } from './radiance.js';
 import { Post, Probe } from './post.js';
@@ -147,6 +148,7 @@ const act = {
   },
   start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.trip && m==='ride') { startCrossing(shared.trip); shared=null; } if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
+    if(target?.path&&!run)guideOptions(set);
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, discovery:G.discovery, preview:mode==='title'?null:(spot,from=G.bike)=>tripTo(from,spot,null)?.length, recent: save.recent ||= [] }, type); },
@@ -261,17 +263,30 @@ const T = () => W[set.lang];
 // ---- jobs: finding the way, delivering, being carried ------------------------
 let directions;
 function setRoute(r) { route = r; lost = 0; directions = r && (run || target?.path) ? new Directions(r) : null;
+  if(G&&(!r||!target?.crossing))G.life.flock=null;
   if (directions && target?.path) {
     directions.stops=PLACES.map(place=>({place,...r.project(place.x,place.z)}))
       .filter(q=>q.d<34).sort((a,b)=>a.s-b.s);
   }
   ui.coastCue(null);
-  if (!G) return; guide.visible = !!r; if (r) { guide.geometry.dispose(); const f = new Flat(9e9); f.ribbon(r.pts, .75); guide.geometry = f.geos()[0][0]; } }
+  if(G)guide.follow(r,!!target?.path);
+}
 const open2 = (x, z, X, Z) => { const l = Math.hypot(X - x, Z - z); for (let s = 0; s <= l; s += 1) if (G.city.clearance(x + (X - x) * s / l, z + (Z - z) * s / l, 1.2) < 1) return false; return l > 0; };
 function startCrossing(study) {
   const {track:path,to,fr,ar}=study;
   const start=path.at(0),end=path.at(path.length);
   target={path,x:end.x,z:end.z,fr:to,en:to,ar:to,crossing:true};
+  // Optional wildlife loads only after choosing a crossing. It borrows
+  // the fountain's idle instance buffer, never a second flock draw.
+  import('./street-flock.js').then(({streetFlock,rockDove})=>{
+    if(target?.path!==path||!route)return;
+    G.life.flock=streetFlock(path,G.city,(x,z,d)=>{
+      if(!audio.c||!audio.on)return;
+      const yaw=gazeAt();
+      audio.dove((x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(2,d),d/18);
+    });
+    G.life.flock.shape=rockDove;
+  }).catch(()=>{});
   putBike(start.x,start.z,Math.atan2(start.dx,-start.dz));
   setRoute(path);
   const km=(path.length/1000).toLocaleString(set.lang,{maximumFractionDigits:1});
@@ -350,7 +365,7 @@ function nextTour() { const b = G.bike, left = PLACES.filter(p => !tourSeen.has(
     audio.fanfare(); ui.card({ over: t.tour, head: t.tourDone, text: t.tourE, lines: [[t.places, PLACES.length], [t.km, ((b.dist - tourKm) / 1000).toFixed(1) + ' km']], go: t.ride, on: 'close', alt: t.garage, onAlt: 'garage' }); return; } const p = left.filter(q => q.id !== 'marina' || left.length === 1).map(q => [Math.hypot(q.x - b.x, q.z - b.z), q]).sort((a, c) => a[0] - c[0])[0][1]; if (p.id === 'marina' && (hour < 17.6 || hour > 18.6)) hour = 17.7; auto = !!aim(p); if (!auto) { tourSeen.add(p.id); pauseTour = .5; } }
 let tourKm = 0, party = 0;
 const tourSeen = new Set();
-function arrive(dt) {
+function arrive(dt,displayTick) {
   const b = G.bike;
   for (const p of PLACES) if (Math.hypot(p.x - b.x, p.z - b.z) < (run && target === p ? 10 : 26) && here !== p.id && (!run || target !== p || run.started)) { here = p.id; tourSeen.add(p.id); if (!set.game) {
       if (target === p || mode === 'tour') ui.place(placeName(p), p.t[set.lang]);
@@ -384,11 +399,14 @@ function arrive(dt) {
   }
   const q = route && target && route.project(b.x, b.z);
   const cue = q && directions?.update(b, q, dt);
-  if(q && target.path && slowTick<=0) {
+  // Only refresh guidance and street events on a visible HUD tick.
+  if(q && target.path && displayTick) {
     const pos=route===target.path?q:target.path.project(b.x,b.z);
     if(!target.crossing)coastTiming.locate(pos.s,pos.d);
+    else G.life.flock?.locate(pos.s,G.life);
     const next=directions.stops.find(p=>p.s>q.s+6);
     ui.coastCue(cue,next && placeName(next.place),next?.s-q.s);
+    guide.display(directions,q,cue,set,ui.clear,-gaze.yaw);
   }
   if (run && run.displayTick !== Math.floor(run.time / 100)) {
     run.displayTick = Math.floor(run.time / 100);
@@ -407,9 +425,18 @@ function arrive(dt) {
 let laneAt = 0, lane = 1, laneIs = 1, lookAt = 0; const self = { w: 0, k: 1, t: 9, n: 0, next: 0 };
 let here = null, pauseTour = 0, lost = 0, jam = 0, pushing = null, held = 0, heldX = 0, heldZ = 0;
 function steerSelf(b, dt = .016) { // follow the line, slowing for corners
-  if (!route || pauseTour > 0) return { go: b.v > .4 ? -.5 : 0, turn: 0 }; const q = route.project(b.x, b.z), p = { ...route.at(q.s + 3 + Math.max(0, b.v) * .75) }, f = route.at(q.s + 13, {}); if (route.length - q.s > 14 && q.s > 6) { // on the right-hand side, inside of the parked cars
+  if (!route || pauseTour > 0) return { go: b.v > .4 ? -.5 : 0, turn: 0 }; const q = route.project(b.x, b.z), p = { ...route.at(q.s + 3 + Math.max(0, b.v) * .75) }, f = route.at(q.s + 13, {});
+  const crossing=target?.crossing;
+  let offset=0;
+  if (route.length - q.s > 14 && q.s > 6) { // on the right-hand side, inside of the parked cars
     if (--laneAt < 0) { laneAt = 12; const e = G.city.nearestStreet(p.x, p.z, e => e.kind <= 5, 30)?.edge; lane = .5; if (e) for (let o = e.kind < 5 ? Math.max(.8, e.w / 2 - .95) : e.w * .2; o > .5; o -= .4) if (G.city.clearance(p.x - p.dz * o, p.z + p.dx * o, 1) > .9) { lane = o; break; } }
-    laneIs += (lane - laneIs) * .035; const X = p.x - p.dz * laneIs, Z = p.z + p.dx * laneIs; if (G.city.clearance(X, Z, 1) > .75) { p.x = X; p.z = Z; } }
+    // Crossing tracks can already follow one carriageway. A second full
+    // half-road offset on a wide avenue puts the rider on the pavement.
+    laneIs += (lane - laneIs) * .035;
+    const shift=crossing?Math.min(laneIs,2.4):laneIs;
+    const X=p.x-p.dz*shift,Z=p.z+p.dx*shift;
+    if(G.city.clearance(X,Z,1)>.75){p.x=X;p.z=Z;offset=shift;}
+  }
   if (pushing && (pushing.route!==route || q.s-pushing.s>4.5 || q.s<pushing.s-8)) {
     pushing=null; held=jam=lookAt=0; heldX=b.x; heldZ=b.z;
   }
@@ -418,12 +445,36 @@ function steerSelf(b, dt = .016) { // follow the line, slowing for corners
     if(jam>=2.4 && jam-dt<2.4)act.bell();
     const stuck=(held+=dt)>5 && Math.hypot(b.x-heldX,b.z-heldZ)<2.5;
     if(held>5){held=0;heldX=b.x;heldZ=b.z;}
-    if((jam>3.1 || stuck) && !b.impact)pushing={route,s:q.s,next:0,goal:route.at(q.s+9)};
+    if((jam>3.1 || stuck) && !b.impact)pushing={route,s:q.s,next:0,goal:route.at(q.s+9),crossing};
   }
   if(pushing)return pushBike(pushing,G.city,G.life,b,pushing.goal,dt);
   const want = Math.atan2(p.x - b.x, -(p.z - b.z)), d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), far = Math.atan2(f.x - b.x, -(f.z - b.z)) - b.yaw, bend = Math.abs(Math.atan2(Math.sin(far), Math.cos(far))), max = 7.6 - Math.min(5, bend * 5.5); if (route.length - q.s < (target?.path || target?.sequence ? 1.5 : 5)) return { go: b.v > .4 ? -.6 : 0, turn: 0 };
   // looks three seconds ahead: a little to one side, a little slower, or a stop, whichever is safe with the least fuss
-  if (--lookAt < 0) { lookAt = 5; let best = 1e9; const reach = Math.max(5, Math.hypot(p.x - b.x, p.z - b.z)); for (const w of [0, .9, -.9, 1.8, -1.8, 2.7, -2.7]) { const X = p.x - p.dz * w, Z = p.z + p.dx * w; if (w && G.city.clearance(X, Z, 1) < .8) continue; const yaw = b.yaw + d + Math.atan2(w, reach); for (const k of [1, .55, 0]) { const t = G.life.ahead(b, yaw, Math.max(b.v * k, max * k)), cost = Math.abs(w) * 1.3 + (1 - k) * 5 + Math.abs(w - self.w) * .8 + (t < 3 ? 5 + (3 - t) * 5 : 0); if (cost < best) { best = cost; self.next = w; self.k = k; self.t = t; } } } self.w = self.next; if (self.k < 1 && self.t > 2 && ++self.n % 9 === 0 && !(rung > 0)) act.bell(); }
+  if (--lookAt < 0) {
+    lookAt=crossing?2:5;
+    let best=1e9;
+    const reach=Math.max(5,Math.hypot(p.x-b.x,p.z-b.z));
+    // If even the centre candidate is blocked, brake instead of repeating
+    // the previous steering decision until a gap opens.
+    if(crossing){self.next=0;self.k=0;self.t=0;}
+    for (const w of [0, .9, -.9, 1.8, -1.8, 2.7, -2.7]) {
+      const X = p.x - p.dz * w, Z = p.z + p.dx * w;
+      if(crossing){
+        if(Math.abs(offset+w)>3.3 || !clearApproach(G.city,b,X,Z))continue;
+      }else if(w && G.city.clearance(X,Z,1)<.8)continue;
+      const yaw=b.yaw+d+Math.atan2(w,reach);
+      for(const k of [1,.55,0]){
+        const t=G.life.ahead(b,yaw,Math.max(b.v*k,max*k));
+        const cost=Math.abs(w)*1.3+(1-k)*5+Math.abs(w-self.w)*.8+(t<3?5+(3-t)*5:0);
+        if(cost<best){best=cost;self.next=w;self.k=k;self.t=t;}
+      }
+    }
+    // A turn takes time. Brake for an imminent contact on the current
+    // heading even if the preferred future heading is already clear.
+    if(crossing && b.v>1 && G.life.ahead(b,b.yaw,b.v)<.8)self.k=0;
+    self.w=self.next;
+    if(self.k<1 && self.t>2 && ++self.n%9===0 && !(rung>0))act.bell();
+  }
   const top = max * self.k, side = Math.atan2(self.w, Math.max(5, Math.hypot(p.x - b.x, p.z - b.z))); return { go: b.v < top - .2 ? .9 : b.v > top + (self.k < 1 ? .3 : 1.2) ? self.k < .3 ? -1 : -.7 : 0, turn: Math.max(-1, Math.min(1, (d + side) * 2.6)) };
 }
 // Briefly frame the marquee or balcony on a deliberate map jump. A look
@@ -692,7 +743,7 @@ function step(dt, now, catchUp = false) {
   b.starting = !!run && !run.started;
   if (!open || mode === 'title') life.sees(gazeAt(), G.half || 1), life.update(dt, mode === 'title' ? { x: -900, z: -1000, yaw: 0, v: 0 } : b, coast, rung > 0, cam.position);
   if (live && (b.wet || G.spray.live)) G.spray.update(dt,b,life.cars,gazeAt(),audio);
-  if (live) { play.update(dt, true); if (!open) arrive(dt); if (life.horn) audio.horn(life.horn.pan, .1); if (life.ding) { audio.tram(life.heard?.tram.frontPan); life.ding = false; } if (life.flutter) { audio.flutter(life.flutter,gazeAt()); life.flutter = false; } } if ((hearTick -= dt) <= 0 && audio.c) { const yaw = gazeAt(), H = life.hear(b, yaw); if(life.attendant?.sound)audio.cart(life.attendant,b,yaw,live); audio.update({ rider: b, live, city: G.city, yaw, step: live && H.step, cup: live && H.cup, door: live && H.door, cafe: H.cafe, crowdPan: H.crowdPan, dt: .05 - hearTick, v: live ? b.v : 0, pedal: b.pedal && live, brake: live ? b.brake : 0, coast: mode === 'title' ? 200 : coast, shore: mode === 'title' ? null : shore, calm: H.calm || 0, hour, flow: set.flow, tram: H.tram, cars: H.cars, ground: under, crowd: H.crowd, green: Math.hypot(b.x + 395, b.z - 640) < 330 ? 1 : .25, medina: b.x > -260 && b.x < 340 && b.z > -950 && b.z < -230 ? 1 : 0, night: sky.night.value, mosque: Math.hypot(b.x + 1186, b.z + 1440), fountain: Math.hypot(b.x - G.marks.fountain[0], b.z - G.marks.fountain[1]) }); hearTick = .05; }
+  if (live) { play.update(dt, true); if (!open) arrive(dt,!catchUp&&slowTick<=dt); if (life.horn) audio.horn(life.horn.pan, .1); if (life.ding) { audio.tram(life.heard?.tram.frontPan); life.ding = false; } if (life.flutter) { audio.flutter(life.flutter,gazeAt()); life.flutter = false; } } if ((hearTick -= dt) <= 0 && audio.c) { const yaw = gazeAt(), H = life.hear(b, yaw); if(life.attendant?.sound)audio.cart(life.attendant,b,yaw,live); audio.update({ rider: b, live, city: G.city, yaw, step: live && H.step, cup: live && H.cup, door: live && H.door, cafe: H.cafe, crowdPan: H.crowdPan, dt: .05 - hearTick, v: live ? b.v : 0, pedal: b.pedal && live, brake: live ? b.brake : 0, coast: mode === 'title' ? 200 : coast, shore: mode === 'title' ? null : shore, calm: H.calm || 0, hour, flow: set.flow, tram: H.tram, cars: H.cars, ground: under, crowd: H.crowd, green: Math.hypot(b.x + 395, b.z - 640) < 330 ? 1 : .25, medina: b.x > -260 && b.x < 340 && b.z > -950 && b.z < -230 ? 1 : 0, night: sky.night.value, mosque: Math.hypot(b.x + 1186, b.z + 1440), fountain: Math.hypot(b.x - G.marks.fountain[0], b.z - G.marks.fountain[1]) }); hearTick = .05; }
   if (catchUp) {
     slowTick -= dt;
     sky.time.value += dt;
@@ -759,7 +810,7 @@ function step(dt, now, catchUp = false) {
     }
   } sky.update(dt, cam, mode === 'title' ? { x: -1100, z: -1300 } : b);
   if (ghost && run && !open) ghost.update(run.ghost(), b, dt, cam);
-  if(target?.path)guide.visible=!ui.clear;
+  if(target?.path&&ui.clear)guide.visible=false;
   beacon.visible = !!target && !target.path && mode !== 'title'; if (target) { beacon.position.set(target.x, 0, target.z);
     G.gate.visible = !!run;
     if (run) G.gate.material.color.setHex(run.stage === 1 ? 0x28daff : 0xffc64a);
@@ -995,7 +1046,7 @@ async function boot() {
   G.discovery=new Discovery(city.addresses,store);
   G.probe.use(sky.env.texture, ...G.marks.glazing, ...G.life.shiny, ...props.shiny, ...bike.shiny);
 
-  guide = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: sky.time }, vertexShader: 'attribute vec2 aS;varying vec2 v;varying float d;void main(){v=aS;vec4 m=modelViewMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 v;varying float d;uniform float uT;void main(){float k=abs(v.y*2.-1.),c=fract((v.x+k*.75)/2.6-uT*.55);float a=smoothstep(.42,.5,c)*(1.-smoothstep(.92,1.,c))*(1.-smoothstep(.86,1.,k));gl_FragColor=vec4(.07,.33,.80,(.25+.65*a)*(1.-smoothstep(90.,170.,d)));\n#include <colorspace_fragment>\n}' })); guide.position.y = .045; guide.frustumCulled = false; guide.renderOrder = 80; guide.visible = false; scene.add(guide);
+  guide=new RouteGuide(sky.time,calm);scene.add(guide);
   beacon = new THREE.Group(); const red = new THREE.MeshBasicMaterial({ color: '#d5241f' }), col = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 24, 1, true).translate(0, 30, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying float y;void main(){y=position.y/60.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;void main(){gl_FragColor=vec4(.84,.12,.10,.5*pow(1.-y,2.2));}' })), pin = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.3, 4).rotateX(Math.PI), red), halo = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.2, 40).rotateX(-Math.PI / 2), red); pin.position.y = 4.4; halo.position.y = .06; beacon.add(col, pin, halo); beacon.traverse(o => { o.renderOrder = 21; }); beacon.visible = false; scene.add(beacon);
   // Match the exact scoring radius. The bright annulus is visible through the turn.
   G.gate = new THREE.Mesh(new THREE.RingGeometry(9.42, 10, 72).rotateX(-Math.PI / 2),

@@ -75,6 +75,9 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     if ((e.kind === 2 || e.kind === 3) && e.w >= 6.6 && !e.rail) for (let s = 12; s < e.len - 12; s += 6) { if (r() > (e.mood === VILLA ? .15 : e.mood === HOMES || e.mood === SHOPS ? .5 : .36)) continue; const p = e.path.at(s), k = r() < .6 ? 1 : -1, o = (e.w / 2 - .95) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if (near(x, z, e) || city.railed(x, z, 3)) continue; const o2 = city.nearestStreet(x, z, q => q !== e && q.kind <= 5, 30); if (o2 && o2.d < Math.max(2.6, o2.edge.w / 2 + 1.4) || e.path.project(x, z).d < e.w / 2 - 1.1) continue; const taxi = r() < (e.mood === VILLA ? 0 : .1), fy = k > 0 ? 1 : -1; cars.push({ x, z, yaw: Math.atan2(p.dx * fy, -p.dz * fy), s: .94 + r() * .1, ...pick(r, taxi) }); city.addSolid(x - p.dx * 1.3, z - p.dz * 1.3, x + p.dx * 1.3, z + p.dz * 1.3, .8); }
   }
   const mopeds = []; for (const e of city.edges) { // in rows between the trees and the shop fronts
+    // On the narrow market frontage by Chouhada the moped handlebar
+    // would sit in the pedestrian lane, right at the café entrances.
+    if(e.axis?.id==='survey-H'&&e.side<3.2)continue;
     r=bikes(e);
     if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
   const hedges=[], reserved=streetReservations(city);
@@ -83,6 +86,9 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
   const parkRandom=seeded(11+Math.imul(265223,0x6D2B79F5));
   for (const [i,p] of [...city.ground.green, ...city.ground.dirt].entries()) {
+    // A mapped construction plot or bare shoulder is not a park.
+    // Keep only the plantings recorded for these strips in the survey.
+    if(i-city.ground.green.length>=city.atlas?.bareStart&&i-city.ground.green.length<city.atlas.bareEnd)continue;
     r=i>=start.green && i<city.ground.green.length?south:parkRandom; // the parks and gardens the map leaves bare, and a few trees gone wild on waste ground
     let a = 0; const q = p[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) { a += q[j] * q[i + 1] - q[i] * q[j + 1]; x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); }
     const inside = (x, z) => { let c = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; };
@@ -158,6 +164,12 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const wallS = []; for (const w of city.walls) { if (w.seed !== undefined) continue; for (let i = 2; i < w.pts.length; i += 2) { const x = w.pts[i - 2], z = w.pts[i - 1], X = w.pts[i], Z = w.pts[i + 1], l = Math.hypot(X - x, Z - z); if (w.hedge) { const n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) hedges.push({ x: x + (X - x) * (k + .5) / n, z: z + (Z - z) * (k + .5) / n, yaw: Math.atan2(X - x, -(Z - z)) + (k % 2) * Math.PI, s: 1, sy: .92 + r() * .16, sz: l / n }); } else wallS.push({ x: (x + X) / 2, z: (z + Z) / 2, yaw: Math.atan2(X - x, -(Z - z)), s: 1, sy: 1, sz: l }); } }
   list.push(S(wallS, new Shape().box(.3, 2.2, 1, { at: [0, 1.1, 0], color: '#e9dfcc' }).box(.44, .14, 1, { at: [0, 2.26, 0], color: '#cdbb9b' }).build(), plain, { max: 900, shadow: true }), S(hedges, hedge(30), leaf, { max: 45, cap: 500, shadow: true, step: 8 }), S(hedges, hedge(9), leaf, { min: 45, max: 420, cap: 3500, shadow: true }));
   await rest(); const G = buildGardens(scene, city, { leaf, bloom, lit: headM, clutter }); list.push(...G.scatters);
+  if(city.atlas?.network){
+    // Use the leaf shader's displacement bound only for leaf-card batches.
+    for(const scatter of list){
+      if(scatter.mesh?.material===leaf||scatter.mesh?.material===bloom)scatter.trimLeaves();
+    }
+  }
   list.push(new Kerbs(scene, city));
   const kerb=stream(offsets.kerb,77);
   for (const e of city.edges) { clutter.r=kerb(e); if (due()) await rest(); if (e.kind < 1 || e.kind > 5 || !city.main[e.a] || e.len < 24) continue; const q = clutter.r;

@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { gapHeading, pushBike } from '../src/pass-gap.js';
+import { clearApproach, gapHeading, pushBike } from '../src/pass-gap.js';
 import { Path } from '../src/city.js';
 
 const city={clearance:(x,z,r)=>r};
@@ -53,3 +53,41 @@ for(const [width,vehicle,pass] of [
   assert.equal(heading()!==null,pass,vehicle);
 }
 console.log('Route recovery respects all four vehicle widths.');
+
+// The lane endpoint is clear, but a post midway between two probes would
+// catch the rider. The same detour may fit a bicycle and block a wide cart.
+const post={clearance:(x,z,r)=>Math.min(r,Math.hypot(x,z+3.025)-.14)};
+bike.vehicle='bicycle';
+assert.equal(post.clearance(0,-6.6,1),1);
+assert.equal(clearApproach(post,bike,0,-6.6),false);
+assert.equal(clearApproach(post,bike,2,-6.6),true);
+bike.vehicle='carrossa';
+assert.equal(clearApproach(post,bike,2,-6.6),false);
+assert.equal(clearApproach(post,bike,-3,-6.6),true);
+console.log('Approach to a clear endpoint checks the whole lane and vehicle width.');
+
+// The immediate goal sits behind a queue across a right turn. The only
+// safe first step is along the queue, away from the original goal.
+{
+  const city={clearance:(x,z,r)=>r};
+  const blocked={...life,cars:Array.from({length:5},(_,i)=>({
+    X:(i-2)*5,Z:-1.6,dx:1,dz:0,v:0,half:2.1
+  }))};
+  const turn=new Path([0,4,0,-5,7,-5]);
+  const rider={x:0,z:0,v:0,yaw:0,vehicle:'bicycle'};
+  const state={route:turn,s:0,next:0,crossing:true,goal:turn.at(9)};
+  assert.equal(gapHeading(city,blocked,rider,state.goal),null);
+  for(let i=0;i<60;i++){
+    const input=pushBike(state,city,blocked,rider,state.goal,.05);
+    if(i<28)assert.equal(input.go,0);
+    if(input.go>0)assert.ok(rider.yaw>1.0,'turn along the queue first');
+  }
+  assert.equal(rider.x,0);
+  assert.equal(rider.z,0);
+  assert.ok(state.angle>1 && rider.yaw>1);
+  const narrow={clearance:(x,z,r)=>Math.min(r,.8-Math.abs(x))};
+  state.next=0;
+  assert.equal(pushBike(state,narrow,blocked,rider,state.goal,.05).go,0);
+  assert.equal(state.angle,null);
+}
+console.log('Alternate heading turns along a queue, still stops if the street is too narrow.');

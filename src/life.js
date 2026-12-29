@@ -107,7 +107,14 @@ export class Life {
     // trams run to the end of the line and come back on the other track
     const L = city.trams.filter(t => t.length > 500); this.trams = []; L.forEach((path, i) => { for (let k = 0; k < Math.max(1, Math.round(path.length / 1600)); k++) this.trams.push({ path, s: (k + .5) * path.length / Math.max(1, Math.round(path.length / 1600)) * (.8 + i * .03), v: 0, wait: 0, i }); }); const T0 = this.trams.length * 4 + 1, te = i => coachShape({ L: 8.6, H: 3.35, nose: 1.15, bogies: [.6], roof: [[1.5, 3.4, .3]] }, i), tm = i => coachShape({ L: 7.6, H: 3.35, bogies: [0], roof: [[-2.2, 2, .32], [2.4, 1.8, .28]], pan: .1 }, i); this.mEnd = [0, 1].map(i => { const g = te(i); return add(g, carMat(g, night, !i, { ends: 1, front: 1 }), T0); }); this.mMid = [0, 1].map(i => { const g = tm(i); return add(g, carMat(g, night, !i), T0); }); for (const m of [...this.mEnd, ...this.mMid]) m.setColorAt(0, LEAD);
     for (const m of [...this.mEnd, ...this.mMid]) m.layers.enable(1);  this.shiny.push(...[...this.mEnd, ...this.mMid].map(m => m.material)); this.moving = Object.values(this.fleet).flat();
-    const bird = c => { const s = new Shape().ball(.1, { scale: [.7, .65, 1.8], color: c }).ball(.055, { at: [0, .05, -.2], color: c }, 6).cone(.02, .07, 5, { at: [0, .04, -.27], rot: [-Math.PI / 2, 0, 0], color: '#d58a2a' }); for (const k of [-1, 1]) s.box(.42, .012, .17, { at: [.26 * k, .04, 0], color: c, move: 1 }); return s.build(); }, fly = paint({ uniforms: { uT: time }, move: 'if(aMove>0.){float f=sin(uT*mix(4.,17.,step(instanceMatrix[1][1],1.2))+float(gl_InstanceID)*2.)*step(.35,instanceMatrix[3].y);transformed.y+=abs(position.x)*f*.8;if(instanceMatrix[3].y<.35){transformed.x*=.35;}}' });
+    const bird = c => { const s = new Shape().ball(.1, { scale: [.7, .65, 1.8], color: c }).ball(.055, { at: [0, .05, -.2], color: c }, 6).cone(.02, .07, 5, { at: [0, .04, -.27], rot: [-Math.PI / 2, 0, 0], color: '#d58a2a' }); for (const k of [-1, 1]) s.box(.42, .012, .17, { at: [.26 * k, .04, 0], color: c, move: 1 }); return s.build(); }, fly = paint({ uniforms: { uT: time }, move: `if(aMove>1.5){
+        float span=abs(position.x),air=smoothstep(.15,.55,instanceMatrix[3].y);
+        float i=float(gl_InstanceID),phase=uT*(34.+mod(i,4.)*.52)+i*2.7;
+        float flap=.14+(.72+.24*sin(uT*3.1+i))*sin(phase-span*2.2);
+        transformed.x*=mix(.22,cos(flap),air);
+        transformed.z+=span*.37*(1.-air);
+        transformed.y+=span*mix(-.09,sin(flap),air);
+      }else if(aMove>0.){float f=sin(uT*mix(4.,17.,step(instanceMatrix[1][1],1.2))+float(gl_InstanceID)*2.)*step(.35,instanceMatrix[3].y);transformed.y+=abs(position.x)*f*.8;if(instanceMatrix[3].y<.35){transformed.x*=.35;}}` });
     this.mGull = add(bird('#f2f3f1'), fly, 16); this.mPig = add(bird('#747d88'), fly, 90); const [fx, fz] = marks.fountain; this.pigeons = Array.from({ length: 90 }, () => { const a = this.r() * 6.28, d = 14 + this.r() * 13, x = fx + Math.cos(a) * d, z = fz + Math.sin(a) * d; return { x, z, hx: x, hz: z, y: .1, a: this.r() * 6.28, t: 0 }; });
     const N = 700, p = new Float32Array(N * 3), se = new Float32Array(N); for (let i = 0; i < N; i++) se[i] = i / N; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('seed', new THREE.BufferAttribute(se, 1));
     this.jet = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: time, uNight: night }, vertexShader: `attribute float seed;uniform float uT;varying float a;void main(){float t=fract(uT*.55+seed*37.7),ring=step(.35,seed),an=seed*911.;vec3 p=ring>.5?vec3(cos(floor(seed*160.)*.3927)*(10.5-t*6.),.9+t*(1.-t)*13.,sin(floor(seed*160.)*.3927)*(10.5-t*6.)):vec3(cos(an)*t*1.6,3.4+t*(1.-t)*22.-t*t*2.5,sin(an)*t*1.6);a=(1.-t)*.7;vec4 m=modelViewMatrix*vec4(p,1.);gl_PointSize=min(26.,150./-m.z);gl_Position=projectionMatrix*m;}`, fragmentShader: 'varying float a;uniform float uNight;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vec3(.93,.97,1.)*(1.-.45*uNight),a*(1.-d*2.)*.8);}' })); this.jet.position.set(fx, 0, fz); this.jet.frustumCulled = false; this.jet.renderOrder = 20; scene.add(this.jet);
@@ -896,7 +903,15 @@ export class Life {
       if(!(this.nextFlutter>T)) {
         this.flutter={x:q.x-p.x,z:q.z-p.z};
         this.nextFlutter=T+1.6;
-      } } if (q.t > 0) { q.t -= dt; const u = Math.min(1, (q.T - q.t) / 1.4), e = Math.min(1, q.t / 2.2), h = Math.min(u, e); q.w += dt * .9; const R = 13 + (q.hx * 7 % 9); const tx = jx + Math.cos(q.w) * R, tz = jz + Math.sin(q.w) * R, ox = q.x, oz = q.z; q.x = q.hx + (tx - q.hx) * h * h; q.z = q.hz + (tz - q.hz) * h * h; q.y = .1 + h * (6 + q.hz * 5 % 4); q.a = Math.atan2(q.x - ox, -(q.z - oz)); } else { q.y = .1; if (this.r() < .02) q.a += (this.r() - .5) * 2; } place(this.mPig.instanceMatrix.array, n++, q.x, q.y, q.z, q.a); } this.fin(this.mPig, n);
+      } } if (q.t > 0) { q.t -= dt; const u = Math.min(1, (q.T - q.t) / 1.4), e = Math.min(1, q.t / 2.2), h = Math.min(u, e); q.w += dt * .9; const R = 13 + (q.hx * 7 % 9); const tx = jx + Math.cos(q.w) * R, tz = jz + Math.sin(q.w) * R, ox = q.x, oz = q.z; q.x = q.hx + (tx - q.hx) * h * h; q.z = q.hz + (tz - q.hz) * h * h; q.y = .1 + h * (6 + q.hz * 5 % 4); q.a = Math.atan2(q.x - ox, -(q.z - oz)); } else { q.y = .1; if (this.r() < .02) q.a += (this.r() - .5) * 2; } place(this.mPig.instanceMatrix.array, n++, q.x, q.y, q.z, q.a); }
+    if(!n&&this.flock){
+      n=this.flock.draw(this,p,bell,T,place);
+      if(n){
+        this.plazaBird ||= this.mPig.geometry;
+        this.mPig.geometry=this.streetBird ||= this.flock.shape(Shape);
+      }
+    }else if(this.plazaBird)this.mPig.geometry=this.plazaBird;
+    this.fin(this.mPig, n);
   }
   /** What the rider can hear: nearby vehicles, the nearest tram, how many people are about. pan: -1 left, 1 right. */
   hear(p, yaw = p.yaw) {

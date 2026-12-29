@@ -1,3 +1,5 @@
+import {vergeDetail} from './verges.js';
+import {tramFronts} from './tram-fronts.js';
 import {roadCharacter} from './road-character.js';
 import {dressRoutes} from './network-scenes.js';
 // Optional OSM strips are loaded only for a ride chosen from the atlas.
@@ -71,6 +73,10 @@ export function linkDistrict(data,study){
       for(const ring of fields)data.ground.dirt.push([ring]);
     }
     roadCharacter(data,study);
+    data.atlas.bareStart=data.ground.dirt.length;
+    vergeDetail(data,study.verges);
+    data.atlas.bareEnd=data.ground.dirt.length;
+    tramFronts(data,study);
   }
 }
 
