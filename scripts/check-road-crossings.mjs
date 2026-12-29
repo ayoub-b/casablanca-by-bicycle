@@ -41,9 +41,15 @@ for(let i=0;i<db.starts.length;i++){
   max=Math.max(max,total);
 }
 const blocks=city.buildings.filter(b=>b.observed);
-assert.deepEqual(blocks.map(b=>b.observed).sort(),['gable','gable','gable','shops','yard','yard']);
+assert.deepEqual(blocks.filter(b=>!b.frontage).map(b=>b.observed).sort(),
+  ['gable','gable','gable','shops','yard','yard']);
+const observed={};
+let streetMetres=0,panels=0,bands=0;
 for(const b of blocks){
-  assert.equal(b.h,b.observed==='yard'?6.6:16.7);
+  if(b.frontage){
+    observed[b.observed]=(observed[b.observed]||0)+1;
+    assert.equal(b.h,b.frontage[3]/10);
+  }else assert.equal(b.h,b.observed==='yard'?6.6:16.7);
   assert.equal(b.style,b.observed==='yard'?4:2);
   const r=b.rings[0],faces=[];
   let area=0;
@@ -56,9 +62,21 @@ for(const b of blocks){
   }};
   for(let i=0,j=r.length-2;i<r.length;j=i,i+=2){
     const a=area>0?j:i,c=area>0?i:j;
-    observedWall(b,null,r[a],r[a+1],r[c],r[c+1],tools,()=>{});
+    const start=faces.length;
+    const covered=observedWall(b,null,r[a],r[a+1],r[c],r[c+1],tools,()=>{
+      if(b.frontage)bands++;
+    });
+    if(b.frontage){
+      assert.ok(covered);
+      const length=Math.hypot(r[a]-r[c],r[a+1]-r[c+1]);
+      const base=faces.slice(start).filter(f=>!f.lo).reduce((s,f)=>s+f.length,0);
+      assert.ok(Math.abs(length-base)<.002,'Incomplete base on '+b.frontage);
+    }
   }
-  if(b.observed==='shops'){
+  if(b.frontage){
+    panels+=faces.length;
+    streetMetres+=faces.filter(f=>f.seed>=32).reduce((s,f)=>s+f.length,0);
+  }else if(b.observed==='shops'){
     const retail=faces.filter(f=>f.seed>=48);
     assert.equal(retail.length,14);
     assert.ok(retail.reduce((s,f)=>s+f.length,0)>206);
@@ -67,5 +85,8 @@ for(const b of blocks){
     assert.ok(faces.every(f=>f.style===7&&f.lo===0));
   }else assert.ok(faces.some(f=>f.lo===0&&f.hi===2.4&&f.length>70));
 }
-console.log({paint:paint.length,explicit:marked.zebra.length,starts,max,blocks:blocks.length});
+assert.deepEqual(observed,{row:9,corner:2,hall:3,arches:1,ribbon:1,flats:1,sandstone:2,rose:1,club:5});
+assert.ok(streetMetres>1500);
+console.log({paint:paint.length,explicit:marked.zebra.length,starts,max,blocks:blocks.length,
+  streetMetres:Math.round(streetMetres),panels,bands});
 process.exit(0);
