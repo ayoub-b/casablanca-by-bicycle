@@ -141,7 +141,7 @@ const act = {
     gaze.hold = 0;
     feedback.stop();
   },
-  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour') putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
+  start(m) { stopJobs(); changeVehicle(G.bike,set.vehicle); audio.start(); audio.mute(!set.sound); mode = m; ui.title(false); canvas.focus(); target = null; auto = false; setRoute(null); if (m !== 'title' && save.x !== undefined && m !== 'tour' && G.city.areas.some(([l,t,r,b])=>save.x>l&&save.x<r&&save.z>t&&save.z<b)) putBike(save.x, save.z, save.yaw); else toStart(); if (shared?.coast && m==='ride') { startCoast(); shared=null; } if (shared) { if (m === 'ride') { const s = shared.arrival || G.find.spot(shared); if (s) { if (shared.staff) shared.staff.arrival = G.sky.time.value; putBike(s.x, s.z, s.yaw); framePlace(shared); G.discovery.visit(shared.slug); if (shared.fr) ui.toast(placeName(shared)); } } shared = null; } if (m === 'tour') { tourSeen.clear(); tourKm = G.bike.dist; nextTour(); } if (set.radio) ui.onair(set.radio); snap = true; slowTick = 0; log.sample('start'); },
   menu() { open = true; ui.menu(hour, { reached: reached.size, cats: save.cats.length, racing: !!run, coastal: !!target?.path, auto, metrics: stats.read(), scenes: byScene() });
     if(!run)prepareRides(G.bike,document.querySelector('.menu'));
   }, map() { act.find(false); },
@@ -839,7 +839,10 @@ async function boot() {
   log.state('loading'); mark('0%');
   const folk = Promise.all(['rider', 'karim', 'khadija'].map(loadPerson)); folk.catch(() => 0); const cloth = loadCloth('rider').catch(() => null); const lit = skyLight().catch(() => 0);
   const panorama=grab('assets/atlantic.hdr').then(r=>r.arrayBuffer()).then(rgbe).catch(()=>null);
-  const ways = grab('data/walks.json').then(r => r.json()).then(data=>new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
+  const studyId=new URLSearchParams(location.search).get('place');
+  const atlas=/^atlas-[ce]\d{1,3}$/.test(studyId)?await import('./atlas.js'):null;
+  const study=atlas?await atlas.district(studyId):null;
+  const ways = grab('data/walks.json').then(r => r.json()).then(data=>study?.parts.length?data:new Walks(data)); ways.catch(() => 0); const res = await grab('data/city.json'); const reader = res.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; ui.progress(.04 + .4 * Math.min(1, got / 6750000)); }
   const wait = async f => {
     phase=f>=.99?'first-frame':f>=.97?'shaders':f>=.95?'riders':
       f>=.88?'street-life':f>=.8?'landmarks':f>=.68?'buildings':f>=.55?'terrain':'street-graph';
@@ -855,9 +858,11 @@ async function boot() {
     if(broken)throw new Error('Graphics interrupted');
   };
   await wait(.45);
-  const city=new City(JSON.parse(await new Blob(parts).text()));
+  const raw=JSON.parse(await new Blob(parts).text());
+  if(study)atlas.linkDistrict(raw,study);
+  const city=new City(raw);
   parts.length=0;
-  city.walks=await ways;
+  city.walks=city.atlas?new Walks(atlas.localWalks(city,await ways)):await ways;
   await wait(.55);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.enabled = THRIFT < 2; renderer.shadowMap.autoUpdate = false;
   await lit; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(66, 1, .1, 9000), sky = new Sky(scene, renderer, await panorama);
@@ -964,7 +969,7 @@ async function boot() {
         arrival:{x:-1145,z:843,yaw:Math.atan2(2,-78)},elevation:.61};
       else {
         const shop=Array.from(city.addresses.values()).find(p=>p.slug===id);
-        shared=avenueStart(city,id) || (shop&&destination(city,shop)) || southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
+        shared=(study&&atlas.studyStart(city,study)) || avenueStart(city,id) || (shop&&destination(city,shop)) || southernPlace(id) || streetViews.find(p=>p.slug===id) || shopView(city,id) || PLACES.find(p=>p.id===id);
       }
       if (shared?.off) shared = null;
     }

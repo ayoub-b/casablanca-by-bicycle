@@ -778,5 +778,53 @@
     "image": "https://avatars.mds.yandex.net/get-altay/2368846/2a00000170261f1ab4b8cb44a3ebc69fcb62/XXL_height",
     "note": "Grand encadrement blanc, baies en bandeaux, panneaux ocres et marquise sombre. Nombre de niveaux adapté au gabarit disponible.",
     "level": "front"
+  },
+  "91": {
+    "url": "https://www.tripadvisor.fr/Restaurant_Review-g293732-d17334830-Reviews-Arabica-Casablanca_Casablanca_Settat.html",
+    "image": "https://media-cdn.tripadvisor.com/media/photo-o/2e/27/90/d3/caption.jpg",
+    "note": "Portail double vitré toute hauteur, profils noirs, encadrement de petits carreaux et lettres blanches en relief. La hauteur est adaptée à la travée du jeu.",
+    "level": "front"
+  },
+  "681": {
+    "url": "https://decoactuelle.ma/la-dragee-dor-et-fiat-500-devoilent-une-collaboration-exclusive-a-loccasion-des-fetes-de-fin-dannee",
+    "image": "https://www.decoactuelle.ma/wp-content/uploads/2023/12/Les-Fiat-500-x-LDO-devant-la-boutique-La-Dragee-dOr-Ain-Diab.jpg",
+    "note": "Vitrine ivoire en trois parties, accès en retrait, petites lettres noires à empattements et appliques de part et d’autre de la porte. La photo montre le boulevard d’Anfa.",
+    "level": "front"
+  },
+  "702": {
+    "url": "https://fr.foursquare.com/v/eden-ice/4dc3ee217d8b14fb46031d77/photos",
+    "image": "https://fastly.4sqi.net/img/general/600x600/46771971_tIdVj0y-wVcs9OSlwxLId9h-xYGjAaea6ffX-qel7i4.jpg",
+    "note": "Vue de nuit en biais. Trame sombre, bandeau étroit et lettres vert clair sur la vitre au-dessus du café.",
+    "level": "partial"
+  },
+  "703": {
+    "url": "https://restaurantguru.com/Le-Neroli-Casablanca",
+    "image": "https://img3.restaurantguru.com/c6b5-Restaurant-Le-Neroli-interior.jpg",
+    "note": "Panneau translucide encadré de noir, lettrage rouge, store rayé et bacs en pied. Les lettres sont placées sur le bandeau dans le jeu.",
+    "level": "partial"
+  },
+  "107": {
+    "url": "https://fr.foursquare.com/v/beverly-ice/4b9f93fbf964a520992c37e3",
+    "image": "https://fastly.4sqi.net/img/general/200x200/59696970_AGltaVTigwQkXCrTCG3V2fpQ0pFLgzbp2CpFooXWlYc.jpg",
+    "note": "Vue latérale du café. Store brun à armatures obliques et rang de plantes en pot. Le lettrage de face est interprété.",
+    "level": "partial"
+  },
+  "826": {
+    "url": "https://fr.foursquare.com/v/fr%C3%A9d%C3%A9ric-cassel/598dec254febd5423e2286e4/photos",
+    "image": "https://fastly.4sqi.net/img/general/600x600/1390135524_B4zu51KZijRz_wQP47QDrGik568zFgKujaDNoVN8iLU.jpg",
+    "note": "Lettrage blanc sur panneau lie-de-vin et fines lames sombres. La photo ne confirme pas la succursale placée sur la carte.",
+    "level": "brand"
+  },
+  "385": {
+    "url": "https://www.tripadvisor.fr/ShowUserReviews-g293732-d10693418-r634489113-Clay_Oven-Casablanca_Casablanca_Settat.html",
+    "image": "https://media-cdn.tripadvisor.com/media/photo-o/0f/60/9e/22/table-arrangementsoutside.jpg",
+    "note": "La photo montre les tables de la terrasse ombragée et le palmier. La façade et l’enseigne sont interprétées.",
+    "level": "partial"
+  },
+  "600": {
+    "url": "https://www.tripadvisor.fr/Restaurant_Review-g293732-d16644268-Reviews-Alo_Beyrouth-Casablanca_Casablanca_Settat.html",
+    "image": "https://media-cdn.tripadvisor.com/media/photo-o/2e/a0/10/bd/caption.jpg",
+    "note": "La photo montre une terrasse sous auvent, une rambarde métallique et des tables sombres. Le dessin de la devanture reste interprété.",
+    "level": "partial"
   }
 }

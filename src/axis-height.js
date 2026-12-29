@@ -70,7 +70,7 @@ export function streetFinish(city,b){
     const j=r.length>>2<<1;
     axis=city.axisAt(r[j],r[j+1],31);
   }
-  const spec=axis&&streets[axis.id];
+  const spec=axis&&(axis.finish||streets[axis.id]);
   if(!spec)return;
   const [mix,palette]=spec;
   let form=Number(mix[Math.floor(b.seed*127)%mix.length]);
@@ -81,7 +81,7 @@ export function streetFinish(city,b){
   return {form,market:axis.family==='market',paint:b.officeForm?palette[(form-1)%palette.length]:palette[Math.floor(b.seed*97)%palette.length]};
 }
 
-// On the four trading streets convert residential ground floors facing
+// On trading streets convert residential ground floors facing
 // the avenue, leaving side alleys, back courts and mapped addresses alone.
 export function retailFront(city,b,x,z,X,Z,length){
   if(length<5.2||b.h<5.5||b.seed*7%1>.35)return false;

@@ -170,10 +170,16 @@ export class City {
     for (const p of this.ground.sea || []) for (const r of p) this.addSolidRing(r);
     for (const w of this.walls) for (let i = 2; i < w.pts.length; i += 2) this.addSolid(w.pts[i - 2], w.pts[i - 1], w.pts[i], w.pts[i + 1], .15);
     for (const e of this.edges) for (let i = 2; i < e.pts.length; i += 2) this.streets.addSegment(e.pts[i - 2], e.pts[i - 1], e.pts[i], e.pts[i + 1], [e, i], 0);
+    this.atlas=d.atlas;
     this.avenues=indexAvenues(this,Grid);
     for(let i=0;i<this.buildings.length;i++)
       this.buildings[i].h=axisHeight(this.buildings[i],i);
     this.findMainland();
+    if(this.atlas){
+      // A detached sector has local traffic even when a gap in the
+      // source graph prevents a route back to the central districts.
+      this.main.fill(1,this.atlas.origin);
+    }
   }
   addSolid(x1, z1, x2, z2, r = 0) { this.solid.addSegment(x1, z1, x2, z2, r); }
   addSolidRing(r) { for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) this.addSolid(r[j], r[j + 1], r[i], r[i + 1]); }

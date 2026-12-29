@@ -1,5 +1,13 @@
 // Measured visual cues only. Source links and limitations are kept out of the game bundle.
 export const references={
+  91:{"level":"front","text":"% ARABICA","base":"#f4f0e5","frame":"#232223","ink":"#f5f4ed","feature":"tile","panes":4,"sign":"letters","type":"sans"},
+  681:{"level":"front","text":"LA DRAGÉE D’OR","base":"#f5efdf","frame":"#f2ebdf","ink":"#2b2726","feature":"marble","panes":3,"sign":"letters","type":"serif"},
+  702:{"level":"partial","text":"eden ice","base":"#202b29","frame":"#212525","ink":"#d0ff8d","feature":"terrace","panes":5,"sign":"letters","type":"sans","awning":"flat","awningColor":"#222d2a"},
+  703:{"level":"partial","text":"LE NEROLI","base":"#b2a99b","frame":"#241f20","ink":"#8d2225","feature":"planters","awning":"stripe","awningColor":"#443d37","type":"bold"},
+  107:{"level":"partial","text":"BEVERLY ICE","base":"#6e4936","frame":"#412d22","ink":"#ffe4bb","feature":"planters","awning":"solid","awningColor":"#9a6641","type":"serif"},
+  826:{"level":"brand","text":"Frédéric Cassel","base":"#6b2435","frame":"#2f3236","ink":"#fff7ec","feature":"slats","sub":"HAUTE PÂTISSERIE","type":"script"},
+  385:{"level":"partial","text":"CLAY OVEN","base":"#6f402a","frame":"#39261d","ink":"#fff1d2","feature":"terrace","awning":"solid","awningColor":"#ded1a6","type":"serif"},
+  600:{"level":"partial","text":"ALO BEYROUTH","base":"#f3ecd5","frame":"#977544","ink":"#6a5132","feature":"terrace","awning":"solid","awningColor":"#66402c","type":"serif"},
   501:{"level":"front","text":"Villa des Arts","sub":"","base":"#f1ede5","frame":"#283331","ink":"#2a3033","type":"sans","sign":"letters","feature":"stone","awning":"none"},
   1279:{"level":"front","text":"KENZI","sub":"SIDI MAÂROUF","base":"#252638","frame":"#d2b07c","ink":"#fff9df","type":"sans","sign":"letters","feature":"stone","awning":"none"},
   36:{"level":"front","base":"#363c40","frame":"#3b4548","ink":"#ffe2a1","text":"Barceló Anfa Casablanca","type":"sans","sign":"letters","door":0,"panes":5,"feature":"brass","awning":"flat","awningColor":"#363c40"},

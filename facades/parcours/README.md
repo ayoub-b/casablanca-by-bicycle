@@ -14,7 +14,7 @@ Chaque image ci-dessous réunit deux vues depuis la même caméra dans le jeu. L
 
 Le carnet permet de faire tourner les 864 façades, de passer du jour au soir et de voir les entrées de près. Les 459 façades avec étages détaillés sont signalées dans le filtre. Les vues isolées excluent les bâtiments voisins et les murs construits par le moteur de la ville.
 
-Les lieux proviennent de points cartographiques associés à une devanture accessible, à 6,94 m du point en médiane et à 29,48 m au maximum. Les 35 secteurs incluent des rues voisines. Le [registre des sources](../sources.json) distingue 47 photos de devanture, 50 vues partielles, 2 vues du bâtiment, 2 archives et 26 références d’enseigne. Les 737 autres adresses sont des interprétations sans photographie vérifiée.
+Les lieux proviennent de points cartographiques associés à une devanture accessible, à 6,94 m du point en médiane et à 29,48 m au maximum. Les 35 secteurs incluent des rues voisines. Le [registre des sources](../sources.json) distingue 49 photos de devanture, 55 vues partielles, 2 vues du bâtiment, 2 archives et 27 références d’enseigne. Les 729 autres adresses sont des interprétations sans photographie vérifiée.
 
 ## Archive des 18 premiers secteurs
 

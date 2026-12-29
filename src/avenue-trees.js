@@ -84,7 +84,7 @@ export function avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,color
     if(city.axisAt(q.x,q.z,20))block(q.x,q.z,row===lamps ? .72 : 2);
   }
   return e=>{
-    const id=e.axis?.id, plan=avenues[id];
+    const id=e.axis?.id, plan=e.axis?.planting||avenues[id];
     if(!plan || e.kind>3 || e.side<1.4 || e.len<18 || !city.main[e.a])return;
     const random=seeded(e.id*19937+e.name);
     const at=(p,offset)=>[p.x-p.dz*offset,p.z+p.dx*offset];
