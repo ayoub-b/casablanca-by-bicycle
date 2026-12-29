@@ -1,3 +1,4 @@
+import { treeBands } from './tree-bands.js';
 import {surveyedSeats} from './street-plaza.js';
 import {parkedCars} from './parking.js';
 import { forecourt } from './marjane.js';
@@ -10,10 +11,10 @@ import * as THREE from '../vendor/three.module.js';
 import { grab, Shape, Scatter, paint, due, rest } from './kit.js';
 import { seeded, Grid, closest, insideRings } from './city.js';
 import { Kerbs } from './kerbs.js';
-import { leafMat, barkMat, fronds, palmTrunk, ficus, ficusTrunk, hedge, trunkContact } from './plants.js';
+import { leafMat, barkMat, hedge, trunkContact } from './plants.js';
 import { buildTramway } from './tramway.js';
 import { Clutter } from './clutter.js';
-import { avenueRows, clearCorner, palmRows, fanHeads } from './avenue-trees.js';
+import { avenueRows, clearCorner, palmRows } from './avenue-trees.js';
 import { buildStreet, streetReservations } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
 import { buildGardens } from './gardens.js';
@@ -135,12 +136,12 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const covered = cars.filter((_, i) => i % 19 === 7); for (const c of covered) cars.splice(cars.indexOf(c), 1);
   forecourt(scene,city,cars,pick,seeded(535));
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
-  const crowns=fanHeads(talls);
+  const bands=(row,k)=>treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network);
+  const vegetation=[...bands(palms,8),...bands(talls,13),
+    ...[0,1].flatMap(k=>bands(trees.filter((_,i)=>i%2===k),k)),...bands(flat,2)];
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
-    S(palms, fronds(52, 7, 8), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(palms, fronds(34, 4, 8, 1.15), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(palms, fronds(PHONE?13:17, PHONE?2:3, 8, 1.7, 1, PHONE), leaf, { min: 240, max: 1500, cap: 3500 }), S(palms, palmTrunk(8, 14), scars, { max: 150, cap: 600, shadow: true }), S(palms, palmTrunk(8, 5, 1, PHONE), scars, { min: 150, max: 1100, cap: 3000 }),
-    S(crowns, fronds(44, 5, 13, 1, .62), leaf, { max: 60, cap: 120, shadow: true, step: 8 }), S(crowns, fronds(30, 3, 13, 1.2, .62), leaf, { min: 60, max: 240, cap: 900, shadow: true }), S(crowns, fronds(PHONE?11:14, 2, 13, 1.8, .62, PHONE), leaf, { min: 240, max: 1500, cap: 3000 }), S(talls, palmTrunk(13, 10, .62), bark, { max: 150, cap: 500, shadow: true }), S(talls, palmTrunk(13, 5, .62, PHONE), bark, { min: 150, max: 1100, cap: 2500 }),
+    ...vegetation,
     S(benches, new Shape().box(1.7, .05, .13, { at: [0, .45, -.16], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, 0], color: '#7a5230' }).box(1.7, .05, .13, { at: [0, .45, .16], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .66, .26], rot: [.2, 0, 0], color: '#7a5230' }).box(1.7, .13, .04, { at: [0, .84, .30], rot: [.2, 0, 0], color: '#7a5230' }).box(.06, .45, .42, { at: [-.7, .22, .03], color: '#23282a' }).box(.06, .45, .42, { at: [.7, .22, .03], color: '#23282a' }).build(), plain, { max: 140, cap: 200, shadow: true }),
-    ...[0, 1].flatMap(k => { const l = trees.filter((_, i) => i % 2 === k); return [S(l, ficus(330, .62, k), leaf, { max: 45, cap: 90, shadow: true, step: 8 }), S(l, ficus(110, 1.0, k), leaf, { min: 45, max: 170, cap: 450, shadow: true }), S(l, ficus(40, 1.5, k), leaf, { min: 170, max: 1200, cap: 2000 }), S(l, ficusTrunk(9, k), bark, { max: 42, cap: 90, shadow: true, step: 8 }), S(l, ficusTrunk(5, k, 3), bark, { min: 42, max: 140, cap: 300, shadow: true })]; }), S(flat, ficus(380, .56, 2), leaf, { max: 42, cap: 50, shadow: true, step: 8 }), S(flat, ficus(120, .95, 2), leaf, { min: 42, max: 160, cap: 200, shadow: true }), S(flat, ficus(44, 1.45, 2), leaf, { min: 160, max: 1100, cap: 900 }), S(flat, ficusTrunk(8, 2, 5), bark, { max: 34, cap: 40, shadow: true, step: 8 }), S(flat, ficusTrunk(4, 2, 2), bark, { min: 34, max: 260, cap: 300, shadow: true }), S(trees, new THREE.CylinderGeometry(.13, .2, 3, 5).translate(0, 1.5, 0), bark, { min: 120, max: 700, cap: 2000 }),
     S(lamps, lamp, plain, { max: 320, cap: 900, rigid:city.atlas?.network }), S(lamps, head, headM, { max: 700, cap: 2500, rigid:city.atlas?.network }), S(lamps, pool, poolM, { max: 420, cap: 1200 }),
     S(beside(city.signals, .5), sig, lampsMaterial, { max: 260 }), S(beside(city.stops, 1.3), stop, plain, { max: 300, shadow: true }),
     ...models.flatMap(([k,g])=>{
@@ -156,7 +157,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.step=mid.step=far.step=3;
       return [near,mid,far];
     }), S(cars.concat(covered,bays), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
-  const arrivalProps=[];
+  const arrivalProps=[...vegetation];
   if(city.atlas?.network){
     // Reserve the heavy close-up cars for traffic and the original city.
     // Reuse two existing body meshes and their materials per occupied type.
@@ -169,17 +170,6 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       if(PHONE)carShadow(near.mesh,g[2],near);
       list.push(near,far);
       arrivalProps.push(near,far);
-    }
-    // Use the existing lighter crowns earlier on low settings. Link their
-    // refreshes so a passing tree stays in exactly one detail band.
-    for(let i=0;i<list.length-2;i++){
-      const a=list[i],b=list[i+1],c=list[i+2];
-      if(a.mesh.material!==leaf || a.min || b.min!==a.max || c.min!==b.max ||
-         a.packs.get(0)!==b.packs.get(0) || a.packs.get(0)!==c.packs.get(0))continue;
-      a.lowMax=b.lowMin=a.max===60?34:27;
-      b.lowMax=c.lowMin=b.max===240?142:108;
-      a.nextDetail=b;b.nextDetail=c;b.follows=c.follows=true;
-      b.step=c.step=a.step;
     }
   }
   if(!PHONE&&roots.length)list.push(S(roots,...trunkContact(),{max:78,cap:84,step:4}));
