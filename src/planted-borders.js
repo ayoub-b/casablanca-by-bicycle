@@ -27,6 +27,7 @@ export function plantBorders(raw,plants){
       return p;
     }
     return {
+      rail:(...row)=>raw.walls.push([0,line(row),65]),
       wall:(...row)=>raw.walls.push([0,line(row),24]),
       grow:(type,...row)=>{for(const [u,v]of row)plants[type].push(point(u,v,2))},
       bed:(kind,...row)=>raw.ground[kind].push([line(row)])
@@ -100,6 +101,41 @@ export function plantBorders(raw,plants){
     oulfa.bed('green',[50.5,-18],[61,-18],[61,-59],[50.5,-59]);
     for(let v=20;v<=80;v+=3)
       oulfa.grow(6,[51.8,v],[57.5,v-.6]);
+  }
+  // Oued Daoura, 2001758–60. Microsoft footprint 189401 spans the entire
+  // block. Keep only the photographed frontage before OSM way 596611778.
+  const daoura=site(-6062.9,5122.8,296,[[-60262,51410],[-61284,50991]]);
+  if(daoura){
+    raw.south.push([135,2,217,[[-60289,51301,-454,-207,12,-26,-359,-165,71,-152,804,367]]]);
+    daoura.grow(0,[6,6.1],[12,6.1],[-29,6],[-15,-13.55]);
+    // Half-metre positions checked against the narrowing central strip.
+    daoura.grow(6,[-30.6,-4.8],[-26.1,-4.7],[-22.1,-4.5],[-17.6,-4.4],[-14.3,-4.4],
+      [-9.8,-4.3],[-6.4,-4.3],[-2,-4.3],[1.4,-4.2],[6.5,-4],[9.9,-3.9],[14.3,-3.9],
+      [17.7,-3.9]);
+  }
+  // 3001785–88. Spaced palms alternating with low pruned trees.
+  const tachafine=site(4431.1,1179.4,297,[[44697,12009],[43315,11455]]);
+  if(tachafine){
+    tachafine.grow(1,[-12,-6.2],[35,-6.7],[47,-6.9],[78,-7.2],[117,-8.4]);
+    tachafine.grow(5,[40,-6.8],[64,-7],[88,-7.4]);
+  }
+  // 3003808–10. The iron boundary has a gate opposite the approach
+  // street. A narrow infill drawn inside Microsoft footprint 81491.
+  const nil=site(4955.1,3898.7,234,[[49917,38722],[49054,39348]]);
+  if(nil){
+    raw.south.push([135,2,208,[[49555,38831,-39,28,-35,-48,39,-28]]]);
+    nil.rail([-37,-12],[18,-12]);
+    nil.rail([25,-12],[54,-12],[54,-38]);
+    nil.bed('plaza',[-37,-12],[54,-12],[54,-36],[-37,-36]);
+  }
+  // Grande Ceinture. The surveyed median remains five metres wide. The
+  // three public frontages fit inside footprint 30523 (3001699l–1701l).
+  const ceinture=site(5777.8,1358.1,261,[]);
+  if(ceinture){
+    raw.south.push(
+      [167,2,221,[[57632,13843,9,56,-163,26,-10,-65]]],
+      [167,2,222,[[57468,13860,10,65,-222,35,-12,-77]]],
+      [135,2,223,[[57244,13883,12,77,-304,49,-15,-94]]]);
   }
   if(!replace.size)return;
   // Share the ordinary profile and its facade colours. Suppress the

@@ -1,3 +1,4 @@
+import {surveyedSeats} from './street-plaza.js';
 import {parkedCars} from './parking.js';
 import { forecourt } from './marjane.js';
 import * as offsets from './street-seeds.js';
@@ -87,6 +88,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     if (due()) await rest();     if (e.kind < 1 || e.kind > 4 || !city.main[e.a] || e.len < 24 || r() > (e.mood === VILLA ? .03 : .42)) continue; const k = r() < .5 ? 1 : -1, n = 1 + Math.floor(r() * 5), s0 = 9 + r() * (e.len - 18 - n * .7); for (let i = 0; i < n; i++) { const p = e.path.at(Math.max(2, s0 + i * .72)), o = (e.w / 2 + 1.15) * k, x = p.x - p.dz * o, z = p.z + p.dx * o; if ((e.axis&&(k<0&&e.one||!clearCorner(city,e,x,z))) || !clear(x, z, .95) || near(x, z, e) || track(x, z) || !city.open(x, z, x, z, .75)) continue; mopeds.push({ x, z, yaw: Math.atan2(-p.dz * -k, p.dx * -k) + (r() - .5) * .16, s: .96 + r() * .08, color: MOPEDS[Math.floor(r() * MOPEDS.length)] }); city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
   const hedges=[], reserved=streetReservations(city);
   const roots=[];
+  surveyedSeats(city,benches,clutter);
   const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved,roots);
   for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
   const parkRandom=seeded(11+Math.imul(265223,0x6D2B79F5));
@@ -154,7 +156,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.step=mid.step=far.step=3;
       return [near,mid,far];
     }), S(cars.concat(covered,bays), ...underShade(1.75, 4.2), { max: 220, cap: 500, rigid:city.atlas?.network })];
-  const arrivalCars=[];
+  const arrivalProps=[];
   if(city.atlas?.network){
     // Reserve the heavy close-up cars for traffic and the original city.
     // Reuse two existing body meshes and their materials per occupied type.
@@ -166,7 +168,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       near.nextDetail=far;far.follows=true;
       if(PHONE)carShadow(near.mesh,g[2],near);
       list.push(near,far);
-      arrivalCars.push(near,far);
+      arrivalProps.push(near,far);
     }
     // Use the existing lighter crowns earlier on low settings. Link their
     // refreshes so a passing tree stays in exactly one detail band.
@@ -197,7 +199,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
     for (let s = q() * 40; s < e.len - 6; s += 50 + q() * 40) { const p = e.path.at(s), o = (q() - .5) * e.w * .5; if (!track(p.x - p.dz * o, p.z + p.dx * o)) clutter.put('lid', p.x - p.dz * o, p.z + p.dx * o, q() * 6, { y: .035 }); } }
   for (const t of cafes) clutter.cafe(t); for (const c of covered) clutter.put('car', c.x, c.z, c.yaw, { color: ['#ffffff', '#cfd3d8', '#b9a88c'][Math.floor(clutter.r() * 3)] });
   clutter.r=seeded(77+Math.imul(146311,0x6D2B79F5));
-  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { arrivalCars, guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
+  const mm = mopedMat(), street = buildStreet(scene, city, time, lamps, clutter,reserved); list.push(await clutter.build(scene)); arrivalProps.push(clutter); list.push(...street.scatters, ...tramway.scatters, S(mopeds, mopedShape(0), mm, { max: 13, cap: 24, shadow: true, step: 3 }), S(mopeds, mopedShape(1), mm, { min: 13, max: 95, cap: 160, shadow: true, step: 3 })); return { arrivalProps, guards: G.guards, clutter: clutter.list, parked: cars, wires: tramway.wires, carts: street.carts, benches: benches.concat(city.mallBenches||[]), shiny: list.flatMap(l => l.mesh.material).filter(m => m.userData.u), scatters: list, light: () => { headM.emissiveIntensity = night.value * 5; } };
 }
 /** A step-through moped, as they lean along every pavement. The panels take the instance colour. */
 /** The moped, modelled by scripts/blender/moped.py: whole, and simpler for further away. */

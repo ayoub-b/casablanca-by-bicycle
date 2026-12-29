@@ -171,7 +171,8 @@ const act = {
         guide.visible=beacon.visible=false;
         try{paintAll();return canvas}
         finally{guide.visible=vis;beacon.visible=light}
-      });
+      },()=>open||run||auto||ui.clear||mode!=='ride'||!target?.crossing?null:
+        {bike:G.bike,yaw:gazeAt(),up:gaze.up,lang:set.lang});
     }).catch(error=>console.warn('Ride journal unavailable',error));
   }, map() { act.find(false); },
   find(type) { G.maps.finish(1e9); G.find ||= new Finder(G.city); open = true; ui.find(G.maps, G.find, G.bike, { route, target, reached, discovery:G.discovery, preview:mode==='title'?null:(spot,from=G.bike)=>tripTo(from,spot,null)?.length, recent: save.recent ||= [] }, type); },
@@ -539,9 +540,9 @@ function changeVehicle(b,kind) {
   equip(b,kind);
 }
 function putBike(x, z, yaw = 0) {
-  // Populate the stationary vehicles on a jump. Their colliders already
+  // Populate parked vehicles and street furniture on a jump. Their colliders already
   // exist, even if the rolling refresh is still finishing the previous street.
-  for(const row of G.props.arrivalCars)row.update(x,z,true,yaw,G.half);
+  for(const row of G.props.arrivalProps)row.update(x,z,true,yaw,G.half);
   if(preferredCamera){set.cam=preferredCamera;preferredCamera=null;}
   preset(gaze,'center',true);
   const b = G.bike;
@@ -554,6 +555,7 @@ const toStart = () => putBike(-1082, -1212, Math.atan2(-104, 228));
 const down = new Set();
 addEventListener('keydown', e => {
   if (broken || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (open) act.close(); else if (mode !== 'title' && G) act.menu(); return; } if (open || mode === 'title' || !G) return; if (/^(Arrow|Space)/.test(e.code)) { if (e.code === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); } down.add(e.code); down.add('k:' + e.key.toLowerCase()); if (e.repeat) return;
+  if(e.key.toLowerCase()==='x')return target?.path?.journal?.shutter?.trigger();
   const k = e.key.toLowerCase(); if (e.code === 'Space') act.bell(); else if (k === 'e') act.stop(); else if (k === 'm') act.map(); else if (k === 'f' || e.key === '/') { e.preventDefault(); act.find(true); } else if (k === 'c') act.set('cam', set.cam === 'first' ? 'third' : 'first'); else if (k === 'v') act.lookAt('center'); else if (k === 'b') act.lookAt('rear'); else if (k === 'p') act.photo(); else if (k === 'g' && route && !run) auto = !auto; else if (k === 'r') act.set('radio', (set.radio + 1) % STATIONS.length);
 });
 addEventListener('keyup', e => { down.delete(e.code); down.delete('k:' + e.key.toLowerCase()); }); addEventListener('blur', () => { act.release(); if (!broken && run && !open) act.menu(); });

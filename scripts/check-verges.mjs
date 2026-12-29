@@ -46,7 +46,7 @@ function garden(rows){
 const start=garden(raw.garden);
 const survey=([x,z],counts)=>{
   const rows=Array.from({length:7},()=>[]);
-  const site={atlas:{path:[[x,z,300]],styles:[]},walls:[],ground:{green:[]}};
+  const site={atlas:{path:[[x,z,300]],styles:[]},walls:[],south:[],ground:{green:[],plaza:[]}};
   plantBorders(site,rows);
   assert.deepEqual(rows.map(a=>a.length),counts);
   for(const row of rows)for(const [a,b]of row){
@@ -72,10 +72,13 @@ const survey=([x,z],counts)=>{
 };
 assert.equal(survey([-4614.9,-149.7],[0,12,45,0,0,0,0]),183);
 assert.equal(survey([-5681.8,4561.9],[11,2,0,0,0,0,42]),149);
+assert.equal(survey([-6062.9,5122.8],[4,0,0,0,0,0,13]),0);
+assert.equal(survey([4431.1,1179.4],[0,5,0,0,0,3,0]),0);
+assert.equal(survey([4955.1,3898.7],[0,0,0,0,0,0,0]),110);
 vergeDetail(raw,all);
 const after=garden(raw.garden);
 for(const [i,p]of start.entries())assert.deepEqual(p,after[i].slice(0,p.length));
-assert.equal(after[6].length-start[6].length,2*(counts.S+42));
+assert.equal(after[6].length-start[6].length,2*(counts.S+42+13));
 const roads=new Set(),stops=db.starts.filter(([key],i)=>{
   const area=corridor(db,'route-'+i.toString(36));
   if(!selectVerges(all,area.path).length)return false;

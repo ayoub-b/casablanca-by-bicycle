@@ -85,7 +85,8 @@ for(const b of blocks){
     assert.ok(faces.every(f=>f.style===7&&f.lo===0));
   }else assert.ok(faces.some(f=>f.lo===0&&f.hi===2.4&&f.length>70));
 }
-assert.deepEqual(observed,{row:9,corner:2,hall:3,arches:1,ribbon:1,flats:1,sandstone:2,rose:1,club:5});
+assert.deepEqual(observed,{row:9,corner:2,hall:3,arches:1,ribbon:1,flats:1,sandstone:2,rose:1,club:5,
+  slats:2,archedgate:1,cornermarket:1,strip:8,rosebay:5,gallery:1,roses:1,brick:3,plain:7,civic:1,office:1});
 assert.ok(streetMetres>1500);
 console.log({paint:paint.length,explicit:marked.zebra.length,starts,max,blocks:blocks.length,
   streetMetres:Math.round(streetMetres),panels,bands});

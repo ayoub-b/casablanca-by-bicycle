@@ -14,11 +14,11 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 ## Choisir ses deux extrémités
 
-[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 070 octets) ne se charge que pour les itinéraires personnalisés.
+[Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 314 octets) ne se charge que pour les itinéraires personnalisés.
 
-Sur 2 772 points, 2 673 rejoignent la même composante dans les deux sens. Les 99 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
+Sur 2 772 points, 2 675 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
-Le fichier `routing.bin` encode 56 606 nœuds et 77 106 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 12 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+Le fichier `routing.bin` encode 56 619 nœuds et 77 122 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
 
 ## Ce que couvre le plan
 
@@ -54,11 +54,11 @@ Les raccords mesurent 5 203 m, dont environ 4 335 m auparavant sans correspondan
 
 ## Données et limites du rendu
 
-Les 57 mailles de 2 400 m contiennent 55 371 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
+Les 57 mailles de 2 400 m contiennent 55 374 segments de voirie, voies secondaires et dessertes comprises, 21 634 contours de bâtiments OSM, 24 744 emprises Microsoft complémentaires, 727 espaces verts ou sportifs, 83 arbres cartographiés et 1 291 lieux nommés. Ces secteurs recouvrent une partie des [secteurs de l’atlas](../atlas/README.md). Les décomptes ne s’additionnent pas.
 
 Au-delà de la carte de base, les rues sont retenues à proximité des axes, généralement dans les 300 m. Les bâtiments OSM sont sélectionnés jusqu’à 205 m et les emprises Microsoft jusqu’à 158 m après exclusion des conflits avec les rues, les parcs et les constructions existantes. La géométrie, les hauteurs absentes, les matériaux et les commerces restent des approximations. Le relief des échangeurs n’est pas reproduit.
 
-Sur la route d’Azemmour, les emprises individuelles disponibles sont rares. Le fichier west.json contient 202 volumes résidentiels, 349 éléments de clôture et 681 arbres **interprétés** à partir de l’occupation des sols OSM, ainsi que 12 surfaces de terrain. Les alignements et les jardins de trois autres vues sont estimés d’après les archives 3003522, 3000323 et 1001156. Six façades générées du boulevard Zerktouni ont été reculées pour le jardin.
+Sur la route d’Azemmour, les emprises individuelles disponibles sont rares. Le fichier west.json contient 200 volumes résidentiels, 349 éléments de clôture et 681 arbres **interprétés** à partir de l’occupation des sols OSM, ainsi que 12 surfaces de terrain. Les alignements et les jardins de trois autres vues sont estimés d’après les archives 3003522, 3000323 et 1001156. Six façades générées du boulevard Zerktouni ont été reculées pour le jardin.
 
 Les liens de départ chargent seulement les mailles voisines. Un rayon de 1 050 m est conservé autour du départ et des bandes de 480 m autour de points voisins de la même rue, jusqu’à 4 km du départ. Des secteurs peuvent être isolés. Le plan permet de reprendre la balade sur un autre tronçon. Les géométries des mailles sont encodées par différences en décimètres depuis 33,595° N, 7,62° O, x vers l’est, z vers le sud. Les départs et les lieux utilisent des mètres. Les tableaux contiennent successivement rues, bâtiments, espaces verts, arbres et lieux.
 
@@ -118,6 +118,12 @@ Au [croisement Oued Tensift et Moulouya](https://ayoub-b.github.io/casablanca-by
 
 Les grandes emprises ont été présélectionnées en fonction de leur largeur, des bâtiments voisins, de l’usage du sol et des angles dégagés. La vérification visuelle de chaque cas retenu a permis de différencier des barres de logements, des marchés couverts et des hangars. Les repères des clichés et les directions des façades traitées figurent dans `src/observed-blocks.js`. Les couleurs, les divisions entre commerces et les plantations sont des estimations. Les images d’archives ne sont pas redistribuées.
 
+## Raccords vers la route Panoramique et le boulevard Mohamed Smiha
+
+Sur la [route Panoramique](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-1n7-1mv), deux chaussées à sens unique rejoignent la bretelle OSM [1411442317](https://www.openstreetmap.org/way/1411442317). Ces trois segments ajoutent 222 m à la limite du secteur. Les deux autres voies OSM sont 1360413678 et 1361127245. Deux maisons estimées qui empiétaient sur la chaussée ont été retirées de la simulation. La couverture des grands axes à l’intérieur de la commune reste inchangée.
+
+Sur le [boulevard Mohamed Smiha](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-w1-wl), un tronçon de 3,1 m à sens unique existait déjà. Le calcul d’itinéraires accepte désormais les voies tertiaires de ce type à partir de 3,05 m si leur axe présente au moins 1,31 m de dégagement à chaque mètre. Les tests contrôlent le trajet dans les deux sens en tenant compte des sens uniques. La rue des Oudayas reste interrompue au niveau du tunnel OSM 157691894.
+
 ## Stationnement et rez-de-chaussée
 
 Sur 29 rues du réseau, `src/parking-rows.js` décrit 615 emplacements possibles. Les références numériques renvoient à des voies OpenStreetMap avec une indication de stationnement longitudinal ou latéral (345 emplacements). Les autres références renvoient à des vues Carte.ma (270 emplacements). Ce sont des estimations de densité, de côté et d’espacement. Certains emplacements restent vides lorsqu’un objet du décor en occupe déjà une partie.
@@ -125,6 +131,16 @@ Sur 29 rues du réseau, `src/parking-rows.js` décrit 615 emplacements possibles
 Le calcul réserve la largeur de circulation existante et place les voitures en retrait. Boulevard Mohamed Bouziane, le chemin piéton suit le trottoir extérieur de la voie de desserte. Sur la Corniche, la promenade cartographiée limite le stationnement avant le carrefour, malgré les véhicules visibles sur la vue 1003341. Le contrôle `node scripts/check-parking.mjs` vérifie les dégagements par rapport aux rues, aux voies ferrées et aux liens de marche.
 
 Le fichier `src/shopping-rows.js` situe 79 façades supplémentaires sur les portions commerçantes. Les vitrines et les stores suivent les murs tournés vers la rue. Les occupants, les enseignes et les baies individuelles sont interprétés à partir du contexte.
+
+## Cinq séquences de rue
+
+Les [comparaisons en jeu](../../facades/comparaisons.html#15y) gardent la même heure et le même départ. Les vues Carte.ma sont des archives de 2014. Les panneaux, les couleurs, les hauteurs et le mobilier restent des estimations. Les 31 volumes retravaillés dans cette passe comprennent 26 bâtiments déjà présents et cinq ajouts. Les numéros Microsoft désignent les lignes du fichier 033112303 de Global ML Building Footprints, comptées à partir de zéro.
+
+- **Youssef Ibn Tachafine** — Vues 3001784 à 3001788 et voies OSM 420308830 et 420308903. Cinq volumes, brise-soleil, grand portail en arc, bandeau rouge et jeunes palmiers.
+- **Oued Daoura** — Vues 2001757 à 2001761, voies OSM 596611778 et 596611780 et partie avant du contour Microsoft 189401. Douze volumes dont un alignement de garages. Les plantations s’interrompent avant que la chaussée ne se resserre.
+- **Boulevard du Nil** — Vues 3003807 à 3003810, voies OSM 467008595 et 1226653146 et fraction du contour Microsoft 81491. Neuf volumes et deux portions de clôture laissant l’entrée du parvis libre.
+- **Grande Ceinture** — Vues 3001698 à 3001701. Trois façades imbriquées dans le contour Microsoft 30523 et deux immeubles bas en face. La bordure suit la forme de l’îlot central.
+- **Corniche** — Vues 1003341 et 1003342. Bancs, corbeilles, bornes, fosses de plantation et passage de briques sous le marquage existant. Les cheminements OSM restent dégagés.
 
 ## Crédits
 

@@ -509,7 +509,7 @@ function initialise(data){
       $('photo').append(img);img.src=url;
     }
     const compare=$('compare'),swap=$('swap');
-    compare.hidden=!['1fe','1n7','wl','1o9','wb','nj','17z','va','1cz','8t','17v','1lz','1c5','11q'].includes(start?.[0]);
+    compare.hidden=!['1fe','1n7','wl','1o9','wb','nj','17z','va','1cz','8t','17v','1lz','1c5','11q','15y','10t','1gq'].includes(start?.[0]);
     if(!compare.hidden){
       const image=compare.querySelector('img');
       $('pair').href='comparaisons.html#'+start[0];

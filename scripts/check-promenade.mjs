@@ -27,7 +27,7 @@ for(const id of ['wl-1fe','1n7-1o9']){
   paths.push({slug:'traversee-'+id,path:new Path(plan.points)});
 }
 const points=locations(json('facades/reseau'));
-let series=0,photos=0,creative=0,longest=0,firsts=0,worst=0;
+let series=0,photos=0,creative=0,longest=0,firsts=0,worst=0,repeatedAngles=0;
 for(const {path,slug} of paths){
   const refs=onRide(points,path);
   const pts=path.pts.slice();
@@ -66,7 +66,9 @@ for(const {path,slug} of paths){
         assert.ok(points.some(p=>p.id===shot.id));
         photos++;
       }else{
-        assert.ok(shot.far>=12);
+        assert.ok(shot.far>=16&&Math.max(shot.left,shot.right)>=12);
+        const previous=shots[shots.indexOf(shot)-1];
+        if(previous&&Math.cos(previous.yaw-shot.yaw)>Math.cos(.8))repeatedAngles++;
         assert.ok(!studied(shot,rows,slug+'-other'));
         creative++;
       }
@@ -90,5 +92,5 @@ for(const lang of ['fr','ar','en']){
 }
 assert.equal(chapter(new Path([0,0,0,-80]),[]).length,0);
 assert.deepEqual(chapter(new Path([0,0,0,-800]),[],0,{clearance:()=>0}),[]);
-console.log({routes:paths.length,series,firsts,photos,creative,longest,worst});
+console.log({routes:paths.length,series,firsts,photos,creative,repeatedAngles,longest,worst});
 process.exit(0);
