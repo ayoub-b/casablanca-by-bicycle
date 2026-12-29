@@ -1,4 +1,5 @@
 import {avenueDetails} from './avenue-details.js';
+import {trackStops} from './static-tram.js';
 // The tramway as it stands in the photographs: beige bed with grey edging, two-tone masts, wires, lattice fences, platforms and rusty planters.
 import * as THREE from '../vendor/three.module.js';
 import { Shape, Scatter, paint } from './kit.js';
@@ -28,6 +29,7 @@ export function buildTramway(scene, city) {
     for (let s = 6; s < A.length - 6; s += 2) { if (busy(s) || Math.floor(s / 4) % 9 > 6) continue; const l = side(s); if (l.gap > 5) continue; const deco = /Mohammed V$/.test(avenue(s)) && s > 2480; l.n.forEach(([p, k], j) => { const o = deco ? 2.0 : 2.6; const [x, z] = put(p, k, o); if (deco) { if (x>1530 && x<1970 && z>125 && z<230) return; if (city.clearance(x, z, .5) > .4 && lines.every(t => t.project(x, z).d > 1.7) && city.open(x - p.dx, z - p.dz, x + p.dx, z + p.dz, .1, .8, true)) { fences.push({ x, z, yaw: yaw(p, p.dx * k, p.dz * k), y: 0 }); city.addSolid(x - p.dx, z - p.dz, x + p.dx, z + p.dz, .08); } } else if (Math.floor(s / 2) % 6 === j * 3 && off(x, z, .55)) { if (r() < .55) { planters.push({ x, z, yaw: yaw(p), s: .9 + r() * .2 }); city.addSolid(x - p.dx * .3, z - p.dz * .3, x + p.dx * .3, z + p.dz * .3, .5); } else { posts.push({ x, z, yaw: 0 }); city.addSolid(x, z, x + .01, z, .1); } } }); }
   }
   const S = (l, g, m, o) => out.push(new Scatter(scene, l, g, m, o)), low = '#5e2f2a', high = '#8fa3b4', mast = new Shape().cyl(.13, .15, 3.4, 12, { at: [0, 1.7, 0], color: low }).cyl(.11, .13, 4.4, 12, { at: [0, 5.6, 0], color: high }).cyl(.17, .17, .12, 12, { at: [0, 3.4, 0], color: '#3a2a28' }).cyl(.22, .24, .1, 12, { at: [0, .05, 0], color: '#77736b' });
+  trackStops(city,decks,shelters,masts,line);
   avenueDetails(city,S,plain,metal);
   S(masts, mast.build(), metal, { max: 420, cap: 700, shadow: true }); S(centre, mast.box(3.6, .07, .07, { at: [0, 6.2, 0], color: high }).build(), metal, { max: 420, cap: 300, shadow: true });
   const lat = new Shape(), dark = '#3b3430'; lat.box(2, .06, .05, { at: [0, .98, 0], color: dark }).box(2, .04, .04, { at: [0, .18, 0], color: dark }).box(.07, 1.05, .07, { at: [-1, .52, 0], color: dark }).box(2, .03, .03, { at: [0, .82, 0], color: dark }); for (let i = 0; i < 5; i++) { const x = -.8 + i * .4; for (let k = 0; k < 4; k++) lat.box(.56, .022, .02, { at: [x, .5, 0], rot: [0, 0, k * Math.PI / 4 + .39], color: dark }); lat.torus(.12, .012, { at: [x, .5, 0], color: dark }, 4, 8).box(.02, .64, .02, { at: [x + .2, .5, 0], color: dark }); }

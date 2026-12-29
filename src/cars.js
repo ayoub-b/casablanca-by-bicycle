@@ -1,3 +1,4 @@
+import {busFinish} from './bus-finish.js';
 import {uploadOnce} from './upload.js';
 // Cars, vans, taxis, buses and trams. Car bodies come from Blender; panel gaps, plates and lettering are worked out per pixel,
 // so they stay sharp however close the rider gets. Coaches are filleted boxes with everything drawn per pixel.
@@ -129,9 +130,11 @@ function makeCar(name, lod, taxi) {
 /** A long coach: tram cars and city buses. */
 export function coachShape({ L, W = 2.6, H = 3.3, floor = .32, nose = 0, tail = 0, bogies = [], R = .3, kind = 0, roof = [], cover = '#8d9091', pan = 0 }, lod = 0) {
   const m = new Mesh3(), hz = L / 2, hw = W / 2;
-  const [g, q] = filleted(...[[10, 12, 34], [6, 6, 12]][lod], [.16, .13, nose || tail ? .06 : .02], (a, b, d) => { const t = (b + 1) / 2; let z = d * hz; const y = floor + (H - floor) * t, n = d < 0 ? nose : tail, e = ss(Math.abs(d) * hz, hz - (n > 1 ? 2.7 : n ? 1.4 : .1), hz); z -= Math.sign(d) * n * e * (.15 + .95 * ss(t, .25, 1) ** 1.4 + (n > 1 ? .62 : .12 * (1 - t)) * a * a); return [a * hw * (1 - .05 * ss(t, .6, 1) - (n > 1 ? .24 * e ** 3 : n ? .16 * e * e : 0)), y + .03 * (1 - a * a) * ss(t, .9, 1), z]; });
-  m.add(g, K.coach + kind * .2, '#fff', null, 0, q); for (const z of bogies) { m.box(W * .8, .3, 1.7, K.dark, '#141516', 0, .3, z); for (const s of [-1, 1]) for (const d of kind ? [0] : [-.6, .6]) wheel(m, s * (hw - (kind ? .16 : .42)), R, z + d, R, kind ? .28 : .1, 2, lod ? 2 : 1, 'cap'); } m.box(W * .86, .14, L * .96 - (nose + tail) * 1.1, K.dark, '#101112', 0, floor, (nose - tail) * .55);
-  for (const [z, l, h] of roof) { const [r] = filleted(4, 3, 6, [.12, .4, .08], (a, b, d) => [a * W * .34, H + h * (b + 1) / 2, z + d * l / 2]); m.add(r, K.dark, cover); } if (pan && !lod) { const bar = (l, a, x, y, z, w = .05, h = .05) => m.add(new THREE.BoxGeometry(w, h, l).rotateX(a).translate(x, y, z), K.dark, '#3a3d3f'); for (const s of [-1, 1]) { bar(1.5, .75, s * .38, H + .82, pan + .1); bar(1.5, -.75, s * .3, H + 1.72, pan - .02, .04, .04); } bar(.06, 0, 0, H + .32, pan + .65, 1); bar(.08, 0, 0, H + 1.28, pan - .4, .9); for (const d of [-.16, .16]) bar(.05, 0, 0, H + 2.25, pan + .5 + d, 1.7); } if (kind) for (const s of [-1, 1]) { const [a] = filleted(3, 4, 3, [.4, .3, .4], (x, y, z) => [s * (hw + .17) + x * .1, 2.28 + y * .24, -hz - .16 + z * .07]); m.add(a, K.dark, '#141516'); m.box(.3, .04, .05, K.dark, '#141516', s * (hw + .02), 2.55, -hz - .1); } const o = m.build(); Object.assign(o.userData, { L, W, H }); return o;
+  const [g, q] = filleted(...(kind ? [[8, 10, 18], [6, 6, 10]] : [[10, 12, 34], [6, 6, 12]])[lod], [.16, .13, nose || tail ? .06 : .02], (a, b, d) => { const t = (b + 1) / 2; let z = d * hz; const y = floor + (H - floor) * t, n = d < 0 ? nose : tail, e = ss(Math.abs(d) * hz, hz - (n > 1 ? 2.7 : n ? 1.4 : .1), hz); z -= Math.sign(d) * n * e * (.15 + .95 * ss(t, .25, 1) ** 1.4 + (n > 1 ? .62 : .12 * (1 - t)) * a * a); return [a * hw * (1 - .05 * ss(t, .6, 1) - (n > 1 ? .24 * e ** 3 : n ? (kind ? .035 : .16) * e * e : 0)), y + .03 * (1 - a * a) * ss(t, .9, 1), z]; });
+  m.add(g, K.coach + kind * .2, '#fff', null, 0, q); for (const z of bogies) { if(kind)m.box(W-.48,.8,1.16,K.dark,'#0b0c0d',0,.66,z);
+    m.box(W * .8, .3, 1.7, K.dark, '#141516', 0, .3, z); for (const s of [-1, 1]) for (const d of kind ? [0] : [-.6, .6]) wheel(m, s * (hw - (kind ? .16 : .42)), R, z + d, R, kind ? .28 : .1, kind && z<0 ? 1 : 2, lod ? 2 : 1, 'cap'); } m.box(W * .86, .14, L * .96 - (nose + tail) * 1.1, K.dark, '#101112', 0, floor, (nose - tail) * .55);
+  for (const [z, l, h] of roof) { const [r] = filleted(4, 3, 6, [.12, .4, .08], (a, b, d) => [a * W * .34, H + h * (b + 1) / 2, z + d * l / 2]); m.add(r, K.dark, cover); } if (pan && !lod) { const bar = (l, a, x, y, z, w = .05, h = .05) => m.add(new THREE.BoxGeometry(w, h, l).rotateX(a).translate(x, y, z), K.dark, '#3a3d3f'); for (const s of [-1, 1]) { bar(1.5, .75, s * .38, H + .82, pan + .1); bar(1.5, -.75, s * .3, H + 1.72, pan - .02, .04, .04); } bar(.06, 0, 0, H + .32, pan + .65, 1); bar(.08, 0, 0, H + 1.28, pan - .4, .9); for (const d of [-.16, .16]) bar(.05, 0, 0, H + 2.25, pan + .5 + d, 1.7); } if (kind) for (const s of [-1, 1]) { const [a] = filleted(3, 4, 3, [.4, .3, .4], (x, y, z) => [s * (hw + .17) + x * .1, 2.28 + y * .24, -hz - .16 + z * .07]); m.add(a, K.dark, '#141516'); m.box(.44, .052, .07, K.dark, '#141516', s * (hw - .045), 2.525, -hz - .14);
+    m.box(.064, .052, .53, K.dark, '#141516', s * (hw - .23), 2.525, -hz + .1); } const o = m.build(); Object.assign(o.userData, { L, W, H, bus:!!kind }); return o;
 }
 
 /** Number plates (white, with the Arabic letter between two bars) and the taxi's lettering, on one small picture. */
@@ -254,7 +257,15 @@ void vehicle(inout vec3 c){
       #endif
       R_=.9;C_=0.;M_=0.;}
   }else if(k<2.5){R_=.86;M_=0.;C_=0.;c=mix(c,vec3(.17,.15,.13),dirt*.35);}
-  else if(k<3.5){R_=.3;M_=.9;C_=0.;c*=mix(1.,.7,dirt);}
+  else if(k<3.5){R_=.3;M_=.9;C_=0.;c*=mix(1.,.7,dirt);
+    if(uAxle.z>.4){
+      vec2 hub=vec2(vP.z-(vP.z<0.?uAxle.x:uAxle.y),vP.y-uAxle.z);
+      float r=length(hub),a=atan(hub.y,hub.x);
+      float vents=bnd(r,.208,.272)*smoothstep(-.4,.5,cos(10.*a));
+      c*=1.-.86*vents-.4*seam(r-.148,.004);
+      c*=1.-.74*bnd(r,.099,.131)*smoothstep(.2,.6,cos(8.*a));
+    }
+  }
   else if(k<4.5){R_=.08;M_=1.;C_=0.;}
   else if(k<5.5){R_=.35;M_=0.;C_=.5;E_=c*uNight*1.4;}
   else if(k<7.5){vec2 q=vQ.xy;if(q.y>1.5)q=vec2(q.x,1.-(q.y-2.<0.?0.:(1.-(q.y-2.))*.125));else{float id=floor(hq(vId*7.3+3.)*12.);q=vec2((q.x+mod(id,2.))*.5,1.-(.25+(floor(id/2.)+1.-q.y)*.125));}vec4 t=texture2D(tPrint,q);if(t.a<.5)discard;c=t.rgb;R_=.45;M_=0.;C_=.4;E_=c*uNight*.25;}
@@ -277,35 +288,67 @@ void vehicle(inout vec3 c){
         vec2 dp=vec2(-vP.x/1.36+.5,(y-2.60)/.17);float ds=nose*bnd(dp.x,0.,1.)*bnd(dp.y,0.,1.);over(c,dark,.4,0.,.3,ds);E_+=vec3(1.,.42,.06)*ds*texture2D(tPrint,vec2(.5+dp.x*.5,.75+dp.y*.0625)).r*1.3;}
       c=mix(c,vec3(.03),1.-smoothstep(.36,.37,y));float who=0.;{vec2 q=vec2(z*1.7,y);float i=floor(q.x),r=hq(vec2(i,floor(vP.x)+3.));vec2 w=vec2((fract(q.x)-.5)/1.7,q.y);who=max(edge(length((w-vec2(0.,1.72))*vec2(1.,.85))-.115),edge(rbox(w-vec2(0.,1.22),vec2(.21,.40),.14)))*step(.42,r);who=max(who,.55*edge(rbox(w-vec2(.0,1.18),vec2(.23,.34),.06)));who=max(who,.6*edge(abs(w.x-.27)-.015));}c=mix(c,vec3(.05,.045,.05),lit*who*.6);E_+=vec3(1.,.90,.72)*lit*uNight*(.16+.34*bnd(y,2.25,2.52)+.16*smoothstep(1.2,2.2,y))*(1.-.86*who);
     }else{
-      vec3 yel=vec3(.86,.46,.008);float dip=1.20+(cab?.10*(vP.x*vP.x)*nose:0.);c=yel;R_=.32;M_=0.;float up=smoothstep(-.006,.006,y-dip);over(c,vec3(.022,.024,.026),.28,0.,1.,up);over(c,vec3(.075,.08,.085),.5,0.,.4,step(H-.40,y)*(1.-nose*step(y,H-.12)));
-      float n=8.,cw=L/n,co=floor(z/cw),x=(fract(z/cw)-.5)*cw;bool door=vP.x>0.&&(co==-4.||co==0.);float ok=s*step(.35,f)*step(.5,rf),win=edge(rbox(vec2(x,y-1.93),vec2(cw*.5-.025,.68),.05))*ok,dr=door?edge(rbox(vec2(x,y-1.52),vec2(.60,1.14),.04))*ok:0.;over(c,dark,.35,0.,.6,dr);float dg=door?edge(rbox(vec2(abs(x)-.29,y-1.52),vec2(.25,1.05),.04))*ok:0.;over(c,gl,.04,0.,1.,door?dg:win);float lit=door?dg:win;
-      if(s>.5&&!door){vec2 q=vec2((vP.x>0.?-1.:1.)*(z-(vP.x>0.?-1.62:-1.1))/3.2+.5,(y-.42)/.70);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)c=mix(c,vec3(.85),texture2D(tPrint,vec2(q.x*.5,.75+q.y*.125)).a*(1.-up)*.9);}
-      c=mix(c,vec3(.55,.28,.004),s*(1.-up)*(1.-dr)*seam(y-.44,.004));
-      if(cab){float ws=edge(rbox(vec2(vP.x,y-1.97),vec2(uSize.y*.455,.66),.14))*nose;over(c,gl*1.3,.03,0.,1.,ws);float wy=edge(abs(y-1.36-.16*abs(vP.x-.35))-.010)*step(ax,.95)*nose;c=mix(c,dark,wy);
-        float hl=edge(rbox(vec2(ax-.90,y-.80-.18*(ax-.90)),vec2(.17,.085),.05))*nose;over(c,vec3(.55,.58,.6),.06,.5,1.,hl);float bulb=edge(length(vec2(ax-.88,y-.80))-.05)*nose;c=mix(c,vec3(.95),bulb);E_+=vec3(1.,.95,.84)*bulb*(.5+uNight*7.);c=mix(c,vec3(.32,.16,.002),nose*(1.-up)*max(seam(y-.62-.12*vP.x*vP.x,.006),seam(ax-.66+.2*(y-.6),.004))*.8);
-        float pl=edge(rbox(vec2(vP.x+.35,y-.50),vec2(.26,.055),.01))*nose;over(c,vec3(.8),.4,0.,.4,pl);c=mix(c,vec3(.05),pl*step(.45,fract(vP.x*16.))*bnd(y,.475,.525));c=mix(c,vec3(.02,.09,.45),edge(length(vec2(abs(vP.x-.32)-.08,y-.50))-.06)*nose);
-        vec2 dp=vec2(-vP.x/1.7+.5,(y-2.67)/.215);float ds=nose*bnd(dp.x,0.,1.)*bnd(dp.y,0.,1.);over(c,dark,.3,0.,.6,ds);E_+=vec3(.95,1.,.95)*ds*texture2D(tPrint,vec2(.5+dp.x*.5,.8125+dp.y*.0625)).r*1.1;}
-      else{float r1=edge(rbox(vec2(ax-1.08,y-1.05),vec2(.06,.26),.03))*nose;over(c,vec3(.30,.008,.006),.1,0.,1.,r1);E_+=vec3(1.,.04,.02)*r1*(uNight*1.4+.03+vCar.w*4.);c=mix(c,vec3(.03),nose*edge(rbox(vec2(vP.x,y-.85),vec2(.75,.22),.02))*step(.4,fract(y*17.)));}
-      c=mix(c,vec3(.02),1.-smoothstep(.33,.34,y));E_+=vec3(1.,.93,.78)*lit*uNight*.40*(.6+.4*bnd(y,1.7,2.4));
+      // The end and side prints meet on the bevel rather than extending
+      // the windscreen across the doors. Keep a little paint above the tyre.
+      bool side=abs(vQ.x)>.95&&abs(vQ.z)<.987;
+      float wheelDist=length(vec2(min(abs(z+3.5),abs(z-3.2)),y-.48));
+      if(side&&wheelDist<.555)discard;
+      vec2 uv=side?vec2(632.-sign(vP.x)*z*784./L,256.*step(0.,vP.x)):
+        vec2(120.+sign(z)*vP.x*224./uSize.y,256.*step(0.,z));
+      uv.y+=8.+240.*clamp((H-y)/(H-.32),0.,1.);
+      if(!side&&ax<.266&&y>.465&&y<.611){
+        float id=floor(hq(vId)*8.);
+        float centre=id<2.?399.:id<4.?845.:id<6.?865.:419.;
+        uv=vec2(centre+sign(z)*vP.x*89.6,201.+256.*step(4.,id)+18.*mod(id,2.)+24.-(y-.32)*240./(H-.32));
+      }
+      vec3 body=texture2D(tPrint,vec2(uv.x/1024.,1.-uv.y/512.)).rgb;
+      float door=side&&vP.x>0.?max(bnd(f,.20,1.66),bnd(f,4.84,6.41)):0.;
+      float glass=bnd(y,mix(1.31,.53,door),2.71);
+      c=body;M_=.06;C_=mix(.5,.91,glass);R_=mix(.38,.09,glass);
+      if(side){
+        float arch=1.-smoothstep(.565,.605,wheelDist);
+        c=mix(c,dark,arch);
+        float lamp=bnd(y,.565,.67)*step(.3,body.r)*step(body.g,.28);
+        E_+=vec3(.98,.25,.02)*lamp*uNight;
+        E_+=body*glass*uNight*2.7;
+      }else if(cab){
+        float hl=bnd(ax,.54,1.055)*bnd(y,.67,.99)*step(.42,body.b);
+        E_+=vec3(1.,.94,.80)*hl*(.32+uNight*5.);
+      }else{
+        float tailLamp=edge(length(vec2(ax-1.038,min(abs(y-1.444),abs(y-1.05))))-.063);
+        float strip=bnd(y,2.798,2.845)*(1.-smoothstep(.46,.48,ax));
+        E_+=vec3(1.,.025,.006)*(tailLamp*(uNight*.85+.12)+vCar.w*(tailLamp+strip)*3.2);
+      }
+      E_+=body*bnd(y,2.43,2.75)*step(.4,body.r)*(.85+uNight*1.3);
+      if(vQ.y>.97)c=vec3(.09,.10,.11);
     }
     c=mix(c,vec3(.3,.26,.21),dirt*.22);
   }
 }`;
-let printTex;
+let printTex,busTex;
+function paintFor(geo){
+  if(!geo.userData.bus)return printTex??=prints();
+  if(!busTex){
+    busTex=uploadOnce(new THREE.CanvasTexture(busFinish()));
+    busTex.colorSpace=THREE.SRGBColorSpace;
+    busTex.anisotropy=4;
+  }
+  return busTex;
+}
 /** Paint, glass, rubber and lamps in one material. `fine` adds a second, lacquer reflection. */
 export function carMat(geo, night, fine = true, extra = {}) { return geo.groups.length ? [skin(geo, night, true, extra), skin(geo, night, true, extra, true)] : skin(geo, night, fine, extra); }
 function skin(geo, night, fine, extra, see = false) {
-  printTex ??= prints(); const c = geo.userData.car, m = fine ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .04, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); m.envMapIntensity = 1.15;
-  const V4 = (...a) => ({ value: new THREE.Vector4(...a) }), z = k => lerp(c.cab[0], c.cab[1], k), belt = c?.mirror[0], u = c ? { uSize: V4(c.L, c.W, c.H, 0), uAxle: V4(...c.ax, c.R, 0), uWin: V4(z(.055), z(c.pil[0]), z(c.pil[1]) + .03, belt), uCab: V4(c.cab[0], c.cab[1], .235 + c.lift, c.boxy), uStyle: V4(0, c.clad ? 1 : c.boxy ? .3 : 0, geo.userData.taxi === 'petit' ? 1 : 0, c.back[0] + .10) } : { uSize: V4(geo.userData.L, geo.userData.W, geo.userData.H, 0), uAxle: V4(0, 0, .3, 0), uWin: V4(0, 0, 0, 0), uCab: V4(0, 0, 0, 0), uStyle: V4(extra.ends ? 1 : 0, extra.front || 0, 0, 0) };
+  const print=paintFor(geo), c = geo.userData.car, m = fine ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .04, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); m.envMapIntensity = 1.15;
+  const V4 = (...a) => ({ value: new THREE.Vector4(...a) }), z = k => lerp(c.cab[0], c.cab[1], k), belt = c?.mirror[0], u = c ? { uSize: V4(c.L, c.W, c.H, 0), uAxle: V4(...c.ax, c.R, 0), uWin: V4(z(.055), z(c.pil[0]), z(c.pil[1]) + .03, belt), uCab: V4(c.cab[0], c.cab[1], .235 + c.lift, c.boxy), uStyle: V4(0, c.clad ? 1 : c.boxy ? .3 : 0, geo.userData.taxi === 'petit' ? 1 : 0, c.back[0] + .10) } : { uSize: V4(geo.userData.L, geo.userData.W, geo.userData.H, 0), uAxle: geo.userData.bus ? V4(-3.5, 3.2, .48, 0) : V4(0, 0, .3, 0), uWin: V4(0, 0, 0, 0), uCab: V4(0, 0, 0, 0), uStyle: V4(extra.ends ? 1 : 0, extra.front || 0, 0, 0) };
   if (see) { Object.assign(m, { transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide }); m.defines.SEE = 1; } else if (fine && c) m.defines.SEE = 1;
   const driver=!!(fine && c && extra.drivers && !see);
   if(driver)m.defines.CAB_PORTRAIT=1;
   m.onBeforeCompile = s => {
     if(driver)s.uniforms.tDriver={value:extra.drivers};
-    Object.assign(s.uniforms, u, { uNight: night, tPrint: { value: printTex } });
+    Object.assign(s.uniforms, u, { uNight: night, tPrint: { value: print } });
     s.vertexShader = `attribute vec3 color,aQ;attribute vec4 aSpin;attribute float aKind,aWheel;uniform vec4 uAxle;${HEAD}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', `vec3 objectNormal=normal;vec3 pp=position;
       ${driver?DRIVER:''}
-      if(aWheel>.5){float a=aSpin.x;mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));vec2 ax=vec2(uAxle.z,aWheel<1.5?uAxle.x:uAxle.y);${c ? 'pp.yz=ax+r*(pp.yz-ax);objectNormal.yz=r*objectNormal.yz;if(aWheel<1.5){float b=aSpin.y;mat2 t=mat2(cos(b),sin(b),-sin(b),cos(b));vec2 o=vec2(sign(pp.x)*.75,uAxle.x);pp.xz=o+t*(pp.xz-o);objectNormal.xz=t*objectNormal.xz;}' : ''}}`)
+      if(aWheel>.5){float a=aSpin.x;mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));vec2 ax=vec2(uAxle.z,aWheel<1.5?uAxle.x:uAxle.y);${c ? 'pp.yz=ax+r*(pp.yz-ax);objectNormal.yz=r*objectNormal.yz;if(aWheel<1.5){float b=aSpin.y;mat2 t=mat2(cos(b),sin(b),-sin(b),cos(b));vec2 o=vec2(sign(pp.x)*.75,uAxle.x);pp.xz=o+t*(pp.xz-o);objectNormal.xz=t*objectNormal.xz;}' : 'if(uAxle.z>.4){pp.yz=ax+r*(pp.yz-ax);objectNormal.yz=r*objectNormal.yz;}'}}`)
       .replace('#include <begin_vertex>', `vec3 transformed=pp;vP=position;vQ=aQ;vK=aKind;vCar=vec4(1.);
       vCabDoor=step(10.,aSpin.x);
       #ifdef USE_INSTANCING_COLOR

@@ -1,4 +1,5 @@
 import {paintLanes} from './lane-paint.js';
+import {trackPaint} from './static-tram.js';
 import {WetMirror} from './reflection.js';
 // Everything that lies flat. The city is level, so the layers are painted over each other after everything that stands on them, and leave no depth: they can never flicker, and what a house hides is never shaded.
 import { pools, poolGLSL } from './spray.js';
@@ -175,9 +176,13 @@ export function buildGround(scene, city, time, dark, wet) {
   const kerbs={market:-4096,garden:-8192,mixed:-12288};
   for (const e of city.edges) {
     const finish=e.axis?.id==='anfa'?-16384:kerbs[e.axis?.family]||0;
-    const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : e.w < 4.6 ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
+    // The single car lanes alongside T1 at Facultés and Chouhada are
+    // asphalt even at 4.5 m wide (Carte.ma 2000315 and 3002336).
+    const tramLane=e.w===4.5&&e.one&&e.kind<=2&&city.atlas?.network&&
+      ['Boulevard de Bouskoura','Boulevard Chouhada'].includes(city.names[e.name][0]);
+    const lay = e.kind === 6 ? 'foot' : e.kind === 5 ? 'ped' : e.w < 4.6&&!tramLane ? 'lane' : 'road'; L[lay].ribbon(e.pts, e.w / 2);
     if (e.side > .3) { L.side.ribbon(e.pts, e.w / 2 + e.side); L.kerb.ribbon(e.pts, e.w / 2 + .18, e.w / 2 + .18,finish); }
-    for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : e.w < 4.6 ? 4 : 0); }
+    for (const n of [e.a, e.b]) { if (e.w / 2 > rad[n]) rad[n] = e.w / 2; if (e.w / 2 + e.side > sid[n]) sid[n] = e.w / 2 + e.side; kin[n] = Math.min(kin[n], e.kind === 6 ? 6 : e.kind === 5 ? 5 : lay === 'lane' ? 4 : 0); }
     paintLanes(L,e,deg);
   }
   // pavement runs up to the walls
@@ -190,6 +195,7 @@ export function buildGround(scene, city, time, dark, wet) {
   for (const [x, z, X, Z] of city.walks.zebra) { // white bars from kerb to kerb, along the way the cars go
     const l = Math.hypot(X - x, Z - z), dx = (X - x) / l, dz = (Z - z) / l; for (let o = .55; o < l - .3; o += 1) { const cx = x + dx * o, cz = z + dz * o; L.zebra.ribbon([cx - dz * 1.5, cz + dx * 1.5, cx + dz * 1.5, cz - dx * 1.5], .25); }
   }
+  trackPaint(city.atlas?.trackwork,L);
   for (const t of city.trams) { L.edge.ribbon(t.pts, 2.0); L.bed.ribbon(t.pts, 1.72); for (const o of [-.75, .75]) { L.slot.ribbon(t.pts, .06 - o, .06 + o); L.rail.ribbon(t.pts, .028 - o, .028 + o); } }
   const steel = new Flat(); for (const t of city.rails) { L.bed.ribbon(t.pts, 1.9); for (const o of [-.75, .75]) steel.ribbon(t.pts, .06 - o, .06 + o); }
   /* pavements and lawns further off than this lie edge-on to the eye */

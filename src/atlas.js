@@ -58,6 +58,7 @@ export function linkDistrict(data,study){
   if(study.path){
     data.atlas.network=true;
     data.atlas.path=study.path;
+    data.atlas.trackwork=study.trackwork;
     dressRoutes(data,study);
     // In the far west the mapped residential blocks have few individual
     // footprints. These interpreted gardens are kept apart from survey data.

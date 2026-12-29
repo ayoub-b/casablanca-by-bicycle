@@ -1,5 +1,6 @@
 // A crossing is a single route. Load its surroundings before the first
 // turn of the pedals so the render loop never has to replace the city.
+import {trackwork} from './static-tram.js';
 import {Path} from './city.js';
 import {grab} from './kit.js';
 const get=async key=>(await grab('data/network/'+key+'.json')).json();
@@ -78,10 +79,11 @@ async function follow({fr,ar,to},slug,pts,catalog,read){
   const {path,touches,clip}=swath(track);
   const keys=catalog.keys.filter(touches);
   const west=path.some(([x,z,r])=>x-r < -8340 && z+r>2450 && z-r<7100);
-  const [sections,shore,profiles,estates]=await Promise.all([
+  const [sections,shore,profiles,estates,tracks]=await Promise.all([
     Promise.all(keys.map(async key=>clip(await read(key)))),
-    read('shore'),read('profiles'),west?read('west'):null
+    read('shore'),read('profiles'),west?read('west'):null,keys.length?read('trackwork'):null
   ]);
   const parts=sections.filter(t=>t[0].length);
-  return {fr,ar,to,x,z,bearing,slug,track,path,keys,parts,shore,profiles,estates};
+  return {fr,ar,to,x,z,bearing,slug,track,path,keys,parts,shore,profiles,estates,
+    trackwork:tracks?trackwork(tracks,path):null};
 }
