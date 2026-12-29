@@ -606,7 +606,9 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
     if(b.selk)return b.selk(t,TOOLS,ledge);
     if(!fine){
       let finish=streetFinish(city,b);
-      if(b.plaster&&!finish?.street&&!b.front&&!b.officeForm&&!b.color&&!b.upperWalls&&!b.storefronts)
+      if(b.boulevard?.kind==='tint'&&!b.front&&!b.upperWalls&&!finish?.street)
+        finish={...finish,paint:b.boulevard.paint};
+      else if(b.plaster&&!finish?.street&&!b.front&&!b.officeForm&&!b.color&&!b.upperWalls&&!b.storefronts)
         finish={...finish,paint:b.plaster};
       if(finish) finishes.set(b,finish);
     }
@@ -633,7 +635,12 @@ export async function buildBuildings(scene, city, sky, told = () => 0) {
           wall(t,x1,z1,x2,z2,0,H+par,H+.5,b.seed,8,col);
           continue;
         }
-        if(b.observed&&!ri&&observedWall(b,t,x1,z1,x2,z2,TOOLS,ledge))continue;
+        if(b.observed&&!ri){
+          // Preserve authored upper floors and mapped counters on their own edge.
+          const reserved=b.boulevard&&(b.upperWalls?.has(i)||
+            (!b.boulevard.sign&&b.storefronts?.some(row=>row[0]===i)));
+          if(!reserved&&observedWall(b,t,x1,z1,x2,z2,TOOLS,ledge))continue;
+        }
         const R = !ri && b.round, k0 = R ? i / 2 - R.i - 1 : -1; if (R && k0 >= 0 && k0 < R.n) { // one step of a rounded corner
           const flip = ccw === (ri > 0), k = flip ? R.n - 1 - k0 : k0; wall(t, x1, z1, x2, z2, 0, H + par, H + .5, facadeSeed, b.style, col, k * R.len / R.n, R.len);
           if (k === 0) { const g = GROUND[b.style], top = Math.floor((H + .5 - g) / 3.2 + .1), full = form===4 || !office && (b.seed * 43) % 1 < .62; let pts = []; for (let q = 0; q <= R.n; q++) pts.push([r[(R.i + q) * 2], r[(R.i + q) * 2 + 1]]); if (flip) pts.reverse(); const out = d => pts.map(([x, z]) => [R.x + (x - R.x) * (1 + d / R.r), R.z + (z - R.z) * (1 + d / R.r)]); const tc = tone(col), along = (o, y, k) => { for (let q = 1; q < o.length; q++) { const [a, d] = o[q - 1], [e, h] = o[q], l = Math.hypot(e - a, h - d) || 1; set(k, { x: (a + e) / 2, z: (d + h) / 2, y, yaw: Math.atan2(h - d, e - a), s: l / 2, sy: 1, sz: 1, color: tc }); } };

@@ -41,7 +41,7 @@ export function treeBands(scene,items,shape,leaf,bark,phone,network,gaps){
   const row=fan?fanHeads(items):items;
   const make=(g,min,max,cap,trunk)=>new TreeBatch(scene,row,g,leaf,
     {min,max,cap,step:8,shadow:!!trunk},trunk,bark);
-  const a=palm?60:flat?42:45,b=palm?240:flat?160:170;
+  const a=palm?40:34,b=palm?142:115;
   const near=make(palm?(fan?fronds(44,5,13,1,.62):fronds(52,7,8)):
     ficus(flat?380:330,flat?.56:.62,shape),0,a,palm?120:flat?50:90,
     palm?palmTrunk(shape,fan?10:14,fan?.62:1):ficusTrunk(flat?8:9,shape,flat?5:6));
@@ -50,7 +50,7 @@ export function treeBands(scene,items,shape,leaf,bark,phone,network,gaps){
     palm?palmTrunk(shape,6,fan?.62:1,true):ficusTrunk(4,shape,2));
   const far=make(palm?(fan?fronds(phone?11:14,2,13,1.8,.62,phone,true):
     fronds(phone?13:17,phone?2:3,8,1.7,1,phone,true)):
-    ficus(flat?44:40,flat?1.45:1.5,shape,true),b,palm?1500:flat?1100:1200,
+    ficus(flat?44:40,flat?1.45:1.5,shape,true),b,800,
     palm?(fan?3000:3500):flat?900:2000);
   // Reuse a live bark-and-foliage batch even at the closest distance.
   // Three ficus or dates, four fan palms. At most 1,740 extra triangles.

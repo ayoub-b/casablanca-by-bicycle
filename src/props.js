@@ -1,3 +1,4 @@
+import {gardens as boulevardGardens,clearStructures} from './boulevards/gardens.js';
 import {panoramicBeds} from './panoramique.js';
 import {gardenEdges} from './arts-garden.js';
 import { StreetShade } from './street-contact.js';
@@ -17,6 +18,7 @@ import { Kerbs } from './kerbs.js';
 import { leafMat, barkMat, hedge } from './plants.js';
 import { buildTramway } from './tramway.js';
 import { Clutter } from './clutter.js';
+import {boulevardRows,parkBoulevards} from './boulevards/street.js';
 import { avenueRows, clearCorner, palmRows } from './avenue-trees.js';
 import { buildStreet, streetReservations } from './street.js';
 import { VILLA, HOMES, SHOPS } from './mood.js';
@@ -43,6 +45,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   for (const [i,[x, z]] of city.trees.entries()) {r=i>=start.trees?south:centre; if (marks.every(m => Math.hypot(m[0] - x, m[1] - z) > m[2])) treeAt(x, z, r() < .62 ? r() < .45 ? 2 : 1 : 0);}
   const mapped=[trees.length,palms.length,talls.length,flat.length];
   const bays=parkedCars(city,CARS);
+  if(city.boulevards)parkBoulevards(city,CARS,bays,TAXI);
   const gates=new Grid(12);
   for(const w of city.walls) if(w.gate && w.pts[1]>4450) {
     const p=w.pts;
@@ -97,6 +100,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       city.addSolid(x + p.dz * .4, z - p.dx * .4, x - p.dz * .4, z + p.dx * .4, .3); } }
   const hedges=[], reserved=streetReservations(city);
   surveyedSeats(city,benches,clutter);
+  boulevardRows(city,lamps,trees,flat,palms,talls,GREENS);
   const plant=avenueRows(city,marks,lamps,trees,flat,palms,talls,benches,GREENS,hedges,reserved);
   for(const e of city.edges)if(e.axis){if(due())await rest();plant(e)}
   const gaps=matchGroves(city,reserved,[trees,palms,talls,flat],mapped,lamps,GREENS);
@@ -267,9 +271,11 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       row.length=n;
     }
   }
+  if(city.boulevards)boulevardGardens(city,trees,palms,talls,lamps,GREENS,hedges,flat,reserved);
   city.bakkalTrees?.(city,saplings,lamps,GREENS);
   city.selkTrees?.(city,trees,mapped[0],omit,talls,lamps);
   city.clubTrees?.(city,palms,talls,mapped,omit,saplings,GREENS);
+  if(city.boulevards)clearStructures(omit,trees,flat,palms,talls);
   for (const t of [...trees, ...flat, ...palms, ...talls, ...saplings]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
   for(const t of youngFans)talls.push(t);
   if(academy){
@@ -337,7 +343,7 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
       const mid=S(l,g[1],carMat(g[1],night,false),{min:34,max:75,cap:200,shadow:true,step:6,rigid:true});
       if(PHONE)for(const row of [near,mid])carShadow(row.mesh,g[2],row);
       // Keep every LOD boundary on the same frame through turns and braking.
-      const shell=PHONE?parkedSilhouette(g[2]):g[2];
+      const shell=parkedSilhouette(g[2]);
       const far=S(l,shell,carMat(shell,night,false),{min:75,max:480,cap:1200,step:6,rigid:true});
       if(k==='hatch'&&city.outerParking&&bays.length){
         // Reuse a single existing batch, up to two hatchbacks.

@@ -514,7 +514,14 @@ for(const [x,z,seed,style,tint] of [
   if(!runs.has(key))runs.set(key,[z,seed,null,style,tint]);
 }
 
+import {boulevardWall} from './boulevards/elevation.js';
 export function observedHeight(b){
+  if(b.boulevard&&!b.skip){
+    const p=b.boulevard;
+    if(p.kind==='tint')b.plaster=p.paint;
+    else {b.color=p.paint;b.observed='boulevard'}
+    return p.h;
+  }
   const r=b.rings[0],run=runs.get(runKey(Math.round(r[0]*10),Math.round(r[1]*10)));
   if(!run||Math.round(r[1]*10)!==run[0]||b.seed*256!==run[1]||b.bare||b.skip)return;
   if(run[2]===null){
@@ -531,6 +538,7 @@ const plaster=['#efe4ce','#f6ecd8','#e6d7bf','#f2e7d4','#ede0ca'];
 // Ordinary walls and mouldings share the existing building buffers. One
 // long retail front is divided at the changes of paint, not into new lots.
 export function observedWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge){
+  if(b.boulevard)return boulevardWall(b,t,x,z,X,Z,{wall,colour,flat,fine,free},ledge);
   // A repeated endpoint on a rounded corner has no wall surface.
   if(x===X&&z===Z)return true;
   const H=b.h,L=Math.hypot(X-x,Z-z),dx=(X-x)/L,dz=(Z-z)/L;

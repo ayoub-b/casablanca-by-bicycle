@@ -32,6 +32,8 @@ import { Walks } from './walks.js';
 import { City, Grid, Path } from './city.js';
 import { Sky } from './sky.js';
 import { buildGround } from './ground.js';
+import {boulevardDetails} from './boulevards/details.js';
+import {streetShadows} from './boulevards/shade.js';
 import { buildBuildings } from './buildings.js';
 import { exposure } from './air.js';
 import { buildLandmarks } from './landmarks.js';
@@ -644,6 +646,11 @@ function framePlace(p) {
       set.cam=p.camera;
     }
     turnHead(gaze,p.lookYaw,p.lookUp ?? .25);
+    // A street visit starts looking across the road. Moving off returns
+    // the gaze to the bike, unless the player has already turned their head.
+    if(new URLSearchParams(location.search).get('balade')==='1'){
+      gaze.free=false;gaze.arrival=true;gaze.hold=Infinity;
+    }
     return;
   }
   if (!p.elevation || set.game || calm) return;
@@ -945,13 +952,14 @@ function step(dt, now, catchUp = false) {
     const distance = Math.hypot(f.x-tidy[0], f.z-tidy[1]);
     if (distance>15) {
       tidy[0]=f.x; tidy[1]=f.z;
+      G.focusBoulevards(f.x,f.z,520*Scatter.reach);
       visibility={batch:0,item:0};
       if (distance>60) trimming = true;
     }
-    // All batches start visible. Finish culling before the first iOS
-    // shadow and colour passes so the GPU never gets the whole city.
+    // On a map jump, finish the new visibility set before drawing. Reusing
+    // the previous street's occlusion leaves gaps behind the foreground.
     if(visibility){
-      const initial=(IPHONE || IPAD) && !window.ride;
+      const initial=!window.ride||distance>250;
       visibility=near(tidy[0],tidy[1],initial?Infinity:begin+.48,visibility);
     }
     if (trimming && performance.now()<begin+1.12)
@@ -1185,15 +1193,16 @@ async function boot() {
     Promise.all(['700 40px Alexandria','52px Lalezar'].map(f=>document.fonts.load(f,'Aé مخ'))).catch(()=>{}),
     new Promise(resolve=>setTimeout(resolve,3000))
   ]);
-  batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); malls(scene,city); await wait(.88);
+  batch.done = early(renderer); moods(city); const ground=buildGround(scene, city, sky.time, sky.night, sky.rain); await wait(.68); const detail = await buildBuildings(scene, city, sky, k => ui.progress(.68 + .12 * k)); const focusBoulevards=boulevardDetails(scene,city); await wait(.8); const marks = buildLandmarks(scene, city, sky.time, sky.night); malls(scene,city); await wait(.88);
   // keep trees off the monuments and off the spots where people arrive
   const props = await buildProps(scene, city, sky.time, sky.night, [[-1100, -1250, 24], [...marks.globe, 11], [...marks.fountain, 15], [-424, 594, 14], [262, -214, 7], ...PLACES.map(p => [p.x, p.z, 4])], detail.cafes); await wait(.95);
+  streetShadows(scene,sky,city);
   detail.furnish();
   const signs = buildSigns(scene, city, detail.blind, sky.night); const coastG = new Grid(120); for (const p of city.ground.sea) for (const r of p) for (let i = 0; i < r.length; i += 2) coastG.addSegment(r[i], r[i + 1], r[i], r[i + 1], [r[i], r[i + 1]]);
   const [me, ...cast] = await folk, bike = new Bike(scene, city); bike.rider = new Rider(me, bike, await cloth);
   await rest(); detail.hours(hour); const life = new Life(scene, city, sky.time, sky.night, marks, cast, detail.cafes, props.guards, props.carts, undefined, props.benches); life.hour = hour; await rest();
   const road = new RoadDetails(scene, city);
-  city.roofs = null; city.roofLimit=128; G = { ground, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, relief:detail.relief, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city,bike), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
+  city.roofs = null; city.roofLimit=128; G = { ground, focusBoulevards, spray: new Spray(scene, calm), drops: showers(scene, sky, calm), road, riderData: me, renderer, scene, cam, sky, city, signs, relief:detail.relief, trim: detail.trim, hours: detail.hours, marks, props, scatters: [...road.scatters, ...detail, ...props.scatters, ...signs.scatters], bike, life, maps: new Maps(city,bike), coast: coastG, post: new Post(renderer, PHONE), probe: new Probe(renderer, scene, sky.pm) };
   if(PHONE) for(const [name,rows] of Object.entries(life.fleet)) {
     if(name!=='bus') carShadow(rows[0],rows[2].geometry);
   }

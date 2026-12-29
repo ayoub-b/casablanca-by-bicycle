@@ -1,3 +1,4 @@
+import {paintBoulevards} from './boulevards/street.js';
 import {observedKerb} from './kerb-paint.js';
 import {surveyedPaving,apronLine,apronStone} from './street-plaza.js';
 import {cobbled,paintLanes} from './lane-paint.js';
@@ -215,6 +216,7 @@ export function buildGround(scene, city, time, dark, wet) {
     const l = Math.hypot(X - x, Z - z), dx = (X - x) / l, dz = (Z - z) / l; for (let o = .55; o < l - .3; o += 1) { const cx = x + dx * o, cz = z + dz * o; L.zebra.ribbon([cx - dz * 1.5, cz + dx * 1.5, cx + dz * 1.5, cz - dx * 1.5], .25); }
   }
   paintParking(city,L);
+  if(city.boulevards)paintBoulevards(city,L);
   surveyedPaving(city,L);
   trackPaint(city.atlas?.trackwork||city.outerTracks,L);
   for (const t of city.trams) { L.edge.ribbon(t.pts, 2.0); L.bed.ribbon(t.pts, 1.72); for (const o of [-.75, .75]) { L.slot.ribbon(t.pts, .06 - o, .06 + o); L.rail.ribbon(t.pts, .028 - o, .028 + o); } }

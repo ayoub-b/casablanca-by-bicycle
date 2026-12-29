@@ -7,6 +7,7 @@ import {axisHeight} from './axis-height.js';
 import { mapNations } from './nations-map.js';
 import { mapHabous } from './habous-map.js';
 import { mapMaarif } from './maarif-map.js';
+import {boulevardLots,streetElevations} from './boulevards/layout.js';
 import { mapLincoln } from './lincoln-map.js';
 // The city file, decoded: streets as a graph, walls as a collision grid, and the questions the rest of the game asks of them.
 const decode = a => { const o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o[i] = x / 10; o[i + 1] = z / 10; } return o; };
@@ -201,6 +202,7 @@ export class City {
     mapHabous(this);
     mapMaarif(this);
     mapLincoln(this);
+    boulevardLots(this);
     this.ground = Object.fromEntries(Object.entries(d.ground).map(([k, v]) => [k, v.map(p => p.map(decode))]));
     const pt = l => l.map(p => [p[0] / 10, p[1] / 10]);
     for (const k of ['trees', 'signals', 'crossings', 'fountains', 'stops']) this[k] = pt(d[k]);
@@ -235,6 +237,7 @@ export class City {
     this.avenues=indexAvenues(this,Grid,d.streetProfiles);
     for(let i=0;i<this.buildings.length;i++)
       this.buildings[i].h=axisHeight(this.buildings[i],i);
+    streetElevations(this);
     this.findMainland();
     if(this.atlas){
       // A detached sector has local traffic even when a gap in the

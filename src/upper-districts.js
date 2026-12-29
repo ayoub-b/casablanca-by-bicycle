@@ -109,6 +109,23 @@ export function upperDistrict(ctx){
   const type=districtWalls.get(id);
   const [stone,trim,wood,iron]=palette(id);
   if(id===115||id===188||id===315)return medina(ctx);
+  // Bd d'Anfa, archive 1000875l. Keep the mapped restaurant counter.
+  // A white frame surrounds each band of narrow glass office bays.
+  if(id===339){
+    const dy=(H-h)/5;
+    panel(0,(H+h)/2,.12,w,H-h,'#404448');
+    for(let i=0;i<5;i++){
+      const y=h+(i+.5)*dy;
+      for(let j=0;j<9;j++){
+        const dx=(w-.96)/9,x=dx*(j-4);
+        pane(x,y,.161,dx-.065,dy-.52,j%3?'#49606d':'#647a85',i===2&&j===5?.35:.02);
+        if(detail)block(x-dx/2,y,.22,.055,dy-.47,.14,'#909492');
+      }
+      block(0,y+dy/2-.21,.36,w,.42,.52,'#f3ecd9');
+    }
+    for(const s of [-1,1])block(s*(w/2-.25),(H+h)/2,.34,.5,H-h,.54,'#e6daca');
+    return true;
+  }
   if(type==='curtain')return curtainWall(ctx);
   if(type==='civic')return civic(ctx,stone,trim,wood,iron);
   const atelier=type==='atelier',court=type==='court',ocean=type==='ocean';
