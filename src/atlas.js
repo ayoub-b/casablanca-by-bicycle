@@ -1,3 +1,5 @@
+import {apart} from './city.js';
+import {outerJunctions} from './outer-junctions.js';
 import {markCrossings} from './road-crossings.js';
 import {parkingPlan,footOffset} from './parking.js';
 import {vergeDetail} from './verges.js';
@@ -53,6 +55,7 @@ export function linkDistrict(data,study){
     data.trees.push(...trees);
     places.push(...pois);
   }
+  if(study.path)outerJunctions(data,ids,node,styles,edgeStart);
   for(const points of study.shore){
     let u=0,v=0;const r=[];
     for(const [x,z] of points){r.push(x-u,z-v);u=x;v=z}
@@ -139,6 +142,40 @@ export function studyStart(city,study){
   return null;
 }
 
+// Keep exactly City.open's 0.8 m test spacing and 9 m neighbourhood.
+// While laying long pavements, check candidate road segments just once
+// for the entire four-metre interval. Avoid touching the live city grid.
+export function pavementOpen(city,x1,z1,x2,z2){
+  const grid=city.streets,s=grid.size;
+  const dx=x2-x1,dz=z2-z1,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.8));
+  // Pad only the broad phase for rounding at exact grid boundaries.
+  // The rejection below still uses the original strict distance test.
+  const pad=1e-8;
+  const l=Math.min(x1,x2)-pad,r=Math.max(x1,x2)+pad,
+        t=Math.min(z1,z2)-pad,b=Math.max(z1,z2)+pad;
+  const xMax=Math.floor((r+9)/s),zMax=Math.floor((b+9)/s);
+  for(let u=Math.floor((l-9)/s);u<=xMax;u++)for(let v=Math.floor((t-9)/s);v<=zMax;v++){
+    const entries=grid.cells.get(grid.key(u,v));
+    if(!entries)continue;
+    for(let i=0;i<entries.length;i++){
+      const e=entries[i][0],k=entries[i][1],p=e.pts;
+      if(e.kind>6)continue;
+      const d=(e.kind<5?e.w/2:Math.min(e.w/2,1.6))+.38+.12;
+      const x=p[k-2],z=p[k-1],X=p[k],Z=p[k+1];
+      if(Math.min(x,X)>r+d||Math.max(x,X)<l-d||Math.min(z,Z)>b+d||Math.max(z,Z)<t-d)continue;
+      for(let j=0;j<=steps;j++){
+        const a=x1+dx*j/steps,c=z1+dz*j/steps;
+        if(apart(a,c,x,z,X,Z)>=d)continue;
+        // On a wide boulevard the cell may be within reach of only
+        // some of the samples. Respect the same 9 m query at each one.
+        if(u>=Math.floor((a-9)/s)&&u<=Math.floor((a+9)/s)&&
+           v>=Math.floor((c-9)/s)&&v<=Math.floor((c+9)/s))return false;
+      }
+    }
+  }
+  return true;
+}
+
 // Add local walks without changing any of the original walk and crossing
 // indices. Never connect two pavements across an unverified junction.
 export function localWalks(city,data){
@@ -146,6 +183,7 @@ export function localWalks(city,data){
   markCrossings(city,data);
   parkingPlan(city);
   const {points,links}=data;
+  const network=city.atlas.network;
   let x=0,z=0,from=0;
   for(let i=0;i<points.length;i+=2){x+=points[i];z+=points[i+1]}
   for(let i=0;i<links.length;i+=2)from+=links[i];
@@ -167,7 +205,8 @@ export function localWalks(city,data){
         const p=e.path.at(d),u=Math.round((p.x-p.dz*offset)*10),v=Math.round((p.z+p.dx*offset)*10);
         const [a,b]=path.at(-1)||[u,v];
         if(Math.hypot(u-a,v-b)>58||city.clearance(u/10,v/10,.6)<.6||
-          !city.open(a/10,b/10,u/10,v/10,.38)||city.roof(u/10,v/10)){
+          !(network?pavementOpen(city,a/10,b/10,u/10,v/10):
+            city.open(a/10,b/10,u/10,v/10,.38))||city.roof(u/10,v/10)){
           add(path);path=[];continue;
         }
         if(!path.length||Math.hypot(u-a,v-b)>18)path.push([u,v]);

@@ -1,3 +1,4 @@
+import {panoramicBeds} from './panoramique.js';
 import {gardenEdges} from './arts-garden.js';
 import { StreetShade } from './street-contact.js';
 import { treeBands, matchGroves } from './tree-bands.js';
@@ -10,7 +11,7 @@ import { carShadow } from './silhouette.js';
 import { HALF, GREEN, AMBER } from './traffic.js';
 // Palms, trees, lamps, signals, bus stops and parked cars.
 import * as THREE from '../vendor/three.module.js';
-import { grab, Shape, Scatter, paint, due, rest } from './kit.js';
+import { grab, Shape, Pack, Scatter, paint, due, rest } from './kit.js';
 import { seeded, Grid, closest, insideRings } from './city.js';
 import { Kerbs } from './kerbs.js';
 import { leafMat, barkMat, hedge } from './plants.js';
@@ -111,6 +112,8 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   // The two palms framing the café's balcony on the Sour Jdid side.
   for (const s of [-1,1]) talls.push({ x:-33.18+3.86*s, z:-1123.88-1.56*s,
     yaw:1.6+s, s:.83, sy:.92+.04*s, sz:.83, color:GREENS[1] });
+  const saplings=[];
+  panoramicBeds(city,palms,mapped[1],saplings,hedges);
   // Keep the market frontage, Stone House, Miami Auto, Soldesign
   // and ISFOMA open as in 000656r, 1002279r, 1002304r, 2001069r,
   // 1003076r. Restrict each correction to one inferred pavement tree.
@@ -139,7 +142,24 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   // only. Keep the two alternating broadleaf shapes in phase elsewhere.
   const academy=inferred(trees,mapped[0],-937.382,-1140.24);
   if(academy)Object.assign(academy,{x:-941.23,z:-1146.66,s:.69,sz:.69,sy:.21,crownScale:.64});
-  for (const t of [...trees, ...flat, ...palms, ...talls]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
+  // 2000654–56, including the side view 2000655l. Re-use four
+  // inferred trees on the measured centre of the planted strip. The
+  // middle pair brackets the shop frontage, clear of the streetlight.
+  const youngFans=new Set();
+  for(const [x,z,height,X,Z] of [
+    [-4576.853,3837.856,.144,-4575.938,3837.856],
+    [-4575.651,3850.603,.139,-4573.911,3859.12],
+    [-4573.831,3863.217,.129,-4573.218,3863.697],
+    [-4571.452,3875.795,.142,-4570.941,3875.795]]){
+    const t=inferred(trees,mapped[0],x,z);
+    if(!t||omit.has(t))continue;
+    if(city.open(X,Z,X,Z,.68,2)&&city.clearance(X,Z,1.4)>=1.35)
+      Object.assign(t,{x:X,z:Z});
+    Object.assign(t,{s:.57,sz:.57,sy:height,crownScale:.45});
+    youngFans.add(t);
+  }
+  for (const t of [...trees, ...flat, ...palms, ...talls, ...saplings]) if(!omit.has(t)) city.addSolid(t.x, t.z, t.x + .01, t.z, .28);
+  for(const t of youngFans)talls.push(t);
   if(academy){
     talls.push(academy);
     gardenEdges(city);
@@ -171,9 +191,19 @@ export async function buildProps(scene, city, time, night, marks, cafes = []) {
   const covered = cars.filter((_, i) => i % 19 === 7); for (const c of covered) cars.splice(cars.indexOf(c), 1);
   forecourt(scene,city,cars,pick,seeded(535));
   await rest(); await Promise.all([carsReady, mopedsReady]); const models = []; for (const [k, shape, tx] of FLEET) { const g = []; for (const i of [0, 1, 2]) { g.push(carShape(shape, i, tx, true)); if (due()) await rest(); } models.push([k, g]); }
-  const bands=(row,k)=>treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network,gaps?.[k]);
+  const bands=(row,k)=>{
+    const lod=treeBands(scene,row,k,leaf,k===8?scars:bark,PHONE,city.atlas?.network,gaps?.[k]);
+    if(k===0&&saplings.length){
+      // These small crowns have about a ninth of a full ficus' leaf area.
+      // Keep the textured trunk, ground contact and shadow at close range.
+      const small=new Pack(saplings);
+      small.smallCrown=true;
+      lod[1].load(-1,small);
+    }
+    return lod;
+  };
   const vegetation=[...bands(palms.filter(t=>!omit.has(t)),8),...bands(talls,13),
-    ...[0,1].flatMap(k=>bands(trees.filter((t,i)=>i%2===k&&t!==academy&&!omit.has(t)),k)),...bands(flat.filter(t=>!omit.has(t)),2)];
+    ...[0,1].flatMap(k=>bands(trees.filter((t,i)=>i%2===k&&t!==academy&&!youngFans.has(t)&&!omit.has(t)),k)),...bands(flat.filter(t=>!omit.has(t)),2)];
   const shade=new StreetShade(scene,cars.concat(covered,bays),vegetation);
   const S = (i, g, m, o) => new Scatter(scene, i, g, m, o), list = [
     ...vegetation,

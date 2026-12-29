@@ -1,3 +1,4 @@
+import {reflectPass,passGlass} from './shop-traffic.js';
 import * as T from '../vendor/three.module.js';
 import {PHONE,THRIFT} from './device.js';
 import {floorCull} from './floor-cull.js';
@@ -22,6 +23,7 @@ const atlasRead=THRIFT
      if((vRole>.5&&vRole<2.5)||(vRole>6.5&&vRole<7.5))
        printInk=textureGrad(map,st,dx,dy).rgb;`;
 
+const movingGlass=!PHONE&&!THRIFT;
 function material(image,night,spare,street,shade,time){
   const cover=new T.DataTexture(shade.data,shade.width,shade.height,T.RedFormat);
   cover.magFilter=cover.minFilter=T.LinearFilter;
@@ -33,6 +35,7 @@ function material(image,night,spare,street,shade,time){
   const map=uploadOnce(new T.Texture(image));
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
   if(spare){
+    if(state.track){state.track.last=-1;state.track.id=null;state.pass.w=0}
     spare.map=map;return spare;
   }
   // On recovery / low-memory devices the sky and opposite street already
@@ -40,8 +43,17 @@ function material(image,night,spare,street,shade,time){
   // fragment on those devices. Retain the sun, hemisphere and shadows.
   const m=THRIFT?new T.MeshLambertMaterial({map,vertexColors:true}):
     new T.MeshStandardMaterial({map,vertexColors:true,roughness:.7,envMapIntensity:1.04});
+  if(movingGlass){
+    state.pass=new T.Vector4(0,0,0,0);
+    state.paint=new T.Vector4();
+    if(time)state.track={time,last:-1,id:null};
+  }
   m.userData=state;
   m.onBeforeCompile=s=>{
+    if(movingGlass){
+      s.uniforms.uPass={value:state.pass};
+      s.uniforms.uPassPaint={value:state.paint};
+    }
     s.uniforms.uCover=state.cover;
     s.uniforms.uScale={value:state.scale};
     s.uniforms.uFront={value:state.streets[0]};
@@ -52,7 +64,7 @@ function material(image,night,spare,street,shade,time){
     s.uniforms.uBreeze=time??{value:0};
     s.vertexShader=flutter+'uniform vec4 uFront,uLeft,uRight; varying vec4 vOpposite;varying float vAlong;attribute float role; flat varying float vRole; varying vec3 vLocal;\n'+s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRole=role;vLocal=position;if(role>10.5)transformed=billow(position,uv);'+projectGlass);
-    s.fragmentShader='flat varying float vRole; varying vec3 vLocal;uniform float uDusk; uniform vec3 uScale;uniform sampler2D uCover;\n'+reflection+s.fragmentShader
+    s.fragmentShader='flat varying float vRole; varying vec3 vLocal;uniform float uDusk; uniform vec3 uScale;uniform sampler2D uCover;\n'+reflection+(movingGlass?passGlass:'')+s.fragmentShader
       .replace('#include <map_fragment>',`
         float pane=0.;
         {
@@ -87,6 +99,7 @@ function material(image,night,spare,street,shade,time){
           float angle=1.-max(0.,incidence);
           float edgeShade=smoothstep(.204,.35,vMapUv.y)*smoothstep(0.,.07,min(vMapUv.x,1.-vMapUv.x));
           vec3 glint=facingStreet(n,v,incidence,uDusk);
+          ${movingGlass?'glint=reflectPass(glint,v,n,incidence,uDusk);':''}
           totalEmissiveRadiance+=glint*(.108+.86*angle*angle)*(.35+.65*edgeShade);
           totalEmissiveRadiance+=printInk*mix(.61,1.54,uDusk)*(.46+.54*edgeShade);
           diffuseColor.rgb*=.41;
@@ -193,7 +206,7 @@ function painter(size){
   };
 }
 
-export function storefronts(scene,city,sky,reference){
+export function storefronts(scene,city,sky,reference,cars=[]){
   const active=new Map(),paint=painter(THRIFT?480:PHONE?512:768);
   const grid=new Map(),cap=THRIFT?5:PHONE?7:12,radius=THRIFT?66:92;
   const cell=(x,z)=>Math.floor(x/100)*4096+Math.floor(z/100);
@@ -224,6 +237,10 @@ export function storefronts(scene,city,sky,reference){
         const floors=s.upper&&floorCull(geo);
         if(floors||!THRIFT)mesh.onBeforeRender=(renderer,scene,camera)=>{
           if(!THRIFT)m.envMap=reference.envMap;
+          if(movingGlass){
+            const u=m.userData;
+            reflectPass(s,camera.position,cars,u.streets[0].w,u.pass,u.paint,u.track);
+          }
           if(floors)floors(camera,mesh.matrixWorld);
         };
         mesh.name=s.name;

@@ -341,7 +341,7 @@ export class Scatter {
           if(range>r*r || range<lo*lo) continue;
           if (!this.twoSided && d>8 &&
               X*Math.sin(D7[q+3])-Z*Math.cos(D7[q+3])>6) continue;
-        } else if (d<lo) continue; // A cell can straddle the view edge. Keep a travel margin between updates.
+        } else if (d<lo&&!P.smallCrown) continue; // A cell can straddle the view edge. Keep a travel margin between updates.
         if (yaw !== null && (far || short || !this.caster.castShadow) && X * fx + Z * fz < d * cone - (short ? 5 : this.step + (K<=.6 && this.extent<3?3:5))) {
           if (short && this.caster.castShadow) late.push(P, k);
           continue;

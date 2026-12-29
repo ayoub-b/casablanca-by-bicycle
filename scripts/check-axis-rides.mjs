@@ -1,4 +1,4 @@
-// Select one continuous stretch per named street. This is intentionally
+// Select one continuous stretch per eligible sheet. This is intentionally
 // offline. The plan carries only two endpoint IDs and a rounded length.
 // Rebuild after a routing or survey update with --write.
 import fs from 'node:fs';
@@ -59,7 +59,45 @@ function inspect(p,near){
  return {on,exact,most,sharp};
 }
 
+// Grouped roads can contain unrelated streets. The only approved sections
+// use the following connected OSM ways, in order. Never search for pairs
+// across an entire unnamed district. Line indices refer to reseau.json.
+const sections={
+  a504:['1we','1wa',[25]], // OSM 893354423
+  a510:['1xo','1xk',[10]], // OSM 582765237
+  a515:['1yi','1yd',[34,28,29]], // OSM 683540109, 590865550, 662733334
+  a517:['1yr','1yp',[3,12,11]], // OSM 579531720, 1059899625, 1059899624
+  a530:['1zt','1zq',[4]], // OSM 421653277
+  a531:['206','201',[2]], // OSM 131947588
+  a533:['21c','20q',[24,25]], // OSM 566342240, 566342241
+  a534:['223','222',[2]], // OSM 214253951
+  a539:['22z','22w',[1]], // OSM 556368068
+  a541:['234','232',[18]], // OSM 483710379
+  a542:['24e','24d',[36,23,6,24,40,34]], // OSM 515587631, 422488767, 174260559, 422488769, 550465745, 515586634
+};
+function section(r,stops){
+  stats.candidates++;
+  const [a,b,indices]=sections[r.id];
+  assert.match(r.name,/^Voies /);
+  const A=stops.find(q=>q[0]===a),B=stops.find(q=>q[0]===b);
+  assert(A&&B,r.name);
+  const t=graph.lookup(idx(a),idx(b));
+  assert(t&&Math.max(t.offsetA,t.offsetB)<.1,r.name);
+  const d=Math.hypot(A[1]-B[1],A[2]-B[2]);
+  assert(d>=225&&t.metres>=240&&t.metres<=1.63*d,r.name);
+  const p=t.points;
+  for(const [pin,i] of [[A,0],[B,p.length-4]]){
+    const dx=p[i+2]-p[i],dz=p[i+3]-p[i+1],h=pin[3]*Math.PI/180;
+    assert(dx*Math.sin(h)-dz*Math.cos(h)>.96*Math.hypot(dx,dz),r.name);
+  }
+  const lines=indices.map(i=>r.lines[i]);
+  const {on,exact,most,sharp}=inspect(p,grid({lines}));
+  assert(exact>t.metres-.51&&!most&&!sharp,r.name);
+  return {route:[a,b,t.metres],on,exact};
+}
+
 function suggest(r,stops){
+  if(sections[r.id])return section(r,stops);
   if(stops.length<2||/^Voies |autoroute/i.test(r.name))return;
   const pairs=[];
   for(const a of stops)for(const b of stops){
@@ -103,7 +141,7 @@ for(const r of plan.roads){
   stats.close+=match.exact;
   for(const id of r.districts)districts.add(id);
 }
-assert.ok(stats.rides>=416&&stats.metres>=571958);
+assert.ok(stats.rides>=427&&stats.metres>=581719);
 assert.equal(districts.size,plan.districts.length);
 if(rebuild)fs.writeFileSync(file,JSON.stringify(plan)+'\n');
 console.log(stats);

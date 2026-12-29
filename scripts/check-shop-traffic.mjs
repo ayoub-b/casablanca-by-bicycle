@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {Vector4,Color} from '../vendor/three.module.js';
+import {reflectPass} from '../src/shop-traffic.js';
+const pass=new Vector4(),paint=new Vector4(),color=new Color('#d12013');
+let tests=0;
+for(let i=0;i<72;i++){
+ const a=i/72*2*Math.PI,dx=Math.sin(a),dz=Math.cos(a);
+ const s={x:1700,z:-700,dx,dz,w:12};
+ const eye={x:s.x+dz*6,z:s.z-dx*6};
+ const body=(u,d)=>({X:s.x+dz*d-dx*u,Z:s.z-dx*d-dz*u,dx,dz,color,model:'car'});
+ const car=body(.5,4);
+ const test=(arr,depth=16)=>{tests++;reflectPass(s,eye,arr,depth,pass,paint);return pass.w>0};
+ assert.ok(test([body(1.3,9),car]));
+ assert.ok(Math.abs(pass.x-.5)<1e-5&&Math.abs(pass.y-3.19)<1e-5);
+ assert.equal(paint.w,0);
+ assert.equal(paint.x,color.r);
+ assert.ok(!test([car],3));
+ assert.ok(!test([body(0,-3),body(48,5),{...car,off:true},body(2,26)]));
+ assert.ok(!test([{...car,dx:dz,dz:-dx}]));
+ assert.ok(test([{...car,model:'bus'}]));
+ assert.equal(paint.w,1);
+ assert.ok(pass.z>5.89);
+ car.off=true;assert.ok(!test([car]));
+}
+{
+  const face={x:0,z:0,dx:0,dz:1,w:8},eye={x:6,z:0};
+  const car={id:1,X:7,Z:-1,dx:0,dz:1,color,model:'car'};
+  const bus={...car,id:2,X:4,model:'bus'};
+  const track={time:{value:0},id:null,last:-1};
+  const tick=(cars,delta=.02)=>{
+    tests++;
+    track.time.value+=delta;
+    reflectPass(face,eye,cars,18,pass,paint,track);
+    assert.ok(pass.w>=0&&pass.w<=1);
+  };
+  tick([car]);
+  assert.equal(pass.w,1);
+  assert.equal(track.id,1);
+  tick([car,bus]);
+  assert.ok(pass.w>0&&pass.w<1);
+  assert.equal(track.id,1);
+  assert.equal(paint.w,0);
+  const old=pass.w;
+  tick([car,bus],0);
+  assert.equal(pass.w,old);
+  for(let i=0;i<3;i++)tick([car,bus]);
+  assert.equal(pass.w,0);
+  tick([car,bus]);
+  assert.equal(track.id,2);
+  assert.equal(paint.w,1);
+  assert.ok(pass.w>0&&pass.w<.23);
+  for(let i=0;i<5;i++)tick([car,bus]);
+  assert.equal(pass.w,1);
+  tick([{...car,X:3.5},bus]);
+  assert.equal(track.id,2);
+  tick([],1);
+  assert.equal(pass.w,0);
+  tick([car],1);
+  eye.x=32;
+  tick([car]);
+  assert.equal(pass.w,0);
+}
+console.log({tests});

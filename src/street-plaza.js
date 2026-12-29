@@ -1,3 +1,4 @@
+import {medianBeds,medianStone} from './median-beds.js';
 // Planar treatment and borrowed furniture only where archive and current
 // OSM agree. Never shrink a lane or displace a crossing to match the photo.
 function local(x,z,azimuth){
@@ -7,6 +8,7 @@ function local(x,z,azimuth){
 const coast=local(-4614.9,-149.7,303),belt=local(5777.8,1358.1,261);
 const near=(city,[u,v])=>city.atlas?.path?.some(([x,z,r])=>r>140&&(x-u)**2+(z-v)**2<(r-140)**2);
 export function surveyedPaving(city,L){
+  medianBeds(city,L.kerb);
   if(near(city,coast(42,0))){
     L.line.apron=L.kerb.apron=true;
     // 1003342. A red blockwork apron laid under the existing two zebras.
@@ -63,7 +65,7 @@ export const apronLine=`
     vec3 stone=mix(terra,vec3(.65,.62,.56),band*.88);
     c=stone*(.64+.65*gn(w*.45)+.04*tile)*(1.-gaps*.24);
   }`;
-export const apronStone=`
+export const apronStone=medianStone+`
   if(vS.x < -27500.){
     vec2 p=vec2(vS.x+28672.,vS.y*1.82);
     vec2 edge=min(p,1.82-p);

@@ -16,9 +16,13 @@ Sur 100 sites, des alignements, clôtures et accotements sont interprétés à p
 
 [Ouvrir un trajet personnalisé](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-1n7-1o9). Choisir un départ A puis une arrivée B. Inverser les points relance le calcul en tenant compte des sens uniques. Le lien du jeu contient les deux identifiants. Le graphe utilisé pour le calcul (915 314 octets) ne se charge que pour les itinéraires personnalisés.
 
-Sur 3 313 points, 3 216 rejoignent la même composante dans les deux sens. Les 97 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
+Sur 3 313 points, 3 219 rejoignent la même composante dans les deux sens. Les 94 autres restent accessibles en balade locale. Le plan propose un point connecté à moins de 800 m à vol d’oiseau et attend une confirmation. Deux points confondus ou un trajet de moins de 15 m ne donnent pas de traversée. Ce calcul est propre au jeu et ne sert pas au guidage dans la rue.
 
-Le fichier `routing.bin` encode 56 619 nœuds et 77 124 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+Le fichier `routing.bin` encode 56 639 nœuds et 77 147 arêtes. Les sommets et les tracés intermédiaires sont en décimètres. Les sens autorisés partagent la géométrie d’une même arête. Le calcul de Dijkstra privilégie les voies principales. Le test `node scripts/check-itinerary.mjs --all` contrôle les allers et retours depuis un point de référence, puis le dégagement de 16 itinéraires au mètre. Ces contrôles géométriques ne garantissent pas la conduite automatique sans incident. Les vérifications de projection et de découpage de la mini-carte sont dans `scripts/check-projection.mjs` et `scripts/check-mini.mjs`.
+
+Les deux raccordements de la RN9 et de la RP3009 reprennent les nœuds OSM listés dans `src/outer-junctions.js`. Les rues sont chargées avec les secteurs limitrophes. Sur la RP3009, le [tronçon de 700 m](../../facades/reseau.html#traversee-1ji-1jk) remplace l’aperçu de 295 m. Pour traverser la ville, essayer [la RP3009 vers la RN9](../../facades/reseau.html#traversee-1ji-1ih) ou [le retour](../../facades/reseau.html#traversee-1ih-1ji). Les sens uniques expliquent les distances différentes.
+
+La construction des trottoirs regroupe les recherches de chaussées par intervalle de quatre mètres. Le contrôle `node scripts/check-pavement.mjs --all` compare le graphe piéton obtenu à celui de la méthode initiale, y compris les franchissements. Il prend plusieurs minutes.
 
 ## Sens de circulation sur les giratoires
 
@@ -30,7 +34,9 @@ Le contrôle `node scripts/check-roundabouts.mjs` examine les cycles, leurs racc
 
 Sur le [plan des grands axes](../../facades/reseau.html#1cz), les distances dans la liste des voies indiquent les sections proposées. Par exemple, la [Grande Ceinture](../../facades/reseau.html#traversee-1cp-1dd) propose 5,26 km, [Zerktouni](../../facades/reseau.html#traversee-wl-wx) 3,92 km et [Abdellah Cherkaoui](../../facades/reseau.html#traversee-27p-27q) 2,20 km. Choisir le parcours affiche son tracé avant de partir. Les points A et B peuvent différer du départ affiché, y compris si on filtre sur les départs avec photo. Le bouton de retour restaure ce départ et les filtres.
 
-**416 sections** totalisent 571,958 km dans le jeu, tronçons communs compris. 87 font moins de 500 m et portent le nom « Aperçu ». Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
+**427 sections** totalisent 581,719 km dans le jeu, tronçons communs compris. 89 font moins de 500 m. Le trajet ne recouvre pas forcément la totalité de la voie. Ces distances ne mesurent ni la couverture photographique ni le kilométrage unique du réseau.
+
+Parmi ces sections, 11 suivent des voies sans nom dans leur quartier, soit 9,356 km. Chaque sélection se limite à une suite vérifiée de tronçons OSM identifiés dans le script. Les repères de début et de fin sont indiqués avec leur distance à vol d’oiseau arrondie à 5 m. Le parcours suit la chaussée et ne fait aucun détour par ces lieux. Voir [Hay Mohammadi](../../facades/reseau.html#traversee-223-222), [Aïn Chock](../../facades/reseau.html#traversee-206-201) ou [Sidi Moumen](../../facades/reseau.html#traversee-24e-24d).
 
 Le script `node scripts/check-axis-rides.mjs` examine les deux sens dans le graphe orienté. Il conserve les trajets d’au moins 240 m sans demi-tour brutal, avec un départ et une arrivée à moins de 20 m de leurs repères. Il échantillonne chaque segment tous les 5 m au maximum. L’écart d’orientation des tangentes doit rester sous 37° modulo 180°. Au moins 92 % du tracé doit suivre la rue à moins de 18 m, dont au moins 78 % à moins de 7 m. Aucun écart continu ne doit dépasser 80 m. Les noms voisins sont indicatifs et viennent du plan, dans un rayon de 55 m.
 
@@ -197,7 +203,7 @@ En balade, ouvre **360°** et touche **Regarder** ou appuie sur **N**. Le jeu vi
 
 Depuis le [plan](https://ayoub-b.github.io/casablanca-by-bicycle/facades/reseau.html#traversee-ww-wz-ww), choisis un départ, une étape et une arrivée. L’arrivée peut être le départ. Essaie la [boucle Zerktouni et Mohammed V](https://ayoub-b.github.io/casablanca-by-bicycle/?place=traversee-ww-wz-ww). Le trajet passe par un point du réseau à proximité de l’étape. Une destination dont l’accès imposerait un demi-tour peut nécessiter un autre point. Le jeu vérifie aussi la taille estimée des quartiers à charger avant de proposer le départ. Les enregistrements conservent la branche de la boucle, même sur une rue empruntée deux fois.
 
-Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node scripts/check-via-budget.mjs`, `node scripts/check-ride-book.mjs` et `node scripts/check-ride-sights.mjs`. La table de coût de 66 848 octets est chargée à la demande. Les 416 propositions du plan, le choix libre de deux points et les anciennes adresses restent disponibles.
+Les tests des étapes se lancent avec `node scripts/check-waypoint.mjs`, `node scripts/check-via-budget.mjs`, `node scripts/check-ride-book.mjs` et `node scripts/check-ride-sights.mjs`. La table de coût de 66 848 octets est chargée à la demande. Les 427 propositions du plan, le choix libre de deux points et les anciennes adresses restent disponibles.
 
 ## Façades, jardins et chaussées
 
@@ -258,3 +264,11 @@ Les vues successives de 2014 guident le choix des coloris sur les vingt tronçon
 | Boulevard Abdelkhalek Torres (Rida Gdira dans les archives) | 3002487–3002493 | 5 | 185,69 m | Rouge et blanc au milieu, vert et blanc à droite. Les arcs du nouveau giratoire restent inchangés |
 | Boulevard Oued Oum Rabia | 2000692–2000697 | 2 | 138,37 m | Béton clair près des palmiers et du stationnement |
 | Boulevard Anoual | 000655–000659 | 1 | 66,85 m | Béton naturel près du tram, l’autre côté est partiellement masqué par les étals |
+
+## Terre-pleins et vitrines
+
+Les 20 bandes de terre, de gazon ou de sol usé couvrent 1 435 m entre des chaussées à sens unique. La forme est estimée à partir des vues Carte.ma de 2014 référencées dans `src/median-beds.js`, puis ajustée à la place disponible entre les voies du jeu. Sans les deux chaussées, la bande est omise. Les arbres du boulevard Panoramique et les jeunes palmiers de l’avenue Mohamed Taib Naciri sont des approximations des vues 3004423l et 2000655l. Seules des plantations procédurales sont remplacées.
+
+Le contrôle `node scripts/check-median-beds.mjs` examine les bandes tous les 25 cm au maximum. Il vérifie la séparation avec les chaussées, les rails, les passages piétons et les bâtiments, et contrôle le budget de 78 triangles.
+
+Sur ordinateur, les vitrines détaillées proches projettent la silhouette d’un véhicule parallèle au verre en fonction de la position réelle du cycliste et de la circulation. Le gabarit et les vitres des véhicules sont simplifiés. Le rendu mobile et le mode économique conservent les reflets existants. `node scripts/check-shop-traffic.mjs` vérifie les angles, l’occultation, le choix du véhicule et les transitions.
